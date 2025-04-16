@@ -12,7 +12,7 @@ t_config* io_config;
 
 // Para las conexiones //
 char* IP_KERNEL;
-int PUERTO_KERNE;
+int PUERTO_KERNEL;
 
 // Para otras cositas 
 char* LOG_LEVEL;

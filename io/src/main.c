@@ -7,11 +7,18 @@ int main(int argc, char* argv[]) {
         exit(EXIT_FAILURE);
     }
     
-    io_config = config_create("../io.config");
+    io_config = config_create("io.config");
     if(io_config == NULL){
         perror("Fallo en I/O config: no se pudo crear. ");
         exit(EXIT_FAILURE);
     }
+
+    // Para las conexiones //
+    IP_KERNEL = config_get_string_value(io_config, "IP_KERNEL");
+    PUERTO_KERNEL = config_get_int_value(io_config, "PUERTO_KERNEL");
+
+    // Para otras cositas 
+    LOG_LEVEL = config_get_string_value(io_config, "LOG_LEVEL");
 
     return 0;
 }
