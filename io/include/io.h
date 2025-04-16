@@ -6,8 +6,16 @@
 #include <utils/hello.h>
 #include <utils/utils.h>
 
+/* VARIABLES GLOBALES */
+t_log* io_logger;
+t_config* io_config;
 
-void prueba(char* quien);
+// Para las conexiones //
+char* IP_KERNEL;
+int PUERTO_KERNE;
+
+// Para otras cositas 
+char* LOG_LEVEL;
 
 
 #endif

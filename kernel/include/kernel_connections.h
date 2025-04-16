@@ -9,7 +9,8 @@
 #include <netdb.h>
 #include <unistd.h>
 #include <arpa/inet.h>
-#include "utils.h" // Se incluyen las utilidades para manejo de sockets
+#include <utils/utils.h>
+// #include "utils.h" // Se incluyen las utilidades para manejo de sockets
 #include "kernel_config.h" // Asumiendo un archivo de configuración del Kernel
 #include "so_commons/log.h" // Asumiendo el uso de la librería de logs
 
