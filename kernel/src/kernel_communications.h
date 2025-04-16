@@ -6,7 +6,7 @@
 #include "utils.h"
 #include "kernel_connections.h"
 
-// Definiciones de estructuras (podrían ir en un archivo separado si son más complejas)
+// Definiciones de estructuras 
 typedef struct {
     t_log* log;
     int socket_cliente;
