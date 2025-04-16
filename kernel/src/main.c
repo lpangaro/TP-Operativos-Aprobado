@@ -16,5 +16,9 @@ int main(int argc, char* argv[]) {
     }
     
     IP_MEMORIA = config_get_string_value(kernel_config, IP_MEMORIA);
+    PUERTO_MEMORIA = config_get_int_value(kernel_config, PUERTO_MEMORIA);
+    PUERTO_ESCUCHA_DISPATCH = config_get_int_value(kernel_config, PUERTO_ESCUCHA_DISPATCH);
+    PUERTO_ESCUCHA_INTERRUPT = config_get_int_value(kernel_config, PUERTO_ESCUCHA_INTERRUPT);
+
     return 0;
 }
