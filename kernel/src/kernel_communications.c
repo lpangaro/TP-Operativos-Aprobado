@@ -7,8 +7,7 @@ void* manejar_conexion_io(void* args) {
 
     log_info(logger, "Se estableció una conexión con un módulo IO (socket: %d)", socket_io);
 
-    // Aquí se implementaría la lógica para comunicarse con el módulo IO
-    // (recibir su nombre, gestionar las peticiones, etc.)
+    // Codigo para comunicarse con el módulo IO
 
     free(conexion_args);
     return NULL;
@@ -21,7 +20,7 @@ void* manejar_conexion_proceso(void* args) {
 
     log_info(logger, "Se recibió una nueva conexión de proceso (socket: %d)", socket_proceso);
 
-    // Aquí se implementaría la lógica para recibir la información del nuevo proceso
+    // Codigo para recibir la información del nuevo proceso
     // (archivo de pseudocódigo, tamaño, etc.) y crear su PCB.
 
     free(conexion_args);
