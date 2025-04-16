@@ -24,7 +24,7 @@ int conectar_memoria(t_config* config, t_log* logger) {
 }
 
 int conectar_cpu_dispatch(t_config* config, t_log* logger) {
-    char* ip_cpu = config_get_string_value(config, "IP_KERNEL"); // Asumiendo que la IP de CPU se define en la config del Kernel
+    char* ip_cpu = config_get_string_value(config, "IP_KERNEL"); // x ahora asumi que la IP de CPU se define en la config del Kernel
     char* puerto_cpu_dispatch = config_get_string_value(config, "PUERTO_KERNEL_DISPATCH");
 
     conexion_cpu_dispatch = crear_conexion(ip_cpu, puerto_cpu_dispatch);
@@ -41,7 +41,7 @@ int conectar_cpu_dispatch(t_config* config, t_log* logger) {
 }
 
 int conectar_cpu_interrupt(t_config* config, t_log* logger) {
-    char* ip_cpu = config_get_string_value(config, "IP_KERNEL"); // Asumiendo que la IP de CPU se define en la config del Kernel
+    char* ip_cpu = config_get_string_value(config, "IP_KERNEL"); // ver IP
     char* puerto_cpu_interrupt = config_get_string_value(config, "PUERTO_KERNEL_INTERRUPT");
 
     conexion_cpu_interrupt = crear_conexion(ip_cpu, puerto_cpu_interrupt);
