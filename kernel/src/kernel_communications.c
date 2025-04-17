@@ -1,3 +1,4 @@
+/*
 #include "kernel_communications.h"
 
 void* manejar_conexion_io(void* args) {
@@ -26,3 +27,4 @@ void* manejar_conexion_proceso(void* args) {
     free(conexion_args);
     return NULL;
 }
+*/

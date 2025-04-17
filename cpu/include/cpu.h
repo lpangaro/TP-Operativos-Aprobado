@@ -12,10 +12,10 @@ t_config* cpu_config;
 
 // Para las conexiones //
 char* IP_MEMORIA;
-int PUERTO_MEMORIA;
+char* PUERTO_MEMORIA;
 char* IP_KERNEL;
-int PUERTO_KERNEL_DISPATCH;
-int PUERTO_KERNEL_INTERRUPT;
+char* PUERTO_KERNEL_DISPATCH;
+char* PUERTO_KERNEL_INTERRUPT;
 
 // Para otras cositas 
 int ENTRADAS_TLB;
@@ -25,6 +25,10 @@ char* REEMPLAZO_CACHE;
 int RETARDO_CACHE;
 char* LOG_LEVEL;
 
-
+// File Descriptor de sockets
+int socket_cpu;
+int socket_memoria;
+int socket_kernel_dispatch;
+int socket_kernel_interrupt;
 
 #endif

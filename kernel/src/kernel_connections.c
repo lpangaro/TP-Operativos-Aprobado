@@ -1,3 +1,4 @@
+/*
 #include "kernel_connections.h"
 
 int conexion_memoria = -1;
@@ -90,3 +91,4 @@ int iniciar_servidor_procesos(t_config* config, t_log* logger) {
     free(puerto_escucha_procesos);
     return socket_servidor_procesos;
 }
+*/

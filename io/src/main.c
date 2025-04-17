@@ -15,10 +15,15 @@ int main(int argc, char* argv[]) {
 
     // Para las conexiones //
     IP_KERNEL = config_get_string_value(io_config, "IP_KERNEL");
-    PUERTO_KERNEL = config_get_int_value(io_config, "PUERTO_KERNEL");
+    PUERTO_KERNEL = config_get_string_value(io_config, "PUERTO_KERNEL");
 
     // Para otras cositas 
     LOG_LEVEL = config_get_string_value(io_config, "LOG_LEVEL");
 
+    /* CONEXIONES */
+    // Conectarse a kernel
+    socket_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL);
+
+    //TODO: liberar memoria?
     return 0;
 }

@@ -1,3 +1,4 @@
+/*
 #ifndef KERNEL_COMMUNICATIONS_H_
 #define KERNEL_COMMUNICATIONS_H_
 
@@ -17,3 +18,5 @@ void* manejar_conexion_io(void* args);
 void* manejar_conexion_proceso(void* args);
 
 #endif
+
+*/

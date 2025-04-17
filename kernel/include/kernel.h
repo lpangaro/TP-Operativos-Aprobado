@@ -13,10 +13,10 @@ t_config* kernel_config;
 
 // Para las conexiones //
 char* IP_MEMORIA;
-int PUERTO_MEMORIA;
-int PUERTO_ESCUCHA_DISPATCH;
-int PUERTO_ESCUCHA_INTERRUPT;
-int PUERTO_ESCUCHA_IO;
+char* PUERTO_MEMORIA;
+char* PUERTO_ESCUCHA_DISPATCH;
+char* PUERTO_ESCUCHA_INTERRUPT;
+char* PUERTO_ESCUCHA_IO;
 
 // Para otras cositas 
 char* ALGORITMO_CORTO_PLAZO;
@@ -24,4 +24,14 @@ char* ALGORITMO_INGRESO_A_READY;
 int ALFA;
 int TIEMPO_SUSPENSION;
 char* LOG_LEVEL;
+
+
+// File Descriptor de sockets
+int socket_memoria;
+int socket_cpu_dispatch;
+int socket_cpu_interrupt;
+int socket_kernel;
+int socket_io;
+
+
 #endif
