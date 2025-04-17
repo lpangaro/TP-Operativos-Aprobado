@@ -31,6 +31,8 @@ int socket_memoria;
 int socket_cpu_dispatch;
 int socket_cpu_interrupt;
 int socket_kernel;
+int socket_kernel_dispatch;
+int socket_kernel_interrupt;
 int socket_io;
 
 

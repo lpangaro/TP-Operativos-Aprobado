@@ -24,7 +24,7 @@ int RETARDO_SWAP;
 char* LOG_LEVEL;
 char* DUMP_PATH;
 
-// File Descriptoe de sockets
+// File Descriptor de sockets
 int socket_memoria;
 int socket_cpu;
 int socket_kernel;

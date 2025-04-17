@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
         exit(EXIT_FAILURE);
     }
       
-    // Para las conexiones //
+    // Para las conexiones // 
     PUERTO_ESCUCHA = config_get_string_value(memoria_config, "PUERTO_ESCUCHA");
 
     // Para otras cositas 

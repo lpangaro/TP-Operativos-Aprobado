@@ -35,10 +35,13 @@ int main(int argc, char* argv[]) {
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
     // Conectarse a Kernel 2 veces
+    
     socket_kernel_dispatch = crear_conexion(IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+    log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
+    
     socket_kernel_interrupt = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
-
+    log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
     //TODO: liberar memoria?
-
+     
     return 0;
 }

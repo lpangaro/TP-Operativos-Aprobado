@@ -33,19 +33,21 @@ int main(int argc, char* argv[]) {
 
     /* CONEXIONES */
     // Iniciar servidor de KERNEL CPU
-     socket_kernel = iniciar_servidor(PUERTO_ESCUCHA_DISPATCH, kernel_logger, "KERNEL DISPATCH INICIADO COMO SERVIDOR.");
-     socket_kernel = iniciar_servidor(PUERTO_ESCUCHA_INTERRUPT, kernel_logger, "KERNEL INTERRUPT INICIADO COMO SERVIDOR.");
-     
+     socket_kernel_dispatch = iniciar_servidor(PUERTO_ESCUCHA_DISPATCH, kernel_logger, "KERNEL DISPATCH INICIADO COMO SERVIDOR.");
+     //log_info(kernel_logger, "socket kernel dispatch: %d", socket_kernel);
+     socket_kernel_interrupt = iniciar_servidor(PUERTO_ESCUCHA_INTERRUPT, kernel_logger, "KERNEL INTERRUPT INICIADO COMO SERVIDOR.");
+     //log_info(kernel_logger, "socket kernel interrupt: %d", socket_kernel);
     // Iniciar servidor de KERNEL IO
      socket_kernel = iniciar_servidor(PUERTO_ESCUCHA_IO, kernel_logger, "KERNEL INICIADO esperando a I/O.");
-     
+     //log_info(kernel_logger, "socket kernel io: %d", socket_kernel);
     // Conectarse a Memoria
      socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
      
      // Esperar conexion CPU
-     socket_cpu_dispatch = esperar_cliente(socket_kernel, kernel_logger, "CPU Dispatch" );
-     socket_cpu_interrupt = esperar_cliente(socket_kernel, kernel_logger, "CPU Interrupt");
+
+     socket_cpu_dispatch = esperar_cliente(socket_kernel_dispatch, kernel_logger, "CPU Dispatch" );
+     socket_cpu_interrupt = esperar_cliente(socket_kernel_interrupt, kernel_logger, "CPU Interrupt");
      
      // Esperar conexion de IO
      socket_io = esperar_cliente(socket_kernel, kernel_logger, "I/O conectado a KERNEL");   
