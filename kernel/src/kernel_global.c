@@ -26,3 +26,6 @@ int socket_kernel = -1;
 int socket_kernel_dispatch = -1;
 int socket_kernel_interrupt = -1;
 int socket_io = -1;
+
+// Control de encendido kernel
+bool control_key = 1;

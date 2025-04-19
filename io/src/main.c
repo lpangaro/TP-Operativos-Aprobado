@@ -1,6 +1,7 @@
 #include "../include/io.h"
 
 int main(int argc, char* argv[]) {
+
     io_logger = log_create("io.log", "LOGGER I/O", 1, LOG_LEVEL_INFO);
     if(io_logger == NULL) {
         perror("Fallo en I/O logger: no se pudo crear. ");
@@ -23,7 +24,15 @@ int main(int argc, char* argv[]) {
     /* CONEXIONES */
     // Conectarse a kernel
     socket_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL);
+    log_info(io_logger, "Conectado a KERNEL");
 
-    //TODO: liberar memoria?
+    //Atender los mensajes de IO
+    pthread_t hilo_kernel_io;
+    pthread_create(&hilo_kernel_io, NULL, (void*) atender_kernel_io, NULL);
+    pthread_join(hilo_kernel_io, NULL);
+
+    //Liberar memoria
+    liberar_conexion(socket_kernel);
+    
     return 0;
 }

@@ -2,7 +2,6 @@
 #include "../include/kernel.h"
 
 void atender_io_kernel(){
-    bool control_key =1;
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_io);
 	    switch (cod_op) {

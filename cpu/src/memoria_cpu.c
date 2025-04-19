@@ -2,7 +2,6 @@
 #include "../include/cpu.h"
 
 void atender_memoria_cpu(){
-    bool control_key =1;
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_memoria);
 	    switch (cod_op) {

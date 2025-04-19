@@ -70,7 +70,11 @@ int main(int argc, char* argv[]) {
     pthread_join(hilo_memoria, NULL);
 
     // Finalizar Kernel
-    //TODO: liberar memoria?
+    //Liberar memoria
+    liberar_conexion(socket_memoria);
+    liberar_conexion(socket_kernel);
+    liberar_conexion(socket_kernel_dispatch);
+    liberar_conexion(socket_kernel_interrupt);
 
     return EXIT_SUCCESS;
 }

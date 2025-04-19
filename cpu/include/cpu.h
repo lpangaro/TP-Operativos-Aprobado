@@ -35,4 +35,7 @@ extern int socket_memoria;
 extern int socket_kernel_dispatch;
 extern int socket_kernel_interrupt;
 
+// Control de encendido cpu
+extern bool control_key;
+
 #endif

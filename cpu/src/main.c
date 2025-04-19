@@ -41,7 +41,6 @@ int main(int argc, char* argv[]) {
     
     socket_kernel_interrupt = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
     log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
-    //TODO: liberar memoria?
      
     //Atender los mensajes de CPU dispatch
      pthread_t hilo_cpu_dispatch;
@@ -55,5 +54,11 @@ int main(int argc, char* argv[]) {
      pthread_t hilo_memoria;
      pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_cpu,NULL);
      pthread_join(hilo_memoria, NULL);
+
+    //Liberar memoria
+    liberar_conexion(socket_memoria);
+    liberar_conexion(socket_kernel_dispatch);
+    liberar_conexion(socket_kernel_interrupt);
+    
     return EXIT_SUCCESS;
 }

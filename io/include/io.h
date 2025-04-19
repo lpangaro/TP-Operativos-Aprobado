@@ -5,19 +5,23 @@
 #include <stdlib.h>
 #include <utils/hello.h>
 #include <utils/utils.h>
+#include "kernel_io.h"
 
 /* VARIABLES GLOBALES */
-t_log* io_logger;
-t_config* io_config;
+extern t_log* io_logger;
+extern t_config* io_config;
 
 // Para las conexiones //
-char* IP_KERNEL;
-char* PUERTO_KERNEL;
+extern char* IP_KERNEL;
+extern char* PUERTO_KERNEL;
 
 // Para otras cositas 
-char* LOG_LEVEL;
+extern char* LOG_LEVEL;
 
 // File Descriptor de sockets
-int socket_kernel;
+extern int socket_kernel;
+
+//Encendido IO
+extern bool control_key;
 
 #endif

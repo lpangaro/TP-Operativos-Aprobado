@@ -32,4 +32,7 @@ extern int socket_memoria;
 extern int socket_cpu;
 extern int socket_kernel;
 
+// Control de encendido memoria
+extern bool control_key;
+
 #endif

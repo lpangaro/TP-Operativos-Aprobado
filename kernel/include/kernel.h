@@ -39,5 +39,8 @@ extern int socket_kernel_dispatch;
 extern int socket_kernel_interrupt;
 extern int socket_io;
 
+// Control de encendido kernel
+extern bool control_key;
+
 
 #endif

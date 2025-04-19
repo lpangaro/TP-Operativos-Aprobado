@@ -1,0 +1,6 @@
+{
+    "files.associations": {
+        "io_kernel.h": "c",
+        "kernel.h": "c"
+    }
+}

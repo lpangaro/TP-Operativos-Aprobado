@@ -2,7 +2,6 @@
 #include "../include/kernel.h"
 
 void atender_cpu_kernel_interrupt(){
-    bool control_key =1;
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_cpu_interrupt);
 	    switch (cod_op) {

@@ -20,3 +20,5 @@ int socket_cpu = -1;
 int socket_memoria = -1;
 int socket_kernel_dispatch = -1;
 int socket_kernel_interrupt = -1;
+
+bool control_key = 1;

@@ -48,9 +48,11 @@ int main(int argc, char* argv[]) {
     pthread_t hilo_kernel;
     pthread_create(&hilo_kernel, NULL, (void*) atender_kernel_memoria,NULL);
     pthread_join(hilo_kernel, NULL);
-
-    //TODO: liberar memoria?
-
+    
+    //Liberar memoria
+    liberar_conexion(socket_memoria);
+    liberar_conexion(socket_kernel);
+    liberar_conexion(socket_cpu);
 
     return EXIT_SUCCESS;
 }
