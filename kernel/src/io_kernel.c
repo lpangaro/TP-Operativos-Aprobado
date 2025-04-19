@@ -6,8 +6,8 @@ void atender_io_kernel(){
 	    int cod_op = recibir_operacion(socket_io);
 	    switch (cod_op) {
 	    case MENSAJE:
-		
-		    break;
+
+			break;
 	    case PAQUETE:
 		
 		    log_info(kernel_logger, "Me llegaron los siguientes valores:\n");
@@ -16,6 +16,7 @@ void atender_io_kernel(){
 	    case -1:
 		    log_error(kernel_logger, "El IO se desconecto. Terminando servidor");
 		    control_key = 0;
+			break;
 	    default:
 		    log_warning(kernel_logger,"Operacion desconocida de IO.");
 		    break;

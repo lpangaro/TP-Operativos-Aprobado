@@ -16,6 +16,7 @@ void atender_cpu_kernel_dispatch(){
 	    case -1:
 		    log_error(kernel_logger, "El CPU se desconecto. Terminando servidor");
 		    control_key = 0;
+			break;
 	    default:
 		    log_warning(kernel_logger,"Operacion desconocida de CPU Dispatch.");
 		    break;

@@ -59,6 +59,9 @@ int main(int argc, char* argv[]) {
     liberar_conexion(socket_memoria);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
+    config_destroy(cpu_config);
+    log_destroy(cpu_logger);
+
     
     return EXIT_SUCCESS;
 }

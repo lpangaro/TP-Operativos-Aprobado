@@ -17,6 +17,7 @@ extern char* PUERTO_KERNEL;
 
 // Para otras cositas 
 extern char* LOG_LEVEL;
+extern char* nombre_interfaz;
 
 // File Descriptor de sockets
 extern int socket_kernel;

@@ -16,6 +16,8 @@ void atender_kernel_memoria(){
 	    case -1:
 		    log_error(memoria_logger, "El kernel se desconecto. Terminando servidor");
 		    control_key = 0;
+
+			break;
 	    default:
 		    log_warning(memoria_logger,"Operacion desconocida de kernel.");
 		    break;

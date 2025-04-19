@@ -10,6 +10,7 @@ char* PUERTO_KERNEL = NULL;
 
 // Para otras cositas 
 char* LOG_LEVEL = NULL;
+char* nombre_interfaz = NULL;
 
 // File Descriptor de sockets
 int socket_kernel = -1;

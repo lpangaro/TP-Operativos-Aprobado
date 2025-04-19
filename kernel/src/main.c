@@ -75,6 +75,9 @@ int main(int argc, char* argv[]) {
     liberar_conexion(socket_kernel);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
+    config_destroy(kernel_config);
+    log_destroy(kernel_logger);
+
 
     return EXIT_SUCCESS;
 }

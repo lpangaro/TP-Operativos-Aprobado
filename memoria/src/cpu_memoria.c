@@ -2,7 +2,6 @@
 #include "../include/memoria.h"
 
 void atender_cpu_memoria(){
-    bool control_key =1;
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_cpu);
 	    switch (cod_op) {
@@ -17,6 +16,7 @@ void atender_cpu_memoria(){
 	    case -1:
 		    log_error(memoria_logger, "El CPU se desconecto. Terminando servidor");
 		    control_key = 0;
+			break;
 	    default:
 		    log_warning(memoria_logger,"Operacion desconocida de CPU.");
 		    break;

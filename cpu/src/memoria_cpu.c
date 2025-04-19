@@ -16,6 +16,8 @@ void atender_memoria_cpu(){
 	    case -1:
 		    log_error(cpu_logger, "La memoria se desconecto. Terminando servidor");
 		    control_key = 0;
+
+			break;
 	    default:
 		    log_warning(cpu_logger,"Operacion desconocida de memoria.");
 		    break;
