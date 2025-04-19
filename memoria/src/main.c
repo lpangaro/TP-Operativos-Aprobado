@@ -40,9 +40,17 @@ int main(int argc, char* argv[]) {
     // Esperar conexion CPU
     socket_cpu = esperar_cliente(socket_memoria, memoria_logger, "CPU conectado a MEMORIA");
     
-    
+    //Atender los mensajes de CPU
+    pthread_t hilo_cpu;
+    pthread_create(&hilo_cpu, NULL, (void*) atender_cpu_memoria,NULL);
+    pthread_detach(hilo_cpu);
+    //Atender los mensajes de kernel
+    pthread_t hilo_kernel;
+    pthread_create(&hilo_kernel, NULL, (void*) atender_kernel_memoria,NULL);
+    pthread_join(hilo_kernel, NULL);
+
     //TODO: liberar memoria?
 
 
-    return 0;
+    return EXIT_SUCCESS;
 }

@@ -5,28 +5,31 @@
 #include <stdlib.h>
 #include <utils/hello.h>
 #include <utils/utils.h>
+#include <pthread.h>
+#include "kernel_memoria.h"
+#include "cpu_memoria.h"
 
 /* VARIABLES GLOBALES */
-t_log* memoria_logger;
-t_config* memoria_config;
+extern t_log* memoria_logger;
+extern t_config* memoria_config;
 
-// Para las conexiones //
-char* PUERTO_ESCUCHA;
+// Conexiones
+extern char* PUERTO_ESCUCHA;
 
-// Para otras cositas 
-int TAM_MEMORIA;
-int TAM_PAGINA;
-int ENTRADAS_POR_TABLA;
-int CANTIDAD_NIVELES;
-int RETARDO_MEMORIA;
-char* PATH_SWAPFILE;
-int RETARDO_SWAP;
-char* LOG_LEVEL;
-char* DUMP_PATH;
+// Configuraciones
+extern int TAM_MEMORIA;
+extern int TAM_PAGINA;
+extern int ENTRADAS_POR_TABLA;
+extern int CANTIDAD_NIVELES;
+extern int RETARDO_MEMORIA;
+extern char* PATH_SWAPFILE;
+extern int RETARDO_SWAP;
+extern char* LOG_LEVEL;
+extern char* DUMP_PATH;
 
-// File Descriptor de sockets
-int socket_memoria;
-int socket_cpu;
-int socket_kernel;
+// File Descriptors
+extern int socket_memoria;
+extern int socket_cpu;
+extern int socket_kernel;
 
 #endif

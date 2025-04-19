@@ -2,7 +2,6 @@
 
 
 int main(int argc, char* argv[]) {
-
     kernel_logger = log_create("kernel.log", "LOGGER KERNEL", 1, LOG_LEVEL_INFO);
     if(kernel_logger == NULL) {
         perror("Fallo en KERNEL logger: no se pudo crear. ");
@@ -52,38 +51,26 @@ int main(int argc, char* argv[]) {
      // Esperar conexion de IO
      socket_io = esperar_cliente(socket_kernel, kernel_logger, "I/O conectado a KERNEL");   
 
+    //Hacer esto para cada modulo.
     //Atender los mensajes de CPU dispatch
-    t_list* lista;
-    bool control_key =1;
-	while (control_key) {
-		int cod_op = recibir_operacion(socket_cpu_dispatch);
-		switch (cod_op) {
-		case MENSAJE:
-			
-			break;
-		case PAQUETE:
-			
-			log_info(kernel_logger, "Me llegaron los siguientes valores:\n");
-			
-			break;
-		case -1:
-			log_error(kernel_logger, "El CPU se desconecto. Terminando servidor");
-			control_key = 0;
-		default:
-			log_warning(kernel_logger,"Operacion desconocida de CPU Dispatch.");
-			break;
-		}
-	}
+    pthread_t hilo_cpu_dispatch;
+    pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_cpu_kernel_dispatch,NULL);
+    pthread_detach(hilo_cpu_dispatch);
     //Atender los mensajes de CPU interrupt
-
+    pthread_t hilo_cpu_interrupt;
+    pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_cpu_kernel_interrupt,NULL);
+    pthread_detach(hilo_cpu_interrupt);
     //Atender los mensajes de I/O
-
+    pthread_t hilo_io;
+    pthread_create(&hilo_io, NULL, (void*) atender_io_kernel,NULL);
+    pthread_detach(hilo_io);
     //Atender los mensajes de memoria (como cliente)
+    pthread_t hilo_memoria;
+    pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_kernel,NULL);
+    pthread_join(hilo_memoria, NULL);
 
     // Finalizar Kernel
     //TODO: liberar memoria?
 
-
-
-    return 0;
+    return EXIT_SUCCESS;
 }

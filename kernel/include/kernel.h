@@ -5,35 +5,39 @@
 #include <stdlib.h>
 #include <utils/hello.h>
 #include <utils/utils.h>
-
+#include <pthread.h>
+#include "cpu_kernel_dispatch.h"
+#include "cpu_kernel_interrupt.h"
+#include "io_kernel.h"
+#include "memoria_kernel.h"
 
 /* VARIABLES GLOBALES */
-t_log* kernel_logger;
-t_config* kernel_config;
+extern t_log* kernel_logger;
+extern t_config* kernel_config;
 
 // Para las conexiones //
-char* IP_MEMORIA;
-char* PUERTO_MEMORIA;
-char* PUERTO_ESCUCHA_DISPATCH;
-char* PUERTO_ESCUCHA_INTERRUPT;
-char* PUERTO_ESCUCHA_IO;
+extern char* IP_MEMORIA;
+extern char* PUERTO_MEMORIA;
+extern char* PUERTO_ESCUCHA_DISPATCH;
+extern char* PUERTO_ESCUCHA_INTERRUPT;
+extern char* PUERTO_ESCUCHA_IO;
 
 // Para otras cositas 
-char* ALGORITMO_CORTO_PLAZO;
-char* ALGORITMO_INGRESO_A_READY;
-int ALFA;
-int TIEMPO_SUSPENSION;
-char* LOG_LEVEL;
+extern char* ALGORITMO_CORTO_PLAZO;
+extern char* ALGORITMO_INGRESO_A_READY;
+extern double ALFA;
+extern int TIEMPO_SUSPENSION;
+extern char* LOG_LEVEL;
 
 
 // File Descriptor de sockets
-int socket_memoria;
-int socket_cpu_dispatch;
-int socket_cpu_interrupt;
-int socket_kernel;
-int socket_kernel_dispatch;
-int socket_kernel_interrupt;
-int socket_io;
+extern int socket_memoria;
+extern int socket_cpu_dispatch;
+extern int socket_cpu_interrupt;
+extern int socket_kernel;
+extern int socket_kernel_dispatch;
+extern int socket_kernel_interrupt;
+extern int socket_io;
 
 
 #endif
