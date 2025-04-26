@@ -1,0 +1,88 @@
+#include "../include/cpu.h"
+
+void conexiones() {
+
+    conectar_memoria();
+    conectar_kernel();
+
+    atender_memoria();
+    atender_kernel();
+}
+
+void conectar_kernel(){
+    socket_kernel_dispatch = crear_conexion(IP_KERNEL, PUERTO_KERNEL_DISPATCH);
+    if(socket_kernel_dispatch == -1) {
+        log_error(cpu_logger, "ERROR al conectarse con memoria");
+        cerrar_cpu();
+        exit(-1);
+    }
+    else log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
+    
+    socket_kernel_interrupt = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
+    if(socket_kernel_interrupt == -1) {
+        log_error(cpu_logger, "ERROR al conectarse con memoria");
+        cerrar_cpu();
+        exit(-1);
+    }
+    else log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
+
+   
+
+}
+void conectar_memoria() {
+    //Me conecto a memoria
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if(socket_memoria == -1) {
+        log_error(cpu_logger, "ERROR al conectarse con memoria");
+        cerrar_cpu();
+        exit(-1);
+    }
+
+    else log_info(cpu_logger, "Conectado a MEMORIA");
+    
+}
+
+void atender_kernel() { //Atiendo los mensajes de KERNEL DISPATCH (como cliente)
+
+    pthread_t hilo_cpu_interrupt;
+    pthread_t hilo_cpu_dispatch;
+
+    if(pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_kernel_cpu_dispatch,NULL) != 0){
+        log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel dispatch");
+    }
+
+    if(pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_kernel_cpu_interrupt,NULL) != 0){
+        log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel interrupt");
+    }
+
+    pthread_detach(hilo_cpu_dispatch);
+    pthread_detach(hilo_cpu_interrupt);
+}
+
+
+
+void atender_memoria() { //Atiendo los mensajes de memoria (como cliente)
+    pthread_t hilo_memoria;
+
+    if(pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_cpu,NULL) != 0){
+        log_error(cpu_logger, "ERROR al crear el hilo con la memoria");
+    }
+
+    pthread_join(hilo_memoria, NULL);
+}
+
+void realizar_handshake() {
+    //TODO
+}
+
+void cerrar_cpu() {
+    //Conexiones
+    liberar_conexion(socket_memoria);
+    liberar_conexion(socket_kernel_dispatch);
+    liberar_conexion(socket_kernel_interrupt);
+    //Config
+    config_destroy(cpu_config);
+    //Logs
+    log_destroy(cpu_logger);
+    //Semaforos ... (proximamente)
+}
