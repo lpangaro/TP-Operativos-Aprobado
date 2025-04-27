@@ -38,4 +38,16 @@ extern int socket_kernel_interrupt;
 // Control de encendido cpu
 extern bool control_key;
 
+
+void leer_config();
+void inicializar_logs();
+void cerrar_cpu();
+void conexiones();
+void atender_memoria();
+void atender_kernel();
+void conectar_memoria();
+void conectar_kernel(); 
+
+void realizar_handshake();
+
 #endif
