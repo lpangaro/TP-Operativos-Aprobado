@@ -29,3 +29,13 @@ int socket_io = -1;
 
 // Control de encendido kernel
 bool control_key = 1;
+
+// Estructuras de datos
+t_list* cola_new;
+t_list* cola_ready;
+t_dictionary* dispositivos_io_bloqueados;
+t_list* cpus_libres;
+t_list* cpus_ocupadas;
+t_dictionary* dispositivos_io_conectados;
+
+int proximo_pid = 0;
