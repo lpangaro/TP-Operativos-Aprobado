@@ -44,6 +44,7 @@ extern bool control_key;
 
 // Diccionario de Dispositivos IO
 extern t_dictionary* dispositivos_io_conectados;
+extern t_dictionary* dispositivos_io_bloqueados;
 
 
 #endif

@@ -6,7 +6,8 @@
         "hello.h": "c",
         "list.h": "c",
         "kernel_io.h": "c",
-        "string.h": "c"
+        "string.h": "c",
+        "io.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

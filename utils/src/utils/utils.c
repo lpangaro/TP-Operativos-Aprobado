@@ -91,7 +91,7 @@ t_buffer* crear_buffer()
 t_paquete* crear_paquete(op_code cod_op, t_buffer* un_buffer)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
-	paquete->codigo_operacion = PAQUETE;
+	paquete->codigo_operacion = cod_op;
 	paquete->buffer = un_buffer;
 	return paquete;
 }

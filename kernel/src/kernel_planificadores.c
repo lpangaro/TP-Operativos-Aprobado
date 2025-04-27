@@ -90,7 +90,7 @@ void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
 }
  */
 
-/* void manejar_syscall_io(int pid, char* dispositivo, int tiempo) {
+/*  void manejar_syscall_io(int pid, char* dispositivo, int tiempo) {
     t_pcb* proceso = NULL;
     for (int i = 0; i < list_size(cpus_ocupadas); i++) {
         t_pcb* p = list_get(cpus_ocupadas, i);
@@ -107,13 +107,11 @@ void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
 
     if (existe_dispositivo_io(dispositivo)) {
         log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pid, dispositivo);
-        proceso->estado_actual = BLOCKED;
+        proceso->estadoactual = BLOCKED;
         bloquear_proceso_por_io(proceso, dispositivo);
 
         int socket_io_cliente = (intptr_t)dictionary_get(dispositivos_io_conectados, dispositivo);
-        enviar_operacion(IO_PEDIDO, socket_io_cliente);
-        enviar_entero(pid, socket_io_cliente);
-        enviar_entero(tiempo, socket_io_cliente);
+        enviar_peticion_io(socket_io_cliente, pid, tiempo);
 
         // El proceso se eliminará de cpus_ocupadas y se agregará a la cola de bloqueados
         for (int i = 0; i < list_size(cpus_ocupadas); i++) {
@@ -135,19 +133,21 @@ void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, dispositivo);
         // esto podría llevar a EXIT
     }
-}
-
-void bloquear_proceso_por_io(t_pcb* pcb, char* dispositivo) {
+} 
+ */
+/* void bloquear_proceso_por_io(t_pcb* pcb, char* dispositivo) {
     t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
     if (cola_bloqueados == NULL) {
         cola_bloqueados = list_create();
         dictionary_put(dispositivos_io_bloqueados, dispositivo, cola_bloqueados);
     }
     list_add(cola_bloqueados, pcb);
-}
+} */
 
 void atender_fin_io(int pid, char* dispositivo) {
-    t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
+
+    log_info(kernel_logger, "## (%d) finalizó IO en %s y pasa a READY", pid, dispositivo);
+    /* t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
     if (cola_bloqueados != NULL) {
         for (int i = 0; i < list_size(cola_bloqueados); i++) {
             t_pcb* pcb = list_get(cola_bloqueados, i);
@@ -162,12 +162,39 @@ void atender_fin_io(int pid, char* dispositivo) {
     }
     // Intentar despachar si hay procesos en READY y CPUs libres
     if (!list_is_empty(cola_ready) && !list_is_empty(cpus_libres)) {
-        t_pcb* siguiente_pcb = obtener_siguiente_ready();
+        t_pcb* siguiente_pcbw = obtener_siguiente_ready();
         if (siguiente_pcb != NULL) {
             despachar_a_cpu(siguiente_pcb);
         }
+    }  */
+} 
+
+void simular_peticion_io(char* dispositivo) {
+    if (existe_dispositivo_io(dispositivo)) {
+
+        int socket_io_cliente = (intptr_t)dictionary_get(dispositivos_io_conectados, dispositivo);
+
+        enviar_peticion_io(socket_io_cliente, 100, 2000);
+
+    } else {
+        log_error(kernel_logger, "Intento de I/O en dispositivo inexistente: %s", dispositivo);
     }
-} */
+}
+
+void enviar_peticion_io(int socket_io_cliente, int pid, int tiempo) {
+
+    t_buffer* buffer = crear_buffer();
+
+    cargar_int_al_buffer(buffer, pid);
+    cargar_int_al_buffer(buffer, tiempo);
+
+    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+
+    enviar_paquete(paquete, socket_io_cliente);
+
+    eliminar_paquete(paquete);
+
+}
 
 void registrar_io_conectado(char* nombre_io, int socket_io_cliente) {
     dictionary_put(dispositivos_io_conectados, nombre_io, (void*)(intptr_t)socket_io_cliente);

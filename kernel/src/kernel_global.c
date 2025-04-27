@@ -33,3 +33,4 @@ bool control_key = 1;
 
 // Diccionario de Dispositivos IO
 t_dictionary * dispositivos_io_conectados = NULL;
+t_dictionary * dispositivos_io_bloqueados = NULL;

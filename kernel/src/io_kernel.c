@@ -9,10 +9,9 @@ void* atender_io_kernel(void* arg){
         int cod_op = recibir_operacion(socket_io);
 
         switch (cod_op) {
-        case MENSAJE:
-            break;
-        case PAQUETE:
-            // Recibo nombre interfaz mediante handshake       
+        case CREAR_PROCESO_KERNEL:
+
+			// Recibo nombre interfaz mediante handshake       
             t_buffer* buffer = recibir_buffer(socket_io);
             char* nombre_dispositivo = extraer_string_del_buffer(buffer);
 
@@ -21,8 +20,28 @@ void* atender_io_kernel(void* arg){
             // Lo guardo en el diccionario de interfaces io
             registrar_io_conectado(nombre_dispositivo, socket_io);
 
-            eliminar_buffer(buffer);
+			if(strcmp(nombre_dispositivo, "disco") == 0){
+				// Simular primer peticion a disco
+				simular_peticion_io("disco");
+			}
+
+			eliminar_buffer(buffer);
             free(nombre_dispositivo);
+
+            break;
+
+        case PAQUETE:
+
+			t_buffer* respuesta_buffer = recibir_buffer(socket_io);
+			int pid = extraer_int_del_buffer(respuesta_buffer);
+			char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer);
+
+			if(existe_dispositivo_io(nombre_interfaz)){
+				
+				atender_fin_io(pid, nombre_interfaz);
+
+				eliminar_buffer(respuesta_buffer); 
+			}
 
             break;
         case -1:

@@ -7,7 +7,7 @@ int main(int argc, char* argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    char* nombre_interfaz = argv[1];
+    char* nombre_dispositivo = argv[1];
 
 
     io_logger = log_create("io.log", "LOGGER I/O", 1, LOG_LEVEL_INFO);
@@ -33,18 +33,18 @@ int main(int argc, char* argv[]) {
     log_info(io_logger, "Conectado a KERNEL");
 
     // Enviar handshake inicial con el nombre identificador
-   log_info(io_logger, "Nombre de dispositivo a enviar: %s", nombre_interfaz);
+    log_info(io_logger, "Nombre de dispositivo a enviar: %s", nombre_dispositivo);
 
     t_buffer* buffer = crear_buffer();
-    cargar_string_al_buffer(buffer, nombre_interfaz); // nombre_dispositivo es un string
+    cargar_string_al_buffer(buffer, nombre_dispositivo); // nombre_dispositivo es un string
 
-    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+    t_paquete* paquete = crear_paquete(CREAR_PROCESO_KERNEL, buffer);
     enviar_paquete(paquete, socket_kernel);
 
     eliminar_paquete(paquete); // libera buffer internamente
 
     // Esperar a que llegue un proceso de kernel
-    atender_kernel_io();
+    atender_kernel_io(nombre_dispositivo);
 
     // Liberar recursos
     liberar_conexion(socket_kernel);
