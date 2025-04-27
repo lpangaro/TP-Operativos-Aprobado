@@ -6,6 +6,8 @@
 #include <utils/hello.h>
 #include <utils/utils.h>
 
-void atender_io_kernel();
+void registrar_io_conectado(char* nombre_io, int socket_io_cliente);
+bool existe_dispositivo_io(char* dispositivo);
+void* atender_io_kernel(void* arg);
 
-#endif
+#endif // IO_KERNEL_H_

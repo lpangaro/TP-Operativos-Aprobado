@@ -10,7 +10,17 @@ void atender_kernel_io(){
 		    break;
 	    case PAQUETE:
 		
-		    log_info(io_logger, "Me llegaron los siguientes valores:\n");
+		    //esperar peticiones de kernel
+
+			//peticion recibida 
+			//-> iniciar un usleep por el tiempo indicd en la request
+			// Inicio de IO: “## PID: <PID> - Inicio de IO - Tiempo: <TIEMPO_IO>”
+
+			//solicitud finalizada: informar a kernel
+			// Finalización de IO: “## PID: <PID> - Fin de IO”.
+
+			//esperar mas peticiones
+			
 		
 		    break;
 	    case -1:

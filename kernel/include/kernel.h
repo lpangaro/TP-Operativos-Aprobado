@@ -42,5 +42,8 @@ extern int socket_io;
 // Control de encendido kernel
 extern bool control_key;
 
+// Diccionario de Dispositivos IO
+extern t_dictionary* dispositivos_io_conectados;
+
 
 #endif

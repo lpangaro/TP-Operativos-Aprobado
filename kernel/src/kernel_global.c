@@ -1,5 +1,6 @@
 #include "kernel.h"
 
+
 // Logger y config
 t_log* kernel_logger = NULL;
 t_config* kernel_config = NULL;
@@ -29,3 +30,6 @@ int socket_io = -1;
 
 // Control de encendido kernel
 bool control_key = 1;
+
+// Diccionario de Dispositivos IO
+t_dictionary * dispositivos_io_conectados = NULL;

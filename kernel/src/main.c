@@ -1,6 +1,5 @@
 #include "../include/kernel.h"
 
-
 int main(int argc, char* argv[]) {
     kernel_logger = log_create("kernel.log", "LOGGER KERNEL", 1, LOG_LEVEL_INFO);
     if(kernel_logger == NULL) {
@@ -48,8 +47,6 @@ int main(int argc, char* argv[]) {
      socket_cpu_dispatch = esperar_cliente(socket_kernel_dispatch, kernel_logger, "CPU Dispatch" );
      socket_cpu_interrupt = esperar_cliente(socket_kernel_interrupt, kernel_logger, "CPU Interrupt");
      
-     // Esperar conexion de IO
-     socket_io = esperar_cliente(socket_kernel, kernel_logger, "I/O conectado a KERNEL");   
 
     //Hacer esto para cada modulo.
     //Atender los mensajes de CPU dispatch
@@ -60,10 +57,9 @@ int main(int argc, char* argv[]) {
     pthread_t hilo_cpu_interrupt;
     pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_cpu_kernel_interrupt,NULL);
     pthread_detach(hilo_cpu_interrupt);
-    //Atender los mensajes de I/O
-    pthread_t hilo_io;
-    pthread_create(&hilo_io, NULL, (void*) atender_io_kernel,NULL);
-    pthread_detach(hilo_io);
+
+    escuchar_io_kernel();
+
     //Atender los mensajes de memoria (como cliente)
     pthread_t hilo_memoria;
     pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_kernel,NULL);
@@ -72,6 +68,7 @@ int main(int argc, char* argv[]) {
     // Finalizar Kernel
     //Liberar memoria
     liberar_conexion(socket_memoria);
+    liberar_conexion(socket_io);
     liberar_conexion(socket_kernel);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);

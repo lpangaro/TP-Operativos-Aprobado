@@ -2,7 +2,11 @@
     "files.associations": {
         "io_kernel.h": "c",
         "kernel.h": "c",
-        "log.h": "c"
+        "log.h": "c",
+        "hello.h": "c",
+        "list.h": "c",
+        "kernel_io.h": "c",
+        "string.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }
