@@ -8,4 +8,6 @@
 
 
 void atender_cpu_kernel_interrupt();
+// void registrar_cpu_conectado(char* cpu_id, int socket_cpu_interrupt);
+// bool existe_cpu(char* cpu_id)
 #endif

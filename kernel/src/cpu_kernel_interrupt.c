@@ -9,8 +9,15 @@ void atender_cpu_kernel_interrupt(){
 		
 		    break;
 	    case PAQUETE:
-		
-		    log_info(kernel_logger, "Me llegaron los siguientes valores:\n");
+			t_buffer* buffer = recibir_buffer(socket_cpu_interrupt);
+			char* cpu_id = extraer_string_del_buffer(buffer);
+
+		    log_info(kernel_logger, "CPU (interrupt) conectada. CPU ID: %s", cpu_id);
+
+			// registrar_cpu_conectado(cpu_id, socket_cpu_interrupt);
+
+			eliminar_buffer(buffer);
+			free (cpu_id);
 		
 		    break;
 	    case -1:

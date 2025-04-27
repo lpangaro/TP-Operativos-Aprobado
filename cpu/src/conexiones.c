@@ -1,28 +1,50 @@
 #include "../include/cpu.h"
 
-void conexiones() {
+void conexiones(char* cpu_id) {
 
     conectar_memoria();
-    conectar_kernel();
+    conectar_kernel(cpu_id);
 
     atender_memoria();
     atender_kernel();
 }
 
-void conectar_kernel(){
+void conectar_kernel(char* cpu_id){
     socket_kernel_dispatch = crear_conexion(IP_KERNEL, PUERTO_KERNEL_DISPATCH);
     if(socket_kernel_dispatch == -1) {
         log_error(cpu_logger, "ERROR al conectarse con kernel dispatch");
         exit(-1);
     }
-    else log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
+    else {
+        log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
+        log_info(cpu_logger, "HANDSHAKE - CPU ID a enviar: %s", cpu_id);
+
+        t_buffer* buffer = crear_buffer();
+        cargar_string_al_buffer(buffer, cpu_id);
+
+        t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+        enviar_paquete(paquete, socket_kernel_dispatch);
+
+        eliminar_paquete(paquete);
+    }
     
     socket_kernel_interrupt = crear_conexion(IP_KERNEL, PUERTO_KERNEL_INTERRUPT);
     if(socket_kernel_interrupt == -1) {
         log_error(cpu_logger, "ERROR al conectarse con kernel interrupt");
         exit(-1);
     }
-    else log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
+    else {
+        log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
+        log_info(cpu_logger, "HANDSHAKE - CPU ID a enviar: %s", cpu_id);
+
+        t_buffer* buffer = crear_buffer();
+        cargar_string_al_buffer(buffer, cpu_id);
+
+        t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+        enviar_paquete(paquete, socket_kernel_interrupt);
+
+        eliminar_paquete(paquete);
+    }
 }
 
 void conectar_memoria() {
@@ -66,7 +88,7 @@ void atender_memoria() { //Atiendo los mensajes de memoria (como cliente)
 }
 
 void esperar_hilos(){
-    pthread_join(hilo_memoria, NULL);
+    // pthread_join(hilo_memoria, NULL);
 
 
 }

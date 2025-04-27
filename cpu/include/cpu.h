@@ -21,6 +21,8 @@ extern char* IP_KERNEL;
 extern char* PUERTO_KERNEL_DISPATCH;
 extern char* PUERTO_KERNEL_INTERRUPT;
 
+// extern char* cpu_id;
+
 // Configuraciones
 extern int ENTRADAS_TLB;
 extern char* REEMPLAZO_TLB;
@@ -40,14 +42,14 @@ extern bool control_key;
 
 
 void leer_config();
+void inicializar_config();
 void inicializar_logs();
 void cerrar_cpu();
-void conexiones();
+void conexiones(char* cpu_id);
 void atender_memoria();
 void atender_kernel();
 void conectar_memoria();
-void conectar_kernel(); 
+void conectar_kernel(char* cpu_id); 
 
-void realizar_handshake();
 
 #endif
