@@ -7,5 +7,6 @@
 #include <utils/utils.h>
 
 
-void atender_kernel_io();
+void atender_kernel_io(char* nombre_interfaz);
+
 #endif

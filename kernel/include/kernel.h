@@ -64,7 +64,6 @@ extern double ALFA;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
 
-
 // File Descriptor de sockets
 extern int socket_memoria;
 extern int socket_cpu_dispatch;
@@ -76,6 +75,11 @@ extern int socket_io;
 
 // Control de encendido kernel
 extern bool control_key;
+
+// Diccionario de Dispositivos IO
+extern t_dictionary* dispositivos_io_conectados;
+extern t_dictionary* dispositivos_io_bloqueados;
+
 
 /* DECLARACIONES DE FUNCIONES */
 

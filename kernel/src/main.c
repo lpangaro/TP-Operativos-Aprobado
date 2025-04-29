@@ -62,10 +62,9 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_cpu_interrupt, NULL, (void*)atender_cpu_kernel_interrupt, NULL);
     pthread_detach(hilo_cpu_interrupt);
 
-    pthread_t hilo_io;
-    pthread_create(&hilo_io, NULL, (void*)atender_io_kernel, NULL);
-    pthread_detach(hilo_io);
+    escuchar_io_kernel();
 
+    //Atender los mensajes de memoria (como cliente)
     pthread_t hilo_memoria;
     pthread_create(&hilo_memoria, NULL, (void*)atender_memoria_kernel, NULL);
     pthread_detach(hilo_memoria);
@@ -92,6 +91,7 @@ int main(int argc, char* argv[]) {
 
     // Finalizar Kernel
     liberar_conexion(socket_memoria);
+    liberar_conexion(socket_io);
     liberar_conexion(socket_kernel);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);

@@ -3,41 +3,57 @@
 #include <commons/log.h>
 #include <unistd.h>
 
-extern t_log* kernel_logger;
+void* atender_io_kernel(void* arg){
+    int socket_io = *((int*)arg);
+    free(arg);
 
-void atender_io_kernel(void* arg) {
-    int socket_cliente = (intptr_t)arg;
     while (control_key) {
-        int cod_op = recibir_operacion(socket_cliente);
+        int cod_op = recibir_operacion(socket_io);
 
         switch (cod_op) {
-            case MENSAJE: {
-                char* mensaje = recibir_mensaje(socket_cliente);
-                log_info(kernel_logger, "Mensaje de IO: %s", mensaje);
-                free(mensaje);
-                break;
-            }
-            case IO_PEDIDO: {
-                int pid = recibir_entero(socket_cliente);
-                int tiempo = recibir_entero(socket_cliente);
-                log_info(kernel_logger, "## PID: %d - Inicio de IO - Tiempo: %d", pid, tiempo);
-                usleep(tiempo * 1000); // Simular tiempo de IO
-                enviar_operacion(IO_FINISHED, socket_cliente);
-                enviar_entero(pid, socket_cliente);
-                // Aquí el Kernel debería saber qué dispositivo terminó la IO
-                // Podríamos enviar el nombre del dispositivo de vuelta o mantener un mapeo
-                // Por ahora, lo perse como que el Kernel sabe a quién le envió la petición.
-                // el Kernel debería llevar un registro de qué PID está usando qué IO.
-                break;
-            }
-            case -1:
-                log_error(kernel_logger, "El IO (socket %d) se desconecto.", socket_cliente);
-                control_key = false;
-                break;
-            default:
-                log_warning(kernel_logger, "Operacion desconocida de IO (socket %d).", cod_op);
-                break;
+        case CREAR_PROCESO_KERNEL:
+
+			// Recibo nombre interfaz mediante handshake       
+            t_buffer* buffer = recibir_buffer(socket_io);
+            char* nombre_dispositivo = extraer_string_del_buffer(buffer);
+
+            log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_dispositivo);
+
+            // Lo guardo en el diccionario de interfaces io
+            registrar_io_conectado(nombre_dispositivo, socket_io);
+
+			if(strcmp(nombre_dispositivo, "disco") == 0){
+				// Simular primer peticion a disco
+				simular_peticion_io("disco");
+			}
+
+			eliminar_buffer(buffer);
+            free(nombre_dispositivo);
+
+            break;
+
+        case PAQUETE:
+
+			t_buffer* respuesta_buffer = recibir_buffer(socket_io);
+			int pid = extraer_int_del_buffer(respuesta_buffer);
+			char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer);
+
+			if(existe_dispositivo_io(nombre_interfaz)){
+				
+				atender_fin_io(pid, nombre_interfaz);
+
+				eliminar_buffer(respuesta_buffer); 
+			}
+
+            break;
+        case -1:
+            log_error(kernel_logger, "El IO se desconecto. Terminando servidor");
+            control_key = 0;
+            break;
+        default:
+            log_warning(kernel_logger, "Operacion desconocida de IO.");
+            break;
         }
     }
-    pthread_exit(NULL);
+    return NULL;
 }
