@@ -26,6 +26,7 @@ extern char* PATH_SWAPFILE;
 extern int RETARDO_SWAP;
 extern char* LOG_LEVEL;
 extern char* DUMP_PATH;
+extern char* PATH_INSTRUCCIONES;
 
 // File Descriptors
 extern int socket_memoria;

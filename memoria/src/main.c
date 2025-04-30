@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
     RETARDO_SWAP = config_get_int_value(memoria_config, "RETARDO_SWAP"); 
     LOG_LEVEL = config_get_string_value(memoria_config, "LOG_LEVEL");
     DUMP_PATH = config_get_string_value(memoria_config, "DUMP_PATH");
-
+    PATH_INSTRUCCIONES= config_get_string_value(memoria_config, "PATH_INSTRUCCIONES");
     // Iniciar servidor de memoria
     socket_memoria = iniciar_servidor(PUERTO_ESCUCHA, memoria_logger, "MEMORIA INICIADA COMO SERVIDOR");
     
