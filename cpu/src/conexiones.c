@@ -7,6 +7,7 @@ void conexiones(char* cpu_id) {
 
     atender_memoria();
     atender_kernel();
+    
 }
 
 void conectar_kernel(char* cpu_id){
@@ -92,11 +93,6 @@ void esperar_hilos(){
 
 
 }
-
-void realizar_handshake() {
-    //TODO
-}
-
 
 void cerrar_cpu() {
     //Conexiones

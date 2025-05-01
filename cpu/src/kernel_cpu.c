@@ -22,6 +22,7 @@ void atender_kernel_cpu(int socket, const char* socket_name) {
     }
 }
 void atender_kernel_cpu_interrupt() {
+    
     atender_kernel_cpu(socket_kernel_interrupt, "socket_kernel_interrupt");
 }
 

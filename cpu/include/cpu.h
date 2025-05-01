@@ -6,8 +6,7 @@
 #include <utils/hello.h>
 #include <utils/utils.h>
 #include <pthread.h>
-#include "kernel_cpu_dispatch.h"
-#include "kernel_cpu_interrupt.h"
+#include "kernel_cpu.h"
 #include "memoria_cpu.h"
 
 /* VARIABLES GLOBALES */
@@ -50,6 +49,6 @@ void atender_memoria();
 void atender_kernel();
 void conectar_memoria();
 void conectar_kernel(char* cpu_id); 
-
+int fetch(int pid, int pc);
 
 #endif

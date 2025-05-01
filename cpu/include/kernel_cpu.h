@@ -8,4 +8,5 @@
 
 
 void atender_kernel_cpu_interrupt();
+void atender_kernel_cpu_dispatch();
 #endif
