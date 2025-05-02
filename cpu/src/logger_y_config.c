@@ -1,21 +1,42 @@
 #include "../include/cpu.h"
 
-void leer_config() {
-    // Para las conexiones
-    IP_MEMORIA = config_get_string_value(cpu_config, "IP_MEMORIA");
-    PUERTO_MEMORIA = config_get_string_value(cpu_config, "PUERTO_MEMORIA");
-    IP_KERNEL = config_get_string_value(cpu_config, "IP_KERNEL");
-    PUERTO_KERNEL_DISPATCH = config_get_string_value(cpu_config, "PUERTO_KERNEL_DISPATCH");
-    PUERTO_KERNEL_INTERRUPT = config_get_string_value(cpu_config, "PUERTO_KERNEL_INTERRUPT");
-
-    // Para otras cositas 
-    ENTRADAS_TLB = config_get_int_value(cpu_config, "ENTRADAS_TLB");
-    REEMPLAZO_TLB = config_get_string_value(cpu_config, "REEMPLAZO_TLB");
-    ENTRADAS_CACHE = config_get_int_value(cpu_config, "ENTRADAS_CACHE");
-    REEMPLAZO_CACHE = config_get_string_value(cpu_config, "REEMPLAZO_CACHE");
-    RETARDO_CACHE = config_get_int_value(cpu_config, "RETARDO_CACHE");
-    LOG_LEVEL = config_get_string_value(cpu_config, "LOG_LEVEL");
+// Para las conexiones
+char* puerto_memoria() {
+    return config_get_string_value(cpu_config, "PUERTO_MEMORIA");
 }
+char* ip_memoria() {
+    return config_get_string_value(cpu_config, "IP_MEMORIA");
+}
+char* puerto_kernel_dispatch() {
+    return config_get_string_value(cpu_config, "PUERTO_KERNEL_DISPATCH");
+}
+char* puerto_kernel_interrupt() {
+    return config_get_string_value(cpu_config, "PUERTO_KERNEL_INTERRUPT");
+}   
+char* ip_kernel() {
+    return config_get_string_value(cpu_config, "IP_KERNEL");
+}
+
+// Para otras cositas 
+char* entradas_tlb() {
+    return config_get_string_value(cpu_config, "ENTRADAS_TLB");
+}
+char* reemplazo_tlb() {
+    return config_get_string_value(cpu_config, "REEMPLAZO_TLB");
+}
+char* entradas_cache() {
+    return config_get_string_value(cpu_config, "ENTRADAS_CACHE");
+}
+char* reemplazo_cache() {
+    return config_get_string_value(cpu_config, "REEMPLAZO_CACHE");
+}
+char* retardo_cache() {
+    return config_get_string_value(cpu_config, "RETARDO_CACHE");
+}
+char* log_level() {
+    return config_get_string_value(cpu_config, "LOG_LEVEL");
+}
+
 
 void inicializar_logs() {
 
@@ -27,7 +48,6 @@ void inicializar_logs() {
 }
 
 void inicializar_config() {
-    
     cpu_config = config_create("cpu.config");
     if(cpu_config == NULL){
         perror("Fallo en CPU config: no se pudo crear. ");
