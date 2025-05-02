@@ -30,7 +30,8 @@ int main(int argc, char* argv[]) {
     RETARDO_SWAP = config_get_int_value(memoria_config, "RETARDO_SWAP"); 
     LOG_LEVEL = config_get_string_value(memoria_config, "LOG_LEVEL");
     DUMP_PATH = config_get_string_value(memoria_config, "DUMP_PATH");
-    PATH_INSTRUCCIONES= config_get_string_value(memoria_config, "PATH_INSTRUCCIONES");
+    PATH_INSTRUCCIONES = config_get_string_value(memoria_config, "PATH_INSTRUCCIONES");
+
     // Iniciar servidor de memoria
     socket_memoria = iniciar_servidor(PUERTO_ESCUCHA, memoria_logger, "MEMORIA INICIADA COMO SERVIDOR");
     
@@ -41,6 +42,7 @@ int main(int argc, char* argv[]) {
     socket_cpu = esperar_cliente(socket_memoria, memoria_logger, "CPU conectado a MEMORIA");
     
     //Atender los mensajes de CPU
+    
     pthread_t hilo_cpu;
     pthread_create(&hilo_cpu, NULL, (void*) atender_cpu_memoria,NULL);
     pthread_detach(hilo_cpu);
@@ -56,6 +58,30 @@ int main(int argc, char* argv[]) {
     config_destroy(memoria_config);
     log_destroy(memoria_logger);
 
+    //Codigo Robado
+    escuchar_cpu_memoria();
 
     return EXIT_SUCCESS;
+}
+
+void* escuchar_cpu_memoria() {
+    dispositivos_cpu_conectados = dictionary_create();
+
+    while (1) {
+        int socket_cpu_nuevo = esperar_cliente(socket_memoria, memoria_logger, "Nuevo CPU conectado a MEMORIA");
+
+        if (socket_cpu_nuevo == -1) {
+            log_error(memoria_logger, "Fallo al aceptar una conexión CPU.");
+            continue;
+        }
+
+        int* socket_ptr = malloc(sizeof(int));
+        *socket_ptr = socket_cpu_nuevo;
+
+        pthread_t hilo_cpu;
+        pthread_create(&hilo_cpu, NULL, atender_cpu_memoria, socket_ptr);
+        pthread_detach(hilo_cpu);
+
+    }
+    return NULL;
 }

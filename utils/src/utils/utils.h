@@ -27,7 +27,7 @@ typedef enum
 {
 	MENSAJE,
 	PAQUETE,
-    CREAR_PROCESO_KERNEL
+    HANDSHAKE
     //------Kernel-Memoria---------
     //------Kernel-Cpu---------
     //------Kernel-I/O---------
