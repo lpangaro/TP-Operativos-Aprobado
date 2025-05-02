@@ -15,6 +15,7 @@
 #include<commons/collections/list.h>
 #include<assert.h>
 #include<commons/config.h> 
+#include <commons/string.h>
 
 /**
 * @fn    decir_hola
@@ -23,8 +24,16 @@
 void decir_hola(char* quien);
 
 //-------------Structs de Cliente--------------------
+typedef struct{
+	int pid;
+	int pc;
+	//t_temporal* ME;
+	//t_temporal* MT;
+}PCB;
+//Falta crear el Temporal(?
 typedef enum
 {
+	OK, //todo ok
 	MENSAJE,
 	PAQUETE,
     CREAR_PROCESO_KERNEL
@@ -33,6 +42,31 @@ typedef enum
     //------Kernel-I/O---------
     //------Cpu-Memoria---------
 }op_code;
+/**
+* @enum t_operacion
+* @brief Representa las operaciones posibles de una instrucción.
+*/
+typedef enum {
+	NOOP,
+	READ,
+	WRITE,
+	GOTO
+} t_operacion; // Operacion de instruccion.
+/**
+* @struct t_instruccion
+* @brief Representa una instrucción con su operación y parámetros.
+* @var t_instruccion::operacion
+* Operación de la instrucción (NOOP, WRITE, READ, etc.).
+* @var t_instruccion::cantidad_parametros
+* Cantidad de parámetros de la instrucción.
+* @var t_instruccion::parametros
+* Array de parámetros de la instrucción.
+*/
+typedef struct{    
+	t_operacion operacion; //NOOP, READ, WRITE
+    int cantidad_parametros;
+    char **parametros;
+} t_instruccion;
 
 //Structs para envio/recibo paquetes
 typedef struct

@@ -37,7 +37,7 @@ char* log_level() {
     return config_get_string_value(cpu_config, "LOG_LEVEL");
 }
 
-
+/*
 void inicializar_logs() {
 
     cpu_logger = log_create("cpu.log", "LOGGER CPU", 1, LOG_LEVEL_INFO);
@@ -45,6 +45,19 @@ void inicializar_logs() {
         perror("Fallo en CPU logger: no se pudo crear. ");
         exit(EXIT_FAILURE);
     }
+}*/
+
+t_log* inicializar_logger(char *nombre)
+{
+	t_log* nuevo_logger;
+	nuevo_logger = log_create(nombre, "LOGGER CPU", 1, LOG_LEVEL_INFO);
+	if(nuevo_logger == NULL)
+	{
+		printf("Fallo en CPU logger: no se pudo crear.");
+		exit(EXIT_FAILURE);
+	}
+
+	return nuevo_logger;
 }
 
 void inicializar_config() {

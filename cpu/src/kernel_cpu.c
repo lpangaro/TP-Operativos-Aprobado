@@ -8,7 +8,7 @@
  @param socket Descriptor del socket desde el cual se reciben las operaciones.
  @param socket_name Nombre descriptivo del socket para propósitos de logging.
  */
-void atender_kernel_cpu(int socket, const char* socket_name) {
+void atender_kernel_cpu(int socket, const char* socket_name, t_log* cpu_logger) {
     while (control_key) {
         int cod_op = recibir_operacion(socket);
         switch (cod_op) {
@@ -33,15 +33,15 @@ void atender_kernel_cpu(int socket, const char* socket_name) {
  @fn atender_kernel_cpu_interrupt
  @brief Función específica para manejar las operaciones recibidas desde el socket de interrupciones del kernel.
  */
-void atender_kernel_cpu_interrupt() {
+void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
     
-    atender_kernel_cpu(socket_kernel_interrupt, "socket_kernel_interrupt");
+    atender_kernel_cpu(socket_kernel_interrupt, "socket_kernel_interrupt", cpu_logger);
 }
 
 /**
  @fn atender_kernel_cpu_dispatch
  @brief Función específica para manejar las operaciones recibidas desde el socket de despacho del kernel.
  */
-void atender_kernel_cpu_dispatch() {
-    atender_kernel_cpu(socket_kernel_dispatch, "socket_kernel_dispatch");
+void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
+    atender_kernel_cpu(socket_kernel_dispatch, "socket_kernel_dispatch", cpu_logger);
 }

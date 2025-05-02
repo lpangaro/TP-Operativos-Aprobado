@@ -15,10 +15,10 @@ int main(int argc, char* argv[]) {
 
     char* cpu_id = argv[1];
 
-    inicializar_logs();
+    t_log* logger = inicializar_logger(cpu_id);
     inicializar_config();
     
-    conexiones(cpu_id);
+    conexiones(cpu_id, logger);
 
     cerrar_cpu();
     
@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
 * @param pc Program Counter del proceso.
 * @return Puntero a la instrucción obtenida.
 */
-t_instruccion* fetch(int pid, int pc) {
+t_instruccion* fetch(int pid, int pc, t_log* cpu_logger) {
     char* mensaje = string_from_format("## PID: %d - FETCH - Program Counter: %d", pid, pc);
     log_info(cpu_logger, "%s", mensaje);
     free(mensaje);

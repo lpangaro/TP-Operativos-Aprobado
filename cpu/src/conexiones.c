@@ -5,21 +5,20 @@
 * @brief Establece las conexiones con memoria y kernel, y comienza a atender sus mensajes.
 * @param cpu_id Identificador de la CPU que se enviará en el handshake con el kernel.
 */
-void conexiones(char* cpu_id) {
+void conexiones(char* cpu_id, t_log* cpu_logger) {
+//No estoy seguro si memomira lleva cpu_id  
+    conectar_memoria(cpu_logger);
+    conectar_kernel(cpu_id, cpu_logger);
 
-    conectar_memoria();
-    conectar_kernel(cpu_id);
-
-    atender_memoria();
-    atender_kernel();
+    atender_memoria(cpu_logger);
+    atender_kernel(cpu_logger);
 }
-
 /**
 * @fn    conectar_kernel
 * @brief Establece las conexiones con los sockets de kernel (dispatch e interrupt) y realiza el handshake.
 * @param cpu_id Identificador de la CPU que se enviará en el handshake.
 */
-void conectar_kernel(char* cpu_id){
+void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
     socket_kernel_dispatch = crear_conexion(ip_kernel(), puerto_kernel_dispatch());
     if(socket_kernel_dispatch == -1) {
         log_error(cpu_logger, "ERROR al conectarse con kernel dispatch");
@@ -61,7 +60,7 @@ void conectar_kernel(char* cpu_id){
 * @fn    conectar_memoria
 * @brief Establece la conexión con el socket de memoria.
 */
-void conectar_memoria() {
+void conectar_memoria(t_log* cpu_logger) {
     socket_memoria = crear_conexion(ip_memoria(), puerto_memoria());
     if(socket_memoria == -1) {
         log_error(cpu_logger, "ERROR al conectarse con memoria");
@@ -75,7 +74,7 @@ void conectar_memoria() {
 * @fn    atender_kernel
 * @brief Crea hilos para atender los mensajes de kernel dispatch e interrupt.
 */
-void atender_kernel() { //Atiendo los mensajes de KERNEL DISPATCH (como cliente)
+void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPATCH (como cliente)
     pthread_t hilo_cpu_interrupt;
     pthread_t hilo_cpu_dispatch;
 
@@ -95,7 +94,7 @@ void atender_kernel() { //Atiendo los mensajes de KERNEL DISPATCH (como cliente)
 * @fn    atender_memoria
 * @brief Crea un hilo para atender los mensajes de memoria.
 */
-void atender_memoria() { //Atiendo los mensajes de memoria (como cliente)
+void atender_memoria(t_log* cpu_logger) { //Atiendo los mensajes de memoria (como cliente)
     pthread_t hilo_memoria;
 
     if(pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_cpu,NULL) != 0){
@@ -117,7 +116,8 @@ void esperar_hilos(){
 * @fn    cerrar_cpu
 * @brief Libera las conexiones, destruye la configuración y los logs, y limpia recursos asociados a la CPU.
 */
-void cerrar_cpu() {
+void cerrar_cpu(t_log* cpu_logger) {
+    //Conexiones
     liberar_conexion(socket_memoria);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
@@ -130,3 +130,13 @@ void cerrar_cpu() {
 
     //Semaforos ... (proximamente)
 }
+/*Multiplicidad de CPU
+char *ip;
+	char *puerto;
+	char charAux[50];
+    char parametro[20];
+
+	strcpy(charAux, modulo);
+    t_log* loggerCPUKERNEL;
+	loggerIOKernel= iniciar_logger(strcat(charAux,".log"));
+*/

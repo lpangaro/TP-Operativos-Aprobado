@@ -7,5 +7,5 @@
 #include <utils/utils.h>
 
 
-void atender_memoria_cpu();
+void atender_memoria_cpu(t_log* cpu_logger);
 #endif

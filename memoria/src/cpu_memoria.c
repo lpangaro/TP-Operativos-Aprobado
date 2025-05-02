@@ -21,4 +21,5 @@ void atender_cpu_memoria(){
 		    log_warning(memoria_logger,"Operacion desconocida de CPU.");
 		    break;
 	}
-}}
+}
+}

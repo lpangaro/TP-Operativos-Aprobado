@@ -34,50 +34,21 @@ char* reemplazo_cache();
 char* retardo_cache();
 char* log_level();
 
-
-/**
-* @enum t_operacion
-* @brief Representa las operaciones posibles de una instrucción.
-*/
-typedef enum { //FALTAN LAS SYSCALL: IO, EXIT, DUMP_MEMORY, INIT_PROC
-    NOOP,
-    WRITE,
-    READ,
-    GOTO
-} t_operacion;
-
-/**
-* @struct t_instruccion
-* @brief Representa una instrucción con su operación y parámetros.
-* @var t_instruccion::operacion
-* Operación de la instrucción (NOOP, WRITE, READ, etc.).
-* @var t_instruccion::cantidad_parametros
-* Cantidad de parámetros de la instrucción.
-* @var t_instruccion::parametros
-* Array de parámetros de la instrucción.
-*/
-typedef struct {
-    t_operacion operacion;
-    int cantidad_parametros;
-    char **parametros;
-} t_instruccion;
-
-
 // Control de encendido cpu
 extern bool control_key;
 
 /* FUNCIONES */
 void leer_config();
 void inicializar_config();
-void inicializar_logs();
+t_log* inicializar_logger(char* nombre);
 void cerrar_cpu();
-void conexiones(char* cpu_id);
-void atender_memoria();
-void atender_kernel();
-void conectar_memoria();
-void conectar_kernel(char* cpu_id); 
+void conexiones(char* cpu_id,t_log* cpu_logger);
+void atender_memoria(t_log* cpu_logger);
+void atender_kernel(t_log* cpu_logger);
+void conectar_memoria(t_log* cpu_logger);
+void conectar_kernel(char* cpu_id, t_log* cpu_logger); 
 
-t_instruccion* fetch(int pid, int pc);
+t_instruccion* fetch(int pid, int pc, t_log* cpu_logger);
 bool decode(t_instruccion* instruccion);
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid);
 t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer);
