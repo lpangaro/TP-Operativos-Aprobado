@@ -14,6 +14,7 @@ char* PATH_SWAPFILE = NULL;
 int RETARDO_SWAP = 0;
 char* LOG_LEVEL = NULL;
 char* DUMP_PATH = NULL;
+char* PATH_INSTRUCCIONES = NULL;
 
 int socket_memoria = -1;
 int socket_cpu = -1;
