@@ -24,14 +24,14 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
         log_error(cpu_logger, "ERROR al conectarse con kernel dispatch");
         exit(-1);
     }
-    else {
+    else { //HANDSHAKE
         log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
         log_info(cpu_logger, "HANDSHAKE - CPU ID a enviar: %s", cpu_id);
 
         t_buffer* buffer = crear_buffer();
         cargar_string_al_buffer(buffer, cpu_id);
 
-        t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+        t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
         enviar_paquete(paquete, socket_kernel_dispatch);
 
         eliminar_paquete(paquete);
@@ -42,7 +42,7 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
         log_error(cpu_logger, "ERROR al conectarse con kernel interrupt");
         exit(-1);
     }
-    else {
+    else { //HANDSHAKE
         log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
         log_info(cpu_logger, "HANDSHAKE - CPU ID a enviar: %s", cpu_id);
 

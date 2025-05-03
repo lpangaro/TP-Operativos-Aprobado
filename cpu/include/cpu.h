@@ -48,8 +48,11 @@ void atender_kernel(t_log* cpu_logger);
 void conectar_memoria(t_log* cpu_logger);
 void conectar_kernel(char* cpu_id, t_log* cpu_logger); 
 
+/* CICLO de INSTRUCCIONES */
 t_instruccion* fetch(int pid, int pc, t_log* cpu_logger);
 bool decode(t_instruccion* instruccion);
+int execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger);
+
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid);
 t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer);
 
