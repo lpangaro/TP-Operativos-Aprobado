@@ -8,19 +8,23 @@ void atender_cpu_kernel_dispatch(){
 	    case MENSAJE:
 		
 		    break;
-	    case PAQUETE:
+
+	    case HANDSHAKE:
 		
-		t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-		char* cpu_id = extraer_string_del_buffer(buffer);
+			t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
+			char* cpu_id = extraer_string_del_buffer(buffer);
 
-		log_info(kernel_logger, "CPU (interrupt) conectada. CPU ID: %s", cpu_id);
+			log_info(kernel_logger, "CPU (interrupt) conectada. CPU ID: %s", cpu_id);
 
-		// registrar_cpu_conectado(cpu_id, socket_cpu_interrupt);
+			// registrar_cpu_conectado(cpu_id, socket_cpu_interrupt);
 
-		eliminar_buffer(buffer);
-		free (cpu_id);
+			eliminar_buffer(buffer);
+			free (cpu_id);
+			break;
+		
+		case PAQUETE:
 
-		    break;
+			brake;
 	    case -1:
 		    log_error(kernel_logger, "El CPU se desconecto. Terminando servidor");
 		    control_key = 0;

@@ -35,12 +35,14 @@ typedef enum
 {
 	OK, //todo ok
 	MENSAJE,
+	HANDSHAKE,
 	PAQUETE,
     CREAR_PROCESO_KERNEL
     //------Kernel-Memoria---------
     //------Kernel-Cpu---------
     //------Kernel-I/O---------
     //------Cpu-Memoria---------
+
 }op_code;
 /**
 * @enum t_operacion

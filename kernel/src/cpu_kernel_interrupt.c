@@ -8,7 +8,7 @@ void atender_cpu_kernel_interrupt(){
 	    case MENSAJE:
 		
 		    break;
-	    case PAQUETE:
+	    case HANDSHAKE:
 			t_buffer* buffer = recibir_buffer(socket_cpu_interrupt);
 			char* cpu_id = extraer_string_del_buffer(buffer);
 
@@ -20,6 +20,10 @@ void atender_cpu_kernel_interrupt(){
 			free (cpu_id);
 		
 		    break;
+
+		case PAQUETE:
+			
+			break;
 	    case -1:
 		    log_error(kernel_logger, "El CPU se desconecto. Terminando servidor");
 		    control_key = 0;
