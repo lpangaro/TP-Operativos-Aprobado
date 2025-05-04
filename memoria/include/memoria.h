@@ -3,7 +3,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <utils/hello.h>
 #include <utils/utils.h>
 #include <pthread.h>
 #include "kernel_memoria.h"
@@ -15,6 +14,9 @@ extern t_config* memoria_config;
 
 // Conexiones
 extern char* PUERTO_ESCUCHA;
+
+// Diccionarios
+extern t_dictionary* dispositivos_cpu_conectados;
 
 // Configuraciones
 extern int TAM_MEMORIA;

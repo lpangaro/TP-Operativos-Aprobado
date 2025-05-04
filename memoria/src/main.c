@@ -1,5 +1,27 @@
 #include "../include/memoria.h"
 
+void* escuchar_cpu_memoria() {
+    dispositivos_cpu_conectados = dictionary_create();
+
+    while (1) {
+        int socket_cpu_nuevo = esperar_cliente(socket_memoria, memoria_logger, "Nuevo CPU conectado a MEMORIA");
+
+        if (socket_cpu_nuevo == -1) {
+            log_error(memoria_logger, "Fallo al aceptar una conexión CPU.");
+            continue;
+        }
+
+        int* socket_ptr = malloc(sizeof(int));
+        *socket_ptr = socket_cpu_nuevo;
+
+        pthread_t hilo_cpu;
+        pthread_create(&hilo_cpu, NULL, atender_cpu_memoria, socket_ptr);
+        pthread_detach(hilo_cpu);
+
+    }
+    return NULL;
+}
+
 int main(int argc, char* argv[]) {
 
     /* INICIALIZAR MEMORIA */
@@ -64,24 +86,3 @@ int main(int argc, char* argv[]) {
     return EXIT_SUCCESS;
 }
 
-void* escuchar_cpu_memoria() {
-    dispositivos_cpu_conectados = dictionary_create();
-
-    while (1) {
-        int socket_cpu_nuevo = esperar_cliente(socket_memoria, memoria_logger, "Nuevo CPU conectado a MEMORIA");
-
-        if (socket_cpu_nuevo == -1) {
-            log_error(memoria_logger, "Fallo al aceptar una conexión CPU.");
-            continue;
-        }
-
-        int* socket_ptr = malloc(sizeof(int));
-        *socket_ptr = socket_cpu_nuevo;
-
-        pthread_t hilo_cpu;
-        pthread_create(&hilo_cpu, NULL, atender_cpu_memoria, socket_ptr);
-        pthread_detach(hilo_cpu);
-
-    }
-    return NULL;
-}
