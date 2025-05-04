@@ -10,13 +10,21 @@ extern t_list* cpus_ocupadas;
 extern int proximo_pid;
 
 void atender_cpu_kernel_dispatch(void* arg) {
-    int socket_cliente = (intptr_t)arg;
+    /* int socket_cliente = (intptr_t)arg;
     while (control_key) {
         int cod_op = recibir_operacion(socket_cliente);
 
         switch (cod_op) {
             case MENSAJE: {
                 char* mensaje = recibir_mensaje(socket_cliente);
+                //Recibir paquete y como lo mandan los pibes 
+                //ejemplo: 
+                //t_buffer* respuesta_buffer = recibir_buffer(socket_io);
+			    //int pid = extraer_int_del_buffer(respuesta_buffer);
+			    //char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer); 
+                
+                //las funciones recibir_entero, string, etc no existen y no las hagan. Usen lo que tenemos
+            
                 log_info(kernel_logger, "Mensaje de CPU: %s", mensaje);
                 free(mensaje);
                 break;
@@ -97,5 +105,5 @@ void atender_cpu_kernel_dispatch(void* arg) {
                 break;
         }
     }
-    pthread_exit(NULL);
-}
+    pthread_exit(NULL); */
+} 

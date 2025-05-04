@@ -1,22 +1,14 @@
-/*
 #ifndef KERNEL_COMMUNICATIONS_H_
 #define KERNEL_COMMUNICATIONS_H_
 
-#include "so_commons/log.h"
-#include <pthread.h>
-#include "utils.h"
-#include "kernel_connections.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <utils/utils.h>
 
-// Definiciones de estructuras 
-typedef struct {
-    t_log* log;
-    int socket_cliente;
-} t_conexion_args;
-
-// Declaraciones de funciones para manejar las comunicaciones entrantes
-void* manejar_conexion_io(void* args);
-void* manejar_conexion_proceso(void* args);
+void enviar_peticion_io(int socket_io_cliente, int pid, int tiempo);
+void simular_peticion_io(char* dispositivo);
+void atender_fin_io(int pid, char* dispositivo);
+void* escuchar_io_kernel();
 
 #endif
 
-*/

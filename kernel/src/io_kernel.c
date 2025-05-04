@@ -11,7 +11,7 @@ void* atender_io_kernel(void* arg){
         int cod_op = recibir_operacion(socket_io);
 
         switch (cod_op) {
-        case CREAR_PROCESO_KERNEL:
+        case HANDSHAKE:
 
 			// Recibo nombre interfaz mediante handshake       
             t_buffer* buffer = recibir_buffer(socket_io);
@@ -20,7 +20,7 @@ void* atender_io_kernel(void* arg){
             log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_dispositivo);
 
             // Lo guardo en el diccionario de interfaces io
-            registrar_io_conectado(nombre_dispositivo, socket_io);
+            dictionary_put(dispositivos_io_conectados, nombre_dispositivo, socket_io);
 
 			if(strcmp(nombre_dispositivo, "disco") == 0){
 				// Simular primer peticion a disco
@@ -38,7 +38,7 @@ void* atender_io_kernel(void* arg){
 			int pid = extraer_int_del_buffer(respuesta_buffer);
 			char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer);
 
-			if(existe_dispositivo_io(nombre_interfaz)){
+			if(dictionary_has_key(dispositivos_io_conectados, nombre_interfaz)){
 				
 				atender_fin_io(pid, nombre_interfaz);
 

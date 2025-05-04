@@ -35,7 +35,6 @@ typedef enum
 {
 	OK, //todo ok
 	MENSAJE,
-	HANDSHAKE,
 	PAQUETE,
     HANDSHAKE
     //------Kernel-Memoria---------
@@ -110,7 +109,7 @@ void* extraer_contenido_del_buffer(t_buffer* un_buffer);
 int extraer_int_del_buffer(t_buffer* un_buffer);
 char* extraer_string_del_buffer(t_buffer* un_buffer);
 uint32_t extraer_uint32_del_buffer(t_buffer* un_buffer);
-void recibir_mensaje(int socket_cliente);
+char* recibir_mensaje(int socket_cliente);
 t_list* recibir_paquete(int socket_cliente);
 
 

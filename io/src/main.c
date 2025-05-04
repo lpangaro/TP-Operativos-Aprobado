@@ -38,7 +38,7 @@ int main(int argc, char* argv[]) {
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, nombre_dispositivo); // nombre_dispositivo es un string
 
-    t_paquete* paquete = crear_paquete(CREAR_PROCESO_KERNEL, buffer);
+    t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
     enviar_paquete(paquete, socket_kernel);
 
     eliminar_paquete(paquete); // libera buffer internamente

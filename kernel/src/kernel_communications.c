@@ -1,33 +1,8 @@
-/*
+#include "../include/io_kernel.h"
+#include "../include/kernel.h"
+#include <commons/log.h>
+#include <unistd.h>
 #include "kernel_communications.h"
-
-void* manejar_conexion_io(void* args) {
-    t_conexion_args* conexion_args = (t_conexion_args*) args;
-    t_log* logger = conexion_args->log;
-    int socket_io = conexion_args->socket_cliente;
-
-    log_info(logger, "Se estableció una conexión con un módulo IO (socket: %d)", socket_io);
-
-    // Codigo para comunicarse con el módulo IO
-
-    free(conexion_args);
-    return NULL;
-}
-
-void* manejar_conexion_proceso(void* args) {
-    t_conexion_args* conexion_args = (t_conexion_args*) args;
-    t_log* logger = conexion_args->log;
-    int socket_proceso = conexion_args->socket_cliente;
-
-    log_info(logger, "Se recibió una nueva conexión de proceso (socket: %d)", socket_proceso);
-
-    // Codigo para recibir la información del nuevo proceso
-    // (archivo de pseudocódigo, tamaño, etc.) y crear su PCB.
-
-    free(conexion_args);
-    return NULL;
-}
-*/
 
 void* escuchar_io_kernel() {
 
@@ -52,16 +27,8 @@ void* escuchar_io_kernel() {
     return NULL;
 }
 
-void registrar_io_conectado(char* nombre_io, int socket_io_cliente) {
-    dictionary_put(dispositivos_io_conectados, nombre_io, (void*)(intptr_t)socket_io_cliente);
-}
-
-bool existe_dispositivo_io(char* dispositivo) {
-    return dictionary_has_key(dispositivos_io_conectados, dispositivo);
-}
-
 void simular_peticion_io(char* dispositivo) {
-    if (existe_dispositivo_io(dispositivo)) {
+    if (dictionary_has_key(dispositivos_io_conectados, dispositivo)) {
 
         int socket_io_cliente = (intptr_t)dictionary_get(dispositivos_io_conectados, dispositivo);
 

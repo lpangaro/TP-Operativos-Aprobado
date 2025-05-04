@@ -4,11 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <utils/hello.h>
 #include <utils/utils.h>
 #include <pthread.h>
 #include "cpu_kernel_dispatch.h"
 #include "cpu_kernel_interrupt.h"
+#include "kernel_communications.h"
 #include "io_kernel.h"
 #include "memoria_kernel.h"
 
@@ -19,16 +19,28 @@
 /* DEFINICIONES */
 
 typedef enum {
+    SYSCALL,
+    INIT_PROC_SYSCALL,
+    IO_SYSCALL,
+    EXIT_SYSCALL,
+    CPU_FINISHED
+} t_kernel_op;
+
+typedef enum {
     NEW,
     READY,
     EXEC,
     BLOCKED,
     EXIT
+    //TODO: 7 Estados
 } t_estado;
 
 typedef struct {
     int pid;
     int pc;
+    //TODO:
+    //ME
+    //MT
     t_estado estado_actual;
 } t_pcb;
 

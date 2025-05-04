@@ -4,6 +4,57 @@
 
 void* planificador_largo_plazo_thread(void* arg);
 void* planificador_corto_plazo_thread(void* arg);
+ 
+void* esperar_multiples_clientes(char* modulo) {
+    int socket_cliente;
+    if (strcmp(modulo, "CPU Dispatch") == 0) {
+        socket_cliente = esperar_cliente(socket_kernel_dispatch, kernel_logger, modulo);
+        list_add(cpus_libres, (void*)socket_cliente);
+    } else if (strcmp(modulo, "CPU Interrupt") == 0) {
+        esperar_cliente(socket_kernel_interrupt, kernel_logger, modulo);
+        // Podríamos guardar el socket si fuera necesario para enviar interrupciones específicas
+    } else if (strcmp(modulo, "I/O") == 0) {
+        socket_cliente = esperar_cliente(socket_kernel, kernel_logger, modulo);
+        // Aquí deberíamos recibir el nombre del dispositivo IO en el handshake
+        // y registrarlo utilizando registrar_io_conectado
+        int cod_op = recibir_operacion(socket_cliente);
+        if (cod_op == MENSAJE) {
+            char* nombre_io = recibir_mensaje(socket_cliente);
+            if (nombre_io != NULL) {
+                dictionary_put(dispositivos_io_conectados, nombre_io, socket_cliente);
+                log_info(kernel_logger, "IO Conectado: %s", nombre_io);
+                free(nombre_io);
+            } else {
+                log_error(kernel_logger, "Error al recibir el nombre del dispositivo IO.");
+                close(socket_cliente);
+            }
+        } else {
+            log_warning(kernel_logger, "Handshake de IO incorrecto.");
+            close(socket_cliente);
+        }
+    }
+    pthread_exit(NULL);
+}
+
+void* planificador_largo_plazo_thread(void* arg) {
+    planificador_largo_plazo();
+    pthread_exit(NULL);
+}
+
+void* planificador_corto_plazo_thread(void* arg) {
+    planificador_corto_plazo();
+    pthread_exit(NULL);
+}
+
+void inicializar_kernel() {
+    cola_new = list_create();
+    cola_ready = list_create();
+    dispositivos_io_bloqueados = dictionary_create();
+    cpus_libres = list_create();
+    cpus_ocupadas = list_create();
+    dispositivos_io_conectados = dictionary_create();
+}
+
 
 int main(int argc, char* argv[]) {
     kernel_logger = log_create("kernel.log", "LOGGER KERNEL", 1, LOG_LEVEL_INFO);
@@ -42,15 +93,15 @@ int main(int argc, char* argv[]) {
 
     // Esperar conexiones
     pthread_t hilo_espera_cpu_dispatch;
-    pthread_create(&hilo_espera_cpu_dispatch, NULL, (void*)esperar_cliente, (void*)"CPU Dispatch");
+    pthread_create(&hilo_espera_cpu_dispatch, NULL, (void*)esperar_multiples_clientes, (void*)"CPU Dispatch");
     pthread_detach(hilo_espera_cpu_dispatch);
 
     pthread_t hilo_espera_cpu_interrupt;
-    pthread_create(&hilo_espera_cpu_interrupt, NULL, (void*)esperar_cliente, (void*)"CPU Interrupt");
+    pthread_create(&hilo_espera_cpu_interrupt, NULL, (void*)esperar_multiples_clientes, (void*)"CPU Interrupt");
     pthread_detach(hilo_espera_cpu_interrupt);
 
     pthread_t hilo_espera_io;
-    pthread_create(&hilo_espera_io, NULL, (void*)esperar_cliente, (void*)"I/O");
+    pthread_create(&hilo_espera_io, NULL, (void*)esperar_multiples_clientes, (void*)"I/O");
     pthread_detach(hilo_espera_io);
 
     // Hilos para atender módulos
@@ -107,52 +158,3 @@ int main(int argc, char* argv[]) {
     return EXIT_SUCCESS;
 }
 
-void* esperar_cliente(char* modulo) {
-    int socket_cliente;
-    if (strcmp(modulo, "CPU Dispatch") == 0) {
-        socket_cliente = esperar_cliente(socket_kernel_dispatch, kernel_logger, modulo);
-        list_add(cpus_libres, (void*)socket_cliente);
-    } else if (strcmp(modulo, "CPU Interrupt") == 0) {
-        esperar_cliente(socket_kernel_interrupt, kernel_logger, modulo);
-        // Podríamos guardar el socket si fuera necesario para enviar interrupciones específicas
-    } else if (strcmp(modulo, "I/O") == 0) {
-        socket_cliente = esperar_cliente(socket_kernel, kernel_logger, modulo);
-        // Aquí deberíamos recibir el nombre del dispositivo IO en el handshake
-        // y registrarlo utilizando registrar_io_conectado
-        int cod_op = recibir_operacion(socket_cliente);
-        if (cod_op == MENSAJE) {
-            char* nombre_io = recibir_mensaje(socket_cliente);
-            if (nombre_io != NULL) {
-                registrar_io_conectado(nombre_io, socket_cliente);
-                log_info(kernel_logger, "IO Conectado: %s", nombre_io);
-                free(nombre_io);
-            } else {
-                log_error(kernel_logger, "Error al recibir el nombre del dispositivo IO.");
-                close(socket_cliente);
-            }
-        } else {
-            log_warning(kernel_logger, "Handshake de IO incorrecto.");
-            close(socket_cliente);
-        }
-    }
-    pthread_exit(NULL);
-}
-
-void* planificador_largo_plazo_thread(void* arg) {
-    planificador_largo_plazo();
-    pthread_exit(NULL);
-}
-
-void* planificador_corto_plazo_thread(void* arg) {
-    planificador_corto_plazo();
-    pthread_exit(NULL);
-}
-
-void inicializar_kernel() {
-    cola_new = list_create();
-    cola_ready = list_create();
-    dispositivos_io_bloqueados = dictionary_create();
-    cpus_libres = list_create();
-    cpus_ocupadas = list_create();
-    dispositivos_io_conectados = dictionary_create();
-}

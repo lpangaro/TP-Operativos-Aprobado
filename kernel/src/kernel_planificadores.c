@@ -1,6 +1,8 @@
 #include "../include/kernel.h"
 #include <commons/string.h>
 
+//Funciones comentadas, hay que modificarlas para poder implementarlas en nuestro tp.
+
 extern int socket_memoria;
 extern t_log* kernel_logger;
 extern t_list* cola_new;
@@ -11,20 +13,20 @@ extern t_list* cpus_ocupadas;
 extern int proximo_pid;
 
 t_pcb* crear_pcb(int pid, char* archivo, int tamanio) {
-    t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
+    /* t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
     nuevo_pcb->pid = pid;
     nuevo_pcb->pc = 0;
     nuevo_pcb->estado_actual = NEW;
     log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
-    return nuevo_pcb;
+    return nuevo_pcb; */
 }
 
 void agregar_a_new(t_pcb* pcb) {
-    list_add(cola_new, pcb);
+    /* list_add(cola_new, pcb); */
 }
 
 void planificador_largo_plazo() {
-    while (control_key) {
+    /* while (control_key) {
         if (!list_is_empty(cola_new)) {
             t_pcb* pcb = list_first(cola_new);
             // Simulación de pedir a memoria (hay q modificar probablemente)
@@ -46,11 +48,11 @@ void planificador_largo_plazo() {
             }
         }
         usleep(100000); // 100ms de espera
-    }
+    } */
 }
 
 void planificador_corto_plazo() {
-    while (control_key) {
+    /* while (control_key) {
         if (!list_is_empty(cola_ready) && !list_is_empty(cpus_libres)) {
             t_pcb* pcb = obtener_siguiente_ready();
             if (pcb != NULL) {
@@ -58,18 +60,18 @@ void planificador_corto_plazo() {
             }
         }
         usleep(100000); // 100ms de espera
-    }
+    } */
 }
 
 t_pcb* obtener_siguiente_ready() {
-    if (!list_is_empty(cola_ready)) {
+    /* if (!list_is_empty(cola_ready)) {
         return list_remove(cola_ready, 0); // FIFO
     }
-    return NULL;
+    return NULL; */
 }
 
 void despachar_a_cpu(t_pcb* pcb) {
-    if (!list_is_empty(cpus_libres)) {
+    /* if (!list_is_empty(cpus_libres)) {
         int socket_cpu = (intptr_t)list_remove(cpus_libres, 0);
         pcb->estado_actual = EXEC;
         log_info(kernel_logger, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
@@ -80,16 +82,16 @@ void despachar_a_cpu(t_pcb* pcb) {
         // La respuesta de la CPU se manejará en atender_cpu_kernel_dispatch
     } else {
         list_add(cola_ready, pcb); // Si no hay CPU libre, vuelve a READY
-    }
+    } */
 }
 
 void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
-    t_pcb* nuevo_pcb = crear_pcb(pid, archivo, tamanio);
-    agregar_a_new(nuevo_pcb);
+    /* t_pcb* nuevo_pcb = crear_pcb(pid, archivo, tamanio);
+    agregar_a_new(nuevo_pcb); */
 }
 
 void manejar_syscall_io(int pid, char* dispositivo, int tiempo) {
-    t_pcb* proceso = NULL;
+    /* t_pcb* proceso = NULL;
     for (int i = 0; i < list_size(cpus_ocupadas); i++) {
         t_pcb* p = list_get(cpus_ocupadas, i);
         if (p->pid == pid) {
@@ -132,102 +134,21 @@ void manejar_syscall_io(int pid, char* dispositivo, int tiempo) {
     } else {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, dispositivo);
         // esto podría llevar a EXIT
-    }
+    } */
 }
 
 void bloquear_proceso_por_io(t_pcb* pcb, char* dispositivo) {
-    t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
+    /* t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
     if (cola_bloqueados == NULL) {
         cola_bloqueados = list_create();
         dictionary_put(dispositivos_io_bloqueados, dispositivo, cola_bloqueados);
     }
-    list_add(cola_bloqueados, pcb);
-}
+    list_add(cola_bloqueados, pcb); */
+} 
 
-void* escuchar_io_kernel() {
-
-    dispositivos_io_conectados = dictionary_create();
-
-    while (1) {
-        int socket_io_nuevo = esperar_cliente(socket_kernel, kernel_logger, "Nuevo I/O conectado a KERNEL");
-
-        if (socket_io_nuevo == -1) {
-            log_error(kernel_logger, "Fallo al aceptar una conexión IO.");
-            continue;
-        }
-
-        int* socket_ptr = malloc(sizeof(int));
-        *socket_ptr = socket_io_nuevo;
-
-        pthread_t hilo_io;
-        pthread_create(&hilo_io, NULL, atender_io_kernel, socket_ptr);
-        pthread_detach(hilo_io);
-
-    }
-    return NULL;
-}
-
-void registrar_io_conectado(char* nombre_io, int socket_io_cliente) {
-    dictionary_put(dispositivos_io_conectados, nombre_io, (void*)(intptr_t)socket_io_cliente);
-}
-
-bool existe_dispositivo_io(char* dispositivo) {
-    return dictionary_has_key(dispositivos_io_conectados, dispositivo);
-}
-
-void simular_peticion_io(char* dispositivo) {
-    if (existe_dispositivo_io(dispositivo)) {
-
-        int socket_io_cliente = (intptr_t)dictionary_get(dispositivos_io_conectados, dispositivo);
-
-        enviar_peticion_io(socket_io_cliente, 100, 2000);
-
-    } else {
-        log_error(kernel_logger, "Intento de I/O en dispositivo inexistente: %s", dispositivo);
-    }
-}
-
-void enviar_peticion_io(int socket_io_cliente, int pid, int tiempo) {
-
-    t_buffer* buffer = crear_buffer();
-
-    cargar_int_al_buffer(buffer, pid);
-    cargar_int_al_buffer(buffer, tiempo);
-
-    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
-
-    enviar_paquete(paquete, socket_io_cliente);
-
-    eliminar_paquete(paquete);
-
-}
-
-void atender_fin_io(int pid, char* dispositivo) {
-    log_info(kernel_logger, "## (%d) finalizó IO en %s y pasa a READY", pid, dispositivo);
-    t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
-    if (cola_bloqueados != NULL) {
-        for (int i = 0; i < list_size(cola_bloqueados); i++) {
-            t_pcb* pcb = list_get(cola_bloqueados, i);
-            if (pcb->pid == pid) {
-                list_remove(cola_bloqueados, i);
-                pcb->estado_actual = READY;
-                list_add(cola_ready, pcb);
-                log_info(kernel_logger, "## (%d) finalizó IO en %s y pasa a READY", pid, dispositivo);
-                break;
-            }
-        }
-    }
-    // Intentar despachar si hay procesos en READY y CPUs libres
-    if (!list_is_empty(cola_ready) && !list_is_empty(cpus_libres)) {
-        t_pcb* siguiente_pcb = obtener_siguiente_ready();
-        if (siguiente_pcb != NULL) {
-            despachar_a_cpu(siguiente_pcb);
-        }
-    } 
-}
 
 void finalizar_proceso(t_pcb* pcb) {
-    // Informar a memoria
+    /* // Informar a memoria
     enviar_operacion(FINALIZAR_PROCESO, socket_memoria);
     enviar_entero(pcb->pid, socket_memoria);
     recibir_operacion(socket_memoria); // Esperar confirmación
@@ -236,12 +157,14 @@ void finalizar_proceso(t_pcb* pcb) {
     log_info(kernel_logger, "## (%d) - Finaliza el proceso", pcb->pid);
     free(pcb);
     // Intentar inicializar un nuevo proceso desde NEW
-    intentar_inicializar_proceso();
+    intentar_inicializar_proceso(); */
 }
 
 void intentar_inicializar_proceso() {
-    if (!list_is_empty(cola_new)) {
+    /* if (!list_is_empty(cola_new)) {
         t_pcb* pcb = list_first(cola_new);
+        //En vez de enviar asi lo tenemos que hacer con la funcion enviar_paquete como esta hecho en
+        //enviar_peticion_io
         enviar_operacion(INICIAR_PROCESO, socket_memoria);
         enviar_entero(pcb->pid, socket_memoria);
         char* archivo = "dummy.pseudocode"; 
@@ -255,5 +178,5 @@ void intentar_inicializar_proceso() {
             list_add(cola_ready, pcb);
             log_info(kernel_logger, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
         }
-    }
-}
+    } */
+} 

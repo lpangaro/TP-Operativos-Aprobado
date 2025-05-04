@@ -87,7 +87,6 @@ t_buffer* crear_buffer()
 	return un_buffer;
 }
 
-
 t_paquete* crear_paquete(op_code cod_op, t_buffer* un_buffer)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
@@ -344,13 +343,15 @@ uint32_t extraer_uint32_del_buffer(t_buffer* un_buffer)
 }
 
 
-void recibir_mensaje(int socket_cliente)
+char* recibir_mensaje(int socket_cliente)
 {
-	//int size;
 	t_buffer* buffer = recibir_buffer(socket_cliente);
-	//log_info(logger, "Me llego un mensaje");
-	printf("Me llego un mensaje");
+	if (!buffer) return NULL;
+
+	char* mensaje = strdup(buffer->stream);
 	free(buffer);
+	
+	return mensaje;
 }
 
 
