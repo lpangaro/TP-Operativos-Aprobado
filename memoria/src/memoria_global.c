@@ -20,4 +20,4 @@ int socket_memoria = -1;
 int socket_cpu = -1;
 int socket_kernel = -1;
 
-bool control_key = 1;
+t_dictionary* dispositivos_cpu_conectados;

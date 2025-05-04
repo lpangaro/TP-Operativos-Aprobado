@@ -55,9 +55,6 @@ extern t_dictionary* dispositivos_io_bloqueados; // Clave: nombre IO, Valor: col
 extern t_list* cpus_libres; // Lista de sockets de CPU dispatch libres
 extern t_list* cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
 
-// IOs conectados (ejemplo, se puede refinar)
-extern t_dictionary* dispositivos_io_conectados; // Clave: nombre IO, Valor: socket IO
-
 /* VARIABLES GLOBALES */
 extern t_log* kernel_logger;
 extern t_config* kernel_config;
@@ -85,12 +82,11 @@ extern int socket_kernel_dispatch;
 extern int socket_kernel_interrupt;
 extern int socket_io;
 
-// Control de encendido kernel
-extern bool control_key;
-
 // Diccionario de Dispositivos IO
 extern t_dictionary* dispositivos_io_conectados;
 extern t_dictionary* dispositivos_io_bloqueados;
+extern t_dictionary* dispositivos_cpu_dispatch_conectados;
+extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 
 
 /* DECLARACIONES DE FUNCIONES */

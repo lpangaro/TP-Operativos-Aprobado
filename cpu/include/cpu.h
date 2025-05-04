@@ -34,9 +34,6 @@ char* reemplazo_cache();
 char* retardo_cache();
 char* log_level();
 
-// Control de encendido cpu
-extern bool control_key;
-
 /* FUNCIONES */
 void leer_config();
 void inicializar_config();

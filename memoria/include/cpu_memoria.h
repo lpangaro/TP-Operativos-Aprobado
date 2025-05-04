@@ -3,9 +3,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <utils/hello.h>
 #include <utils/utils.h>
 
-void atender_cpu_memoria();
+void* atender_cpu_memoria(void* arg);
 
 #endif

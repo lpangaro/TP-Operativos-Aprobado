@@ -6,7 +6,7 @@
 void* atender_io_kernel(void* arg){
     int socket_io = *((int*)arg);
     free(arg);
-
+    bool control_key = 1;
     while (control_key) {
         int cod_op = recibir_operacion(socket_io);
 
@@ -20,7 +20,7 @@ void* atender_io_kernel(void* arg){
             log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_dispositivo);
 
             // Lo guardo en el diccionario de interfaces io
-            dictionary_put(dispositivos_io_conectados, nombre_dispositivo, socket_io);
+            dictionary_put(dispositivos_io_conectados, nombre_dispositivo, (void*)(intptr_t)socket_io);
 
 			if(strcmp(nombre_dispositivo, "disco") == 0){
 				// Simular primer peticion a disco

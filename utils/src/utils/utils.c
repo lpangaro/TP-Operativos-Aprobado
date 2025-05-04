@@ -217,16 +217,17 @@ int iniciar_servidor(char* puerto, t_log* un_logger, char* mensaje_server)
 }
 
 
-int esperar_cliente(int socket_servidor, t_log* un_logger, char* mensaje)
-{
-	
-	// Aceptamos un nuevo cliente
-	int socket_cliente = accept(socket_servidor, NULL, NULL);
-	log_info(un_logger, "Se conecto el cliente: %s", mensaje);
+int esperar_cliente(int socket_servidor, t_log* un_logger, char* mensaje) {
+    int socket_cliente = accept(socket_servidor, NULL, NULL);
 
-	return socket_cliente;
+    if (socket_cliente == -1) {
+        log_error(un_logger, "Falló al aceptar cliente en: %s", mensaje);
+        return -1;
+    }
+
+    log_info(un_logger, "Se conectó el cliente: %s", mensaje);
+    return socket_cliente;
 }
-
 
 int recibir_operacion(int socket_cliente)
 {

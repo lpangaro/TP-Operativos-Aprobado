@@ -9,6 +9,7 @@
  @param socket_name Nombre descriptivo del socket para propósitos de logging.
  */
 void atender_kernel_cpu(int socket, const char* socket_name, t_log* cpu_logger) {
+    bool control_key = 1;
     while (control_key) {
         int cod_op = recibir_operacion(socket);
         switch (cod_op) {

@@ -50,7 +50,14 @@ void inicializar_logs() {
 t_log* inicializar_logger(char *nombre)
 {
 	t_log* nuevo_logger;
-	nuevo_logger = log_create(nombre, "LOGGER CPU", 1, LOG_LEVEL_INFO);
+
+    // Hace el nombre de la cpu con el .log
+    size_t longitud = strlen(nombre) + strlen(".log") + 1;
+    char* nombre_con_extension = malloc(longitud);
+    strcpy(nombre_con_extension, nombre);       // Copiás el nombre base
+    strcat(nombre_con_extension, ".log");       // Le agregás la extensión
+
+	nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, LOG_LEVEL_INFO);
 	if(nuevo_logger == NULL)
 	{
 		printf("Fallo en CPU logger: no se pudo crear.");

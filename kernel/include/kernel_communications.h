@@ -10,5 +10,8 @@ void simular_peticion_io(char* dispositivo);
 void atender_fin_io(int pid, char* dispositivo);
 void* escuchar_io_kernel();
 
+void* escuchar_cpu_dispatch();
+void* escuchar_cpu_interrupt();
+
 #endif
 

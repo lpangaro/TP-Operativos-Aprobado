@@ -2,6 +2,7 @@
 #include "../include/io.h"
 
 void atender_kernel_io(char* nombre_interfaz){
+	bool control_key = 1;
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_kernel);
 	    switch (cod_op) {

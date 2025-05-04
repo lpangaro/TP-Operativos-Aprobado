@@ -14,6 +14,3 @@ char* nombre_interfaz = NULL;
 
 // File Descriptor de sockets
 int socket_kernel = -1;
-
-// Encendido de IO
-bool control_key = true;

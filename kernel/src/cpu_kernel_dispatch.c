@@ -9,14 +9,16 @@ extern t_list* cpus_libres;
 extern t_list* cpus_ocupadas;
 extern int proximo_pid;
 
-void atender_cpu_kernel_dispatch(void* arg) {
-    /* int socket_cliente = (intptr_t)arg;
+void* atender_cpu_kernel_dispatch(void* arg) {
+    int socket_cpu_dispatch = *((int*)arg);
+    free(arg);
+    bool control_key = 1;
     while (control_key) {
-        int cod_op = recibir_operacion(socket_cliente);
+        int cod_op = recibir_operacion(socket_cpu_dispatch);
 
         switch (cod_op) {
             case MENSAJE: {
-                char* mensaje = recibir_mensaje(socket_cliente);
+                char* mensaje = recibir_mensaje(socket_cpu_dispatch);
                 //Recibir paquete y como lo mandan los pibes 
                 //ejemplo: 
                 //t_buffer* respuesta_buffer = recibir_buffer(socket_io);
@@ -30,7 +32,7 @@ void atender_cpu_kernel_dispatch(void* arg) {
                 break;
             }
             case SYSCALL: {
-                int pid = recibir_entero(socket_cliente);
+                /* int pid = recibir_entero(socket_cliente);
                 int syscall_id = recibir_entero(socket_cliente);
                 log_info(kernel_logger, "## (%d) - Solicitó syscall: %d", pid, syscall_id);
 
@@ -73,11 +75,11 @@ void atender_cpu_kernel_dispatch(void* arg) {
                         // Podría devolver la CPU a libres aquí según la syscall
                         list_add(cpus_libres, (void*)(intptr_t)socket_cliente);
                         break;
-                }
+                } */
                 break;
             }
             case CPU_FINISHED: {
-                int pid = recibir_entero(socket_cliente);
+                /* int pid = recibir_entero(socket_cliente);
                 int nuevo_pc = recibir_entero(socket_cliente);
                 t_pcb* proceso_finalizado = NULL;
                 for (int i = 0; i < list_size(cpus_ocupadas); i++) {
@@ -93,11 +95,11 @@ void atender_cpu_kernel_dispatch(void* arg) {
                     list_add(cola_ready, proceso_finalizado);
                     log_info(kernel_logger, "## (%d) Finalizó quantum y vuelve a READY", pid);
                 }
-                list_add(cpus_libres, (void*)(intptr_t)socket_cliente);
+                list_add(cpus_libres, (void*)(intptr_t)socket_cliente); */
                 break;
             }
             case -1:
-                log_error(kernel_logger, "El CPU (socket %d) se desconecto.", socket_cliente);
+                log_error(kernel_logger, "El CPU (socket %d) se desconecto.", socket_cpu_dispatch);
                 control_key = false;
                 break;
             default:
@@ -105,5 +107,5 @@ void atender_cpu_kernel_dispatch(void* arg) {
                 break;
         }
     }
-    pthread_exit(NULL); */
+    return NULL;
 } 

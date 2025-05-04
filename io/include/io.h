@@ -21,7 +21,5 @@ extern char* nombre_interfaz;
 // File Descriptor de sockets
 extern int socket_kernel;
 
-//Encendido IO
-extern bool control_key;
 
 #endif
