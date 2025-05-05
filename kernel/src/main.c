@@ -33,6 +33,15 @@ int main(int argc, char* argv[]) {
     TIEMPO_SUSPENSION = config_get_int_value(kernel_config, "TIEMPO_SUSPENSION");
     LOG_LEVEL = config_get_string_value(kernel_config, "LOG_LEVEL");
 
+    // Inicializar estructuras de datos
+    cola_new = list_create();
+    cola_ready = list_create();
+    cola_susp_ready = list_create();
+    cola_susp_blocked = list_create();
+    cpus_libres = list_create();
+    cpus_ocupadas = list_create();
+    dispositivos_io_bloqueados = dictionary_create();
+    
     /* CONEXIONES */
     // Iniciar servidor de KERNEL CPU
     socket_kernel_dispatch = iniciar_servidor(PUERTO_ESCUCHA_DISPATCH, kernel_logger, "KERNEL DISPATCH INICIADO COMO SERVIDOR.");
@@ -44,6 +53,7 @@ int main(int argc, char* argv[]) {
 
     /* INICIAR HILOS */
     pthread_t hilo_dispatch, hilo_interrupt, hilo_io, hilo_memoria;
+    pthread_t hilo_planificador_largo, hilo_planificador_corto;
 
     pthread_create(&hilo_dispatch, NULL, escuchar_cpu_dispatch, NULL);
     pthread_create(&hilo_interrupt, NULL, escuchar_cpu_interrupt, NULL);
