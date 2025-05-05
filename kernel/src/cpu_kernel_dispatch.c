@@ -15,7 +15,6 @@ void* atender_cpu_kernel_dispatch(void* arg) {
     bool control_key = 1;
     while (control_key) {
         int cod_op = recibir_operacion(socket_cpu_dispatch);
-
         switch (cod_op) {
             case MENSAJE: {
                 char* mensaje = recibir_mensaje(socket_cpu_dispatch);

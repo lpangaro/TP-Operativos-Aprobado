@@ -49,7 +49,7 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
         t_buffer* buffer = crear_buffer();
         cargar_string_al_buffer(buffer, cpu_id);
 
-        t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+        t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
         enviar_paquete(paquete, socket_kernel_interrupt);
 
         eliminar_paquete(paquete);
