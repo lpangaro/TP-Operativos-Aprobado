@@ -31,17 +31,24 @@ typedef enum {
     READY,
     EXEC,
     BLOCKED,
+    SUSP_READY,
+    SUSP_BLOCKED,
     EXIT
-    //TODO: 7 Estados
+
 } t_estado;
 
 typedef struct {
     int pid;
     int pc;
-    //TODO:
-    //ME
-    //MT
+    char* archivo;
+    int tamanio;
+    int tiempo_llegada;
+    int tiempo_ejecucion;
+    int estimacion_anterior;
+    int estimacion_actual;
     t_estado estado_actual;
+    void* tabla_paginas;
+    int recursos_asignados;
 } t_pcb;
 
 /* ESTRUCTURAS DE DATOS */
@@ -49,6 +56,8 @@ typedef struct {
 // Colas
 extern t_list* cola_new;
 extern t_list* cola_ready;
+extern t_list* cola_susp_ready;
+extern t_list* cola_susp_blocked;
 extern t_dictionary* dispositivos_io_bloqueados; // Clave: nombre IO, Valor: cola de PCBs
 
 // CPU
@@ -112,10 +121,21 @@ void atender_fin_io(int pid, char* dispositivo);
 void registrar_io_conectado(char* nombre_io, int socket_io_cliente);
 bool existe_dispositivo_io(char* dispositivo);*/
 
+// Administración de Suspensión
+void suspender_proceso(t_pcb* pcb);
+void reanudar_proceso(t_pcb* pcb);
+void verificar_procesos_suspendidos();
+
 // Syscalls
 void manejar_syscall_init_proc(int pid, char* archivo, int tamanio);
 
 // Finalización de procesos
 void finalizar_proceso(t_pcb* pcb);
 
+// Algoritmos de planificación
+t_pcb* siguiente_fifo();
+t_pcb* siguiente_sjf();
+void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
+
+#endif
 #endif
