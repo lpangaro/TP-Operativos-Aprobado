@@ -55,7 +55,7 @@ void enviar_peticion_io(int socket_io_cliente, int pid, int tiempo) {
 }
 
 void atender_fin_io(int pid, char* dispositivo) {
-    log_info(kernel_logger, "## (%d) finalizó IO en %s y pasa a READY", pid, dispositivo);
+    log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pid, dispositivo); 
     /* t_list* cola_bloqueados = dictionary_get(dispositivos_io_bloqueados, dispositivo);
     if (cola_bloqueados != NULL) {
         for (int i = 0; i < list_size(cola_bloqueados); i++) {
