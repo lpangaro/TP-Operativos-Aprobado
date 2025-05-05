@@ -16,20 +16,20 @@ void* atender_cpu_kernel_dispatch(void* arg) {
     while (control_key) {
         int cod_op = recibir_operacion(socket_cpu_dispatch);
         switch (cod_op) {
-            case MENSAJE: {
-                char* mensaje = recibir_mensaje(socket_cpu_dispatch);
-                //Recibir paquete y como lo mandan los pibes 
-                //ejemplo: 
-                //t_buffer* respuesta_buffer = recibir_buffer(socket_io);
-			    //int pid = extraer_int_del_buffer(respuesta_buffer);
-			    //char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer); 
-                
-                //las funciones recibir_entero, string, etc no existen y no las hagan. Usen lo que tenemos
-            
-                log_info(kernel_logger, "Mensaje de CPU: %s", mensaje);
-                free(mensaje);
-                break;
-            }
+            case HANDSHAKE:
+
+			// Recibo nombre interfaz mediante handshake       
+            t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
+            char* nombre_dispositivo = extraer_string_del_buffer(buffer);
+
+            log_info(kernel_logger, "Dispositivo CPU_Dispatch conectado: %s", nombre_dispositivo);
+
+            // Lo guardo en el diccionario de interfaces io
+            dictionary_put(dispositivos_cpu_dispatch_conectados, nombre_dispositivo, (void*)(intptr_t)socket_cpu_dispatch);
+
+			eliminar_buffer(buffer);
+            free(nombre_dispositivo);
+
             case SYSCALL: {
                 /* int pid = recibir_entero(socket_cliente);
                 int syscall_id = recibir_entero(socket_cliente);

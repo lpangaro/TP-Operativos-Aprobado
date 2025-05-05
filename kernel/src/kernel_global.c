@@ -45,3 +45,7 @@ t_dictionary * dispositivos_io_bloqueados = NULL;
 t_dictionary * dispositivos_cpu_dispatch_conectados = NULL;
 t_dictionary * dispositivos_cpu_interrupt_conectados = NULL;
 
+// Inicialización de diccionarios para CPU
+t_dictionary * dispositivos_cpu_dispatch_bloqueados = NULL;
+t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
+
