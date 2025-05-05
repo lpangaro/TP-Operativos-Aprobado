@@ -32,6 +32,8 @@ int socket_io = -1;
 // Estructuras de datos
 t_list* cola_new = NULL;
 t_list* cola_ready = NULL;
+t_list* cola_susp_ready = NULL;
+t_list* cola_susp_blocked = NULL;
 t_list* cpus_libres = NULL;
 t_list* cpus_ocupadas = NULL;
 
