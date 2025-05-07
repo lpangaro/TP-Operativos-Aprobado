@@ -72,9 +72,20 @@ t_instruccion* fetch(int pid, int pc, t_log* cpu_logger) {
 }
 
 bool decode(t_instruccion* instruccion) {
-
     t_operacion operacion = instruccion->operacion;
-    return (operacion == NOOP || operacion == READ || operacion == WRITE || operacion == GOTO);
+    if(operacion == NOOP || operacion == READ || operacion == WRITE || operacion == GOTO || operacion == IO || operacion == EXIT || operacion == INIT_PROC || operacion == MEMORY_DUMP) {
+        return OPERACION; // La instrucción es una operacion
+    } else {
+        // La instrucción es una SY
+    }
+    
+
+}
+bool decode(t_instruccion *instruccion)
+{
+    codigo_operacion operacion = instruccion->operacion;
+
+    return (operacion == MOV_IN || operacion == MOV_OUT || operacion == F_READ || operacion == F_WRITE);
 }
 
 // typedef struct{    

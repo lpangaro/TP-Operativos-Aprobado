@@ -53,4 +53,7 @@ int execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger);
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid);
 t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer);
 
+
+
+
 #endif
