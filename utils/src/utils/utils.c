@@ -176,7 +176,27 @@ void liberar_conexion(int socket_cliente)
 {
 	close(socket_cliente);
 }
+//--------------------------------HANDSHAKE----------------------------------
+void validar_handshake(int socket, t_handshake clave, t_log* logger) {
+        
+	// log_info(logger, "Conectado a %s", socket);
+	
+	
 
+}
+
+void enviar_handshake(int socket, t_handshake clave) {
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, clave);
+
+    t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
+    enviar_paquete(paquete, socket);
+
+    eliminar_paquete(paquete);
+    eliminar_buffer(buffer);
+
+    log_info(logger, "HANDSHAKE - Intentando establecer conexion a socket %d", socket);
+}
 
 
 

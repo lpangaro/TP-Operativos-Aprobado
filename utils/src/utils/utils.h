@@ -16,6 +16,7 @@
 #include<assert.h>
 #include<commons/config.h> 
 #include <commons/string.h>
+// #include <pcb.h>
 
 /**
 * @fn    decir_hola
@@ -29,20 +30,31 @@ typedef struct{
 	int pc;
 	//t_temporal* ME;
 	//t_temporal* MT;
-}PCB;
+}t_PCB;
 //Falta crear el Temporal(?
 typedef enum
 {
 	OK, //todo ok
 	MENSAJE,
 	PAQUETE,
-    HANDSHAKE
+    HANDSHAKE,
+	PCB_CONTEXTO,
+	CPU_ID
     //------Kernel-Memoria---------
     //------Kernel-Cpu---------
     //------Kernel-I/O---------
     //------Cpu-Memoria---------
 
 }op_code;
+
+typedef enum {
+    HAND_CPU_KERNEL_DIS,
+    HAND_CPU_KERNEL_INT,
+    HAND_IO_KERNEL,
+    RESULT_ERROR,
+    RESULT_OK
+}t_handshake;
+
 /**
 * @enum t_operacion
 * @brief Representa las operaciones posibles de una instrucción.
@@ -51,7 +63,11 @@ typedef enum {
 	NOOP,
 	READ,
 	WRITE,
-	GOTO
+	GOTO,
+	IO,
+	EXIT,
+	INIT_PROC,
+	MEMORY_DUMP
 } t_operacion; // Operacion de instruccion.
 /**
 * @struct t_instruccion
