@@ -11,18 +11,19 @@ void* atender_cpu_kernel_interrupt(void* arg) {
 			case MENSAJE:
 			
 				break;
-			case HANDSHAKE:
+				case HANDSHAKE:
+
+				// Recibo nombre interfaz mediante handshake       
 				t_buffer* buffer = recibir_buffer(socket_cpu_interrupt);
-				char* cpu_id = extraer_string_del_buffer(buffer);
-
-				log_info(kernel_logger, "CPU (interrupt) conectada. CPU ID: %s", cpu_id);
-
-				// registrar_cpu_conectado(cpu_id, socket_cpu_interrupt);
-
+				char* nombre_dispositivo = extraer_string_del_buffer(buffer);
+	
+				log_info(kernel_logger, "Dispositivo CPU_Interrupt conectado: %s", nombre_dispositivo);
+	
+				// Lo guardo en el diccionario de interfaces io
+				dictionary_put(dispositivos_cpu_interrupt_conectados, nombre_dispositivo, (void*)(intptr_t)socket_cpu_interrupt);
+	
 				eliminar_buffer(buffer);
-				free (cpu_id);
-			
-				break;
+				free(nombre_dispositivo);
 
 			case PAQUETE:
 				
