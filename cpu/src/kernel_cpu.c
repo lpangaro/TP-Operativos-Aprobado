@@ -9,7 +9,7 @@
 void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
     bool control_key = 1;
     while (control_key) {
-        op_code cod_op = recibir_operacion(socket_kernel_interrupt);
+        int cod_op = recibir_operacion(socket_kernel_interrupt);
         switch (cod_op) {
             case HANDSHAKE:
             // Manejar el caso HANDSHAKE si es necesario
@@ -37,19 +37,17 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
 void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
     bool control_key = 1;
     while (control_key) {
-        op_code cod_op = recibir_operacion(socket_kernel_dispatch);
+        int cod_op = recibir_operacion(socket_kernel_dispatch);
         switch (cod_op) {
             case HANDSHAKE:
             // Manejar el caso HANDSHAKE si es necesario
             break;
            
             case PCB_CONTEXTO: {
-            t_PCB *pcb;
-            op_code cod_op = recibir_operacion(*socket_kernel_dispatch);
-            pcb = recibir_pcb(*socket_kernel_dispatch);
+            t_PCB *pcb = recibir_pcb(socket_kernel_dispatch);
             int pid =  pcb->pid;
             int pc =    pcb->pc;
-            comenzar_ciclo_instruccion(pcb);
+            comenzar_ciclo_instruccion(pid, pc);
 
             } break;
             case PAQUETE:

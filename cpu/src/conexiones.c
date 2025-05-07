@@ -41,7 +41,7 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
     
             eliminar_paquete(paquete);
         } else {
-            log_error(logger, "ERROR EN HANDSHAKE");
+            log_error(cpu_logger, "ERROR EN HANDSHAKE");
         }
     }
 
@@ -67,7 +67,7 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
     
             eliminar_paquete(paquete);
         } else {
-            log_error(logger, "ERROR EN HANDSHAKE");
+            log_error(cpu_logger, "ERROR EN HANDSHAKE");
         }
     }
 }
@@ -128,7 +128,7 @@ void atender_memoria(t_log* cpu_logger) { //Atiendo los mensajes de memoria (com
 void cerrar_cpu(t_log* cpu_logger) {
     //Conexiones
     liberar_conexion(socket_memoria);
-    liberar_conexion(socket);
+    liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
 
     //Config
