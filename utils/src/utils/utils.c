@@ -206,9 +206,23 @@ void enviar_handshake(int socket, t_handshake clave) {
 
     eliminar_paquete(paquete);
     eliminar_buffer(buffer);
+<<<<<<< HEAD
+=======
+
+>>>>>>> 7323ac8d98a5956fc35aafb47b5998cf7d538c39
 }
 
-
+void recibir_handshake(int socket, t_handshake valorEsperado) {
+    t_buffer* buffer = crear_buffer();
+    buffer->stream = recibir_buffer(socket);
+    t_handshake clave = extraer_int_del_buffer(buffer);
+    if (clave == valorEsperado){
+        send(socket, RESULT_OK, sizeof(t_handshake), 0);
+    }
+    else {
+        send(socket, RESULT_ERROR, sizeof(t_handshake), 0);
+    }
+}
 
 
 
