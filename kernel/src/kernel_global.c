@@ -30,10 +30,13 @@ int socket_io = -1;
 
 
 // Estructuras de datos
-t_list* cola_new = NULL;
-t_list* cola_ready = NULL;
-t_list* cpus_libres = NULL;
-t_list* cpus_ocupadas = NULL;
+t_queue* cola_new = NULL;
+t_queue* cola_ready = NULL;
+t_queue* cola_ready_suspend = NULL;
+t_queue* cola_blocked_suspend = NULL;
+
+t_dictionary * cpus_libres = NULL;
+t_dictionary * cpus_ocupadas = NULL;
 
 
 int proximo_pid = 0;

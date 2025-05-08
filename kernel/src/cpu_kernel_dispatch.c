@@ -4,11 +4,6 @@
 #include <commons/log.h>
 #include <commons/string.h>
 
-extern t_log* kernel_logger;
-extern t_list* cpus_libres;
-extern t_list* cpus_ocupadas;
-extern int proximo_pid;
-
 void* atender_cpu_kernel_dispatch(void* arg) {
     int socket_cpu_dispatch = *((int*)arg);
     free(arg);

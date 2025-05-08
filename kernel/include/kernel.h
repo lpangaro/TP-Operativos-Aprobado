@@ -6,15 +6,11 @@
 #include <string.h>
 #include <utils/utils.h>
 #include <pthread.h>
-#include "cpu_kernel_dispatch.h"
-#include "cpu_kernel_interrupt.h"
-#include "kernel_communications.h"
-#include "io_kernel.h"
-#include "memoria_kernel.h"
 
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/list.h>
+#include <commons/collections/queue.h>
 
 /* DEFINICIONES */
 
@@ -46,14 +42,27 @@ typedef struct {
 
 /* ESTRUCTURAS DE DATOS */
 
+typedef struct {
+    int socket;
+    t_queue* cola_bloqueados;
+} t_dispositivo_io;
+
+
+typedef struct {
+    t_pcb* pcb;
+    int tiempo_io;
+} t_pcb_encolado_io;
+
 // Colas
-extern t_list* cola_new;
-extern t_list* cola_ready;
-extern t_dictionary* dispositivos_io_bloqueados; // Clave: nombre IO, Valor: cola de PCBs
+extern t_queue* cola_new;
+extern t_queue* cola_ready;
+extern t_queue* cola_new_suspend;
+extern t_queue* cola_ready_suspend;
+
 
 // CPU
-extern t_list* cpus_libres; // Lista de sockets de CPU dispatch libres
-extern t_list* cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
+extern t_dictionary * cpus_libres; // Lista de sockets de CPU dispatch libres
+extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
 
 /* VARIABLES GLOBALES */
 extern t_log* kernel_logger;
@@ -117,5 +126,12 @@ void manejar_syscall_init_proc(int pid, char* archivo, int tamanio);
 
 // Finalización de procesos
 void finalizar_proceso(t_pcb* pcb);
+
+
+#include "cpu_kernel_dispatch.h"
+#include "cpu_kernel_interrupt.h"
+#include "kernel_communications.h"
+#include "io_kernel.h"
+#include "memoria_kernel.h"
 
 #endif

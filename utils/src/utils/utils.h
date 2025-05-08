@@ -36,7 +36,8 @@ typedef enum
 	OK, //todo ok
 	MENSAJE,
 	PAQUETE,
-    HANDSHAKE
+    HANDSHAKE,
+	FIN_IO
     //------Kernel-Memoria---------
     //------Kernel-Cpu---------
     //------Kernel-I/O---------
