@@ -37,15 +37,7 @@ char* log_level() {
     return config_get_string_value(cpu_config, "LOG_LEVEL");
 }
 
-/*
-void inicializar_logs() {
 
-    cpu_logger = log_create("cpu.log", "LOGGER CPU", 1, LOG_LEVEL_INFO);
-    if(cpu_logger == NULL) {
-        perror("Fallo en CPU logger: no se pudo crear. ");
-        exit(EXIT_FAILURE);
-    }
-}*/
 
 t_log* inicializar_logger(char *nombre)
 {
@@ -54,7 +46,7 @@ t_log* inicializar_logger(char *nombre)
     // Hace el nombre de la cpu con el .log
     size_t longitud = strlen(nombre) + strlen(".log") + 1;
     char* nombre_con_extension = malloc(longitud);
-    strcpy(nombre_con_extension, nombre);       // Copiás el nombre base
+    strcpy(nombre_con_extension, nombre);       // Copio el nombre base
     strcat(nombre_con_extension, ".log");       // Le agregás la extensión
 
 	nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, LOG_LEVEL_INFO);
