@@ -3,7 +3,6 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-
 #include <utils/utils.h>
 
 void enviar_pcb(t_PCB *pcb, int socket, op_code cod_op);
