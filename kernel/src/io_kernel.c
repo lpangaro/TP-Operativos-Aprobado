@@ -4,7 +4,6 @@
 #include <commons/log.h>
 #include <unistd.h>
 
-
 void* atender_io_kernel(void* arg){
     int socket_io = *((int*)arg);
     free(arg);
@@ -14,6 +13,7 @@ void* atender_io_kernel(void* arg){
 
         switch (cod_op) {
         case HANDSHAKE:
+            //Nuevo IO conectado
 
 			// Recibo nombre interfaz mediante handshake       
             t_buffer* buffer = recibir_buffer(socket_io);
@@ -27,15 +27,18 @@ void* atender_io_kernel(void* arg){
             disp->cola_bloqueados = queue_create();
             dictionary_put(dispositivos_io_conectados, nombre_dispositivo, disp);
 
-            //Verifico si tiene procesos en cola para ejecutarlos
-            atender_fin_io(nombre_dispositivo);
+            //Cada que voy a conectar un disposivo simulo una syscall
+            simular_llamada_syscall_io(0, nombre_dispositivo); //Simulo que la cpu 0 hace la syscall
+
+            // Verifico si tiene procesos en cola para ejecutarlos
+            ejecutar_siguiente(nombre_dispositivo);
 
 			eliminar_buffer(buffer);
             free(nombre_dispositivo);
 
             break;
 
-        case FIN_IO: //cambiar a fin io
+        case FIN_IO:
 
 			t_buffer* respuesta_buffer = recibir_buffer(socket_io);
 			char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer);
@@ -47,11 +50,11 @@ void* atender_io_kernel(void* arg){
             break;
 
         case -1:
-
             atender_desconexion_io(socket_io);
             control_key = 0;
             
             break;
+
         default:
             log_warning(kernel_logger, "Operacion desconocida de IO.");
             break;

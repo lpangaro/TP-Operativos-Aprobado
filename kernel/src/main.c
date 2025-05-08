@@ -48,10 +48,12 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_dispatch, NULL, escuchar_cpu_dispatch, NULL);
     pthread_create(&hilo_interrupt, NULL, escuchar_cpu_interrupt, NULL);
 
-    dispositivos_io_bloqueados = dictionary_create();
+    
     pthread_create(&hilo_io, NULL, escuchar_io_kernel, NULL);
+    dispositivos_io_bloqueados = dictionary_create();
 
     
+
     pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_kernel, NULL);
 
     /* Esperar que termine el hilo de memoria (o podés esperar a todos si querés) */
