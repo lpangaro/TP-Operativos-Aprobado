@@ -16,24 +16,26 @@ void* atender_cpu_kernel_dispatch(void* arg) {
     while (control_key) {
         int cod_op = recibir_operacion(socket_cpu_dispatch);
         switch (cod_op) {
-
+/*
             case HANDSHAKE:
-            t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-            t_handshake clave = extraer_int_del_buffer(buffer);
 
-            if (clave == HAND_CPU_KERNEL_DIS) {
+            // Recibo nombre interfaz mediante handshake 
+            t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
+
+            t_handshake clave = extraer_int_del_buffer(buffer);
+            eliminar_buffer(buffer);
+            /*if (clave == HAND_CPU_KERNEL_DIS) {
                 send(socket_cpu_dispatch, RESULT_OK, sizeof(t_handshake), 0);
             }
             else {
                 send(socket_cpu_dispatch, RESULT_ERROR, sizeof(t_handshake), 0);
             }
-            break;
-
-            case CPU_ID: // Recibo nombre interfaz 
-                   
+            break;*/
+            case HANDSHAKE: // Recibo nombre interfaz 
+            recibir_handshake(socket_cpu_dispatch, HAND_CPU_KERNEL_DIS);       
             t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
             char* nombre_dispositivo = extraer_string_del_buffer(buffer);
-
+            
             log_info(kernel_logger, "Dispositivo CPU_Dispatch conectado: %s", nombre_dispositivo);
 
             // Lo guardo en el diccionario de interfaces io
@@ -41,9 +43,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
 			eliminar_buffer(buffer);
             free(nombre_dispositivo);
-
-            send(socket_cpu_dispatch)
             
+            break;
             case MENSAJE:
                 log_info(kernel_logger, "Me llegaron los siguientes valores desde %d:\n", socket_cpu_dispatch);
                 // Aquí puedes procesar el paquete recibido
@@ -127,11 +128,12 @@ void* atender_cpu_kernel_dispatch(void* arg) {
     return NULL;
 } 
 
-
+/*
 void * enviar_mensaje_cpu_dispatch() {
     int socket_cpu_dispatch = *((int*)arg);
     free(arg);
     char* mensaje = "Hola desde el kernel";
     enviar_mensaje(mensaje, socket_cpu_dispatch);
     return NULL;
-}
+}*/
+

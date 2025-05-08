@@ -18,7 +18,7 @@ void comenzar_ciclo_instruccion(int pid, int pc, t_log* cpu_logger){
         destruir_instruccion(instruccion_a_ejecutar);
     }
     else {
-        enviar_operacion_a_kernel(instruccion_a_ejecutar);
+        enviar_instruccion_a_kernel(instruccion_a_ejecutar);
 
 
         destruir_instruccion(instruccion_a_ejecutar);
@@ -187,11 +187,9 @@ void serializar_instruccion(t_instruccion *instruccion, t_paquete *paquete)
 
 void enviar_instruccion_a_kernel(t_instruccion * instruccion) {
     t_buffer* buffer = crear_buffer();
-    int pid = instruccion->pid;
     t_operacion operacion = instruccion->operacion;
     char* parametro = instruccion->parametros[0]; 
     // Enviar la instrucción a kernel
-    cargar_int_al_buffer(buffer, pid);
     cargar_int_al_buffer(buffer, operacion);
     cargar_string_al_buffer(buffer, parametro);
 

@@ -46,10 +46,3 @@ void serializar_pcb(t_paquete *paquete,t_PCB *pcb)
     agregar_a_paquete(paquete, &(pcb->pc), sizeof(int));
 }
 
-void agregar_a_paquete(t_paquete* paquete, void* valor, int bytes)
-{
-	t_buffer *buffer = paquete->buffer;
-	buffer->stream = realloc(buffer->stream, buffer->size + bytes);
-	memcpy(buffer->stream + buffer->size, valor, bytes);
-	buffer->size += bytes;
-}

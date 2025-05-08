@@ -31,7 +31,7 @@ typedef enum {
     READY,
     EXEC,
     BLOCKED,
-    EXIT
+    MI_EXIT
     //TODO: 7 Estados
 } t_estado;
 
