@@ -128,9 +128,6 @@ uint32_t extraer_uint32_del_buffer(t_buffer* un_buffer);
 char* recibir_mensaje(int socket_cliente);
 t_list* recibir_paquete(int socket_cliente);
 
-void enviar_handshake(int socket, t_handshake clave);
-void recibir_handshake(int socket, t_handshake valorEsperado);
-
 
 void destruir_instruccion(t_instruccion* instruccion);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int bytes);
