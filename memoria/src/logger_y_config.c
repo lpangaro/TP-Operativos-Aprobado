@@ -37,9 +37,9 @@ char* path_instrucciones() {
     return config_get_string_value(memoria_config, "PATH_INSTRUCCIONES");
 }
 
-// LOGER
+// LOGGER
 void inicializar_logger() {
-    memoria_logger = log_create("memoria.log", "LOGGER MEMORIA", 1, LOG_LEVEL_INFO);
+    memoria_logger = log_create("memoria.log", "LOGGER MEMORIA", 1, log_level_from_string(log_level()));
     if(memoria_logger == NULL) {
         perror("Fallo en MEMORIA logger: no se pudo crear. ");
         exit(EXIT_FAILURE);

@@ -32,6 +32,74 @@ typedef struct{
 	//t_temporal* MT;
 }t_PCB;
 //Falta crear el Temporal(?
+
+
+
+
+
+// PROTOCOLO – CÓDIGOS DE OPERACIÓN ENTRE MÓDULOS
+typedef enum {
+    // ─── Kernel → Memoria ──────────────────────────────────────
+    K_M_HANDSHAKE,               // Kernel → Memoria (inicial)
+    K_M_INIT_PROCESO,            // inicializar proceso (PID, tamaño)
+    K_M_SUSPENDER_PROCESO,       // suspender proceso (escribir páginas en SWAP)
+    K_M_REANUDAR_PROCESO,        // reanudar proceso (cargar páginas desde SWAP)
+    K_M_FINALIZAR_PROCESO,       // finalizar proceso (liberar marcos y SWAP)
+    K_M_MEMORY_DUMP,             // solicitar dump de memoria
+
+    // ─── Memoria → Kernel (respuestas/eventos) ─────────────────
+    M_K_INIT_PROCESO_OK,         // proceso inicializado (p. ej. tabla nivel-1)
+    M_K_PROCESO_SUSPENDIDO,      // confirmación de suspensión
+    M_K_PROCESO_REANUDADO,       // confirmación de reanudación
+    M_K_PROCESO_FINALIZADO,      // confirmación de finalización
+    M_K_DUMP_FINALIZADO,         // dump completado
+    M_K_RESPUESTA_OK,            // respuesta genérica “OK”
+    M_K_RESPUESTA_ERROR,         // respuesta genérica “ERROR”
+
+    // ─── CPU → Memoria ─────────────────────────────────────────
+    CPU_M_HANDSHAKE,                 // CPU    → Memoria (inicial)
+    CPU_M_SOLICITAR_INSTRUCCION,     // fetch: pedir instrucción (PC)
+    CPU_M_ACCESO_TABLA_PAGINAS,      // traducción: pedir marco
+    CPU_M_LEER_MEMORIA,              // READ: leer bytes
+    CPU_M_ESCRIBIR_MEMORIA,          // WRITE: escribir bytes
+    CPU_M_LEER_PAGINA_COMPLETA,      // leer página completa
+    CPU_M_ESCRIBIR_PAGINA_COMPLETA,  // escribir página completa
+    CPU_M_ESCRIBIR_PAGINA_MODIFICADA,// escribir página modificada al desalojar
+    CPU_M_ELIMINAR_TLB_POR_PROCESO,  // limpiar TLB al desalojar proceso
+    CPU_M_ELIMINAR_CACHE_POR_PROCESO,// limpiar caché al desalojar proceso
+
+    // ─── Memoria → CPU (respuestas) ────────────────────────────
+    M_CPU_RESPUESTA_INSTRUCCION,     // instrucción (string)
+    M_CPU_RESPUESTA_DIRECCION_FISICA,// marco o dirección física
+    M_CPU_VALOR_LEIDO,               // valor leído (payload)
+    M_CPU_CONFIRMACION_ESCRITURA,    // confirmación de escritura OK
+
+    // ─── Kernel → CPU ───────────────────────────────────────────
+    K_CPU_EXEC_PROCESO,           // enviar PID + PC para ejecutar
+    K_CPU_INTERRUPT_PROCESO,      // notificar interrupción de proceso
+
+    // ─── CPU → Kernel ───────────────────────────────────────────
+    CPU_K_HANDSHAKE,              // CPU envía su identificador
+    CPU_K_REPLANIFICAR,           // motivo: pedido de replanificación
+    CPU_K_SOLICITAR_IO,           // syscall IO (PID + tiempo)
+    CPU_K_INIT_PROC,              // syscall INIT_PROC (archivo + tamaño)
+    CPU_K_DUMP_MEMORY,            // syscall DUMP_MEMORY
+    CPU_K_EXIT,                   // syscall EXIT
+    CPU_K_SYSCALL_ERROR,          // error en syscall (enviar a EXIT)
+
+    // ─── Kernel → IO ────────────────────────────────────────────
+    K_IO_SOLICITUD,               // Kernel solicita operación de IO (PID + tiempo)
+
+    // ─── IO → Kernel ────────────────────────────────────────────
+    IO_K_HANDSHAKE,               // Kernel envía su nombre
+    IO_K_FINALIZO_IO              // IO informa fin de operación
+} op_code_t;
+
+
+
+
+
+
 typedef enum
 {
 	OK, //todo ok

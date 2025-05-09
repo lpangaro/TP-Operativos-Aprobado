@@ -1,6 +1,133 @@
 #include "../include/cpu_memoria.h"
 #include "../include/memoria.h"
 
+
+
+int manejar_operacion_cpu(op_code_t operacion, int socket) {
+    int size;
+
+    // 1. Recibir tamaño del buffer
+    if (recv(socket, &size, sizeof(int), MSG_WAITALL) <= 0) {
+        log_error(memoria_logger, "Error al recibir tamaño del buffer.");
+        return -1;
+    }
+
+    // 2. Recibir el buffer en sí
+    void* buffer = malloc(size);
+    if (recv(socket, buffer, size, MSG_WAITALL) <= 0) {
+        log_error(memoria_logger, "Error al recibir buffer.");
+        free(buffer);
+        return -1;
+    }
+
+    switch (operacion) {
+        case CPU_M_HANDSHAKE:
+            handle_handshake_cpu(buffer, socket);
+            break;
+
+        case CPU_M_SOLICITAR_INSTRUCCION:
+            handle_solicitar_instruccion(buffer, socket);
+            break;
+
+        case CPU_M_ACCESO_TABLA_PAGINAS:
+            handle_acceso_tabla_paginas(buffer, socket); 
+            break;
+            
+        case CPU_M_LEER_MEMORIA:
+            handle_leer_memoria(buffer, socket); 
+            break;
+
+        case CPU_M_ESCRIBIR_MEMORIA:
+            handle_escribir_memoria(buffer, socket); 
+            break;
+
+        case CPU_M_LEER_PAGINA_COMPLETA:
+            handle_leer_pagina_completa(buffer, socket); 
+            break;
+
+        case CPU_M_ESCRIBIR_PAGINA_COMPLETA:
+            handle_escribir_pagina_completa(buffer, socket); 
+            break;
+
+        case CPU_M_ESCRIBIR_PAGINA_MODIFICADA:
+            handle_escribir_pagina_completa(buffer, socket); 
+            break;
+
+        case CPU_M_ELIMINAR_TLB_POR_PROCESO:
+            handle_escribir_pagina_completa(buffer, socket); 
+            break;
+
+        case CPU_M_ELIMINAR_CACHE_POR_PROCESO:
+            handle_escribir_pagina_completa(buffer, socket); 
+            break;
+
+        default:
+            log_error(memoria_logger, "Operación CPU desconocida: %d", operacion); break;
+    }
+
+
+    free(buffer);
+    return 1;
+}
+
+
+
+
+void handle_handshake_cpu(void* buffer, int socket) {
+    char* mensaje = (char*) buffer;
+    log_debug(memoria_logger, "Handshake inicial con CPU. Mensaje recibido: %s", mensaje);
+}
+
+void handle_solicitar_instruccion(void* buffer, int socket){
+    // ...
+}
+
+void handle_acceso_tabla_paginas(void* buffer, int socket){
+    // ...
+}
+
+void handle_leer_memoria(void* buffer, int socket){
+    printf("CPU solicita leer memoria!\n");
+    fflush(stdout);
+}
+
+void handle_escribir_memoria(void* buffer, int socket){
+    // ...
+}
+
+void handle_leer_pagina_completa(void* buffer, int socket){
+    // ...
+}
+
+void handle_escribir_pagina_completa(void* buffer, int socket){
+    // ...
+}
+
+
+void* escuchar_cpu_memoria() {
+    dispositivos_cpu_conectados = dictionary_create();
+
+    while (1) {
+        int socket_cpu_nuevo = esperar_cliente(socket_memoria, memoria_logger, "Nuevo CPU conectado a MEMORIA");
+
+        if (socket_cpu_nuevo == -1) {
+            log_error(memoria_logger, "Fallo al aceptar una conexión CPU.");
+            continue;
+        }
+
+        int* socket_ptr = malloc(sizeof(int));
+        *socket_ptr = socket_cpu_nuevo;
+
+        pthread_t hilo_cpu;
+        pthread_create(&hilo_cpu, NULL, atender_cpu_memoria, socket_ptr);
+        pthread_detach(hilo_cpu);
+
+    }
+    return NULL;
+}
+
+
+
 void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo) {
 
     t_buffer* buffer = crear_buffer();
