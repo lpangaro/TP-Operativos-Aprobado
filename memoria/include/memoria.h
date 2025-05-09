@@ -12,27 +12,35 @@
 extern t_log* memoria_logger;
 extern t_config* memoria_config;
 
-// Conexiones
-extern char* PUERTO_ESCUCHA;
 
 // Diccionario de CPUs
 extern t_dictionary* dispositivos_cpu_conectados;
 
-// Configuraciones
-extern int TAM_MEMORIA;
-extern int TAM_PAGINA;
-extern int ENTRADAS_POR_TABLA;
-extern int CANTIDAD_NIVELES;
-extern int RETARDO_MEMORIA;
-extern char* PATH_SWAPFILE;
-extern int RETARDO_SWAP;
-extern char* LOG_LEVEL;
-extern char* DUMP_PATH;
-extern char* PATH_INSTRUCCIONES;
+/* CONFIG */
+// Conexiones
+char* puerto_escucha(void);
 
-// File Descriptors
+// Para otras cositas
+int tam_memoria(void);
+int tam_pagina(void);
+int entradas_por_tabla(void);
+int cantidad_niveles(void);
+int retardo_memoria(void);
+char* path_swapfile(void);
+int retardo_swap(void);
+char* log_level(void);           
+char* dump_path(void);
+char* path_instrucciones(void);
+
+/* File Descriptors */
 extern int socket_memoria;
 extern int socket_cpu;
 extern int socket_kernel;
+
+/* FUNCIONES */
+void inicializar_config(); 
+void inicializar_logger();
+
+void* escuchar_cpu_memoria();
 
 #endif
