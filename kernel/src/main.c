@@ -46,7 +46,9 @@ int main(int argc, char* argv[]) {
     // Iniciar servidor de KERNEL CPU
     socket_kernel_dispatch = iniciar_servidor(PUERTO_ESCUCHA_DISPATCH, kernel_logger, "KERNEL DISPATCH INICIADO COMO SERVIDOR.");
     socket_kernel_interrupt = iniciar_servidor(PUERTO_ESCUCHA_INTERRUPT, kernel_logger, "KERNEL INTERRUPT INICIADO COMO SERVIDOR.");
-    socket_kernel = iniciar_servidor(PUERTO_ESCUCHA_IO, kernel_logger, "KERNEL INICIADO esperando a I/O.");
+    
+    // Iniciar servidor de KERNEL I/O
+    socket_io = iniciar_servidor(PUERTO_ESCUCHA_IO, kernel_logger, "KERNEL INICIADO esperando a I/O.");
     
     // Conectarse a Memoria
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
@@ -65,7 +67,7 @@ int main(int argc, char* argv[]) {
 
     /* FINALIZAR */
     liberar_conexion(socket_memoria);
-    liberar_conexion(socket_kernel);
+    liberar_conexion(socket_io);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
 
