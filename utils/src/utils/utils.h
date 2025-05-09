@@ -40,12 +40,15 @@ typedef enum
     HANDSHAKE,
 	PCB_CONTEXTO,
 	CPU_ID,
-	FIN_IO
+	FIN_IO,
+	
     //------Kernel-Memoria---------
+	CREAR_PROCESO,
     //------Kernel-Cpu---------
+	INSTRUCCION//Se envia de Memoria a CPU y viceversa
     //------Kernel-I/O---------
     //------Cpu-Memoria---------
-
+	
 }op_code;
 
 typedef enum {
@@ -68,7 +71,8 @@ typedef enum {
 	IO,
 	EXIT,
 	INIT_PROC,
-	MEMORY_DUMP
+	MEMORY_DUMP,
+	ACAROMPE
 } t_operacion; // Operacion de instruccion.
 /**
 * @struct t_instruccion

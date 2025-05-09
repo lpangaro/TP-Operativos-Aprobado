@@ -109,10 +109,10 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 */
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, pid);
     cargar_int_al_buffer(buffer, pc);
+    cargar_int_al_buffer(buffer, pid);
 
-    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+    t_paquete* paquete = crear_paquete(INSTRUCCION, buffer);
 
     enviar_paquete(paquete, socket_memoria);
 
@@ -166,24 +166,7 @@ t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer) {
 
 
 
-//____________________________para memoria__________________________________//
-void serializar_instruccion(t_instruccion *instruccion, t_paquete *paquete)
-{
-	int tamanio_parametro;
 
-	agregar_a_paquete(paquete, &(instruccion->operacion), sizeof(t_operacion));
-
-	agregar_a_paquete(paquete, &(instruccion->cantidad_parametros), sizeof(int));
-
-	for (int i = 0; i < instruccion->cantidad_parametros; i++)
-	{
-		tamanio_parametro = strlen(instruccion->parametros[i]) + 1; // +1 por el /0
-		agregar_a_paquete(paquete, &tamanio_parametro, sizeof(int));
-
-		// Agrego el parametro
-		agregar_a_paquete(paquete, instruccion->parametros[i], tamanio_parametro);
-	}
-}
 
 void enviar_instruccion_a_kernel(t_instruccion * instruccion) {
     t_buffer* buffer = crear_buffer();

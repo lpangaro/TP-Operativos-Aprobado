@@ -21,3 +21,5 @@ int socket_cpu = -1;
 int socket_kernel = -1;
 
 t_dictionary* dispositivos_cpu_conectados;
+//Lista de instrucciones
+t_list * lista_instrucciones_globales;
