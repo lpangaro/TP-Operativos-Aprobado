@@ -39,7 +39,8 @@ typedef enum
 	PAQUETE,
     HANDSHAKE,
 	PCB_CONTEXTO,
-	CPU_ID
+	CPU_ID,
+	FIN_IO
     //------Kernel-Memoria---------
     //------Kernel-Cpu---------
     //------Kernel-I/O---------
