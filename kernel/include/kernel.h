@@ -43,15 +43,15 @@ typedef struct {
 
 /* ESTRUCTURAS DE DATOS */
 
-//Voy a tener un pool de socket_io donde cada uno tiene
-//el nombre de la io a la que corresponde
-//y si esta libre o no
+
 extern t_dictionary* dispositivos;
 extern t_dictionary* ios;
+
 typedef struct {
     t_pcb* pcb;
     int tiempo_io;
 } t_pcb_io;
+
 typedef struct {
     char* nombre_io;
     t_pcb_io* pcb_io;
