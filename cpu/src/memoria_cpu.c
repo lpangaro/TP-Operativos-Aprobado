@@ -9,7 +9,11 @@ void atender_memoria_cpu(t_log* cpu_logger){
 	    case MENSAJE:
 		
 		    break;
-	    case PAQUETE:
+	    case ENVIAR_INSTRUCCION: //recibe la instruccion de memoria
+
+		
+
+			comenzar_ciclo_instruccion(pid,pc,cpu_logger)
 		
 		    log_info(cpu_logger, "Me llegaron los siguientes valores:\n");
 		

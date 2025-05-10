@@ -112,7 +112,7 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     cargar_int_al_buffer(buffer, pc);
     cargar_int_al_buffer(buffer, pid);
 
-    t_paquete* paquete = crear_paquete(INSTRUCCION, buffer);
+    t_paquete* paquete = crear_paquete(PEDIR_INSTRUCCION, buffer);
 
     enviar_paquete(paquete, socket_memoria);
 
@@ -121,12 +121,17 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
 
     // Recibo la instrucción de memoria
     t_buffer* buffer2 = crear_buffer(); // TODO: ver si ponemos alguna parte en otra función así no tenemos buffer1 y buffer2
+    int codigo;
+    recv(socket_memoria, &codigo, sizeof(int), MSG_WAITALL);
+    if(codigo != ENVIAR_INSTRUCCION) {
+        log_error(cpu_logger, "Error al recibir la instrucción de memoria");
+    }
     buffer2->stream = recibir_buffer(socket_memoria);
 
     t_instruccion* instruccion = deserializar_instruccion_solicitada(buffer2); // buffer: PID | PC | WRITE 0 EJEMPLO_DE_ENUNCIADO
     
     eliminar_buffer(buffer2);
-
+ 
     return instruccion;
 }
 

@@ -65,6 +65,7 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
     
     int desplazamiento = 0;
 
+    // Obtiene el PC y PID del buffer
     int pc;
     memcpy(&pc, buffer->stream, sizeof(int)); //Deserilizo el PC
     desplazamiento += sizeof(int);
@@ -72,6 +73,7 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
     int pid; 
     memcpy(&pid, buffer->stream + desplazamiento, sizeof(int));
 
+    //creo una lista de instrucciones asociada al PID
     t_list* instruccion_a_enviar = obtener_instrucciones_proceso(pid);
 
     if(instruccion_a_enviar == NULL)
@@ -86,12 +88,15 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
         return;
     } 
     
+    // Obtiene la instrucción en la posición pc
     t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
     
-    t_paquete *paquete = crear_paquete(INSTRUCCION, buffer);
+    t_paquete *paquete = crear_paquete(ENVIAR_INSTRUCCION, buffer);
     
     serializar_instruccion(instruccion_enviar, paquete);
 
+
+    // ELIMINAR LA LISTA ACÁ
     enviar_paquete(paquete, *socket_cpu);
 
 }
@@ -105,6 +110,7 @@ t_list* obtener_instrucciones_proceso(int pid_enviado)
         if(instrucciones_asociado_pid -> pid == pid_enviado)
         {
             return instrucciones_asociado_pid -> lista_instrucciones;
+            
         }
     }
 

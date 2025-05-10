@@ -49,7 +49,7 @@ void leerInstruccionesDesdeArchivo(char *nombre_archivo,int pid_asociado);
 t_list *obtener_instrucciones_proceso(int pid_enviado);
 void serializar_instruccion(t_instruccion *instruccion, t_paquete *paquete);
 void enviar_instruccion(int *socket_cpu, t_buffer *buffer);
-int get_cant_parametros(t_operacion identificador);
+int get_cant_parametros(t_operacion identificador); 
 
 
 extern t_list * lista_instrucciones_globales;

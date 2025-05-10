@@ -45,9 +45,10 @@ typedef enum
     //------Kernel-Memoria---------
 	CREAR_PROCESO,
     //------Kernel-Cpu---------
-	INSTRUCCION//Se envia de Memoria a CPU y viceversa
+	// --------- Memoria <-> CPU ---------
+	ENVIAR_INSTRUCCION,
+	PEDIR_INSTRUCCION//Se envia de Memoria a CPU y viceversa
     //------Kernel-I/O---------
-    //------Cpu-Memoria---------
 	
 }op_code;
 
