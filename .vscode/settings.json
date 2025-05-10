@@ -14,7 +14,8 @@
         "pthread.h": "c",
         "utils.h": "c",
         "queue.h": "c",
-        "dictionary.h": "c"
+        "dictionary.h": "c",
+        "stdlib.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

@@ -1,7 +1,7 @@
 #include "../include/kernel_io.h"
 #include "../include/io.h"
 
-void atender_kernel_io(char* nombre_interfaz){
+void atender_kernel_io(){
 	bool control_key = 1;
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_kernel);
@@ -27,10 +27,9 @@ void atender_kernel_io(char* nombre_interfaz){
 
             // Crear un buffer para la respuesta que contenga el estado de la solicitud
 			t_buffer* respuesta = crear_buffer();
-			cargar_string_al_buffer(respuesta, nombre_interfaz);
-
+			cargar_string_al_buffer(respuesta, "hola");
 			t_paquete* paquete = crear_paquete(FIN_IO, respuesta);
-
+			
 			// Enviar el paquete de vuelta al kernel
 			enviar_paquete(paquete, socket_kernel);
 

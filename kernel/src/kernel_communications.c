@@ -6,7 +6,8 @@
 
 void* escuchar_io_kernel() {
 
-    dispositivos_io_conectados = dictionary_create();
+    ios = dictionary_create();
+    dispositivos = dictionary_create();
 
     while (1) {
         int socket_io_nuevo = esperar_cliente(socket_kernel, kernel_logger, "Nuevo I/O conectado a KERNEL");
