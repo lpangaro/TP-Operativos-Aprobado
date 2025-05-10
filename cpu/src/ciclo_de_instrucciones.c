@@ -1,58 +1,30 @@
 #include "../include/cpu.h"
 
 int cant_interrupciones;
-/* void ciclo_de_instrucciones(void* algo){
-    t_instruccion *instruccion_a_ejecutar;
-    cant_interrupciones = 0;
-    // pthread_t hilo_interrupciones;
-    // pthread_create(&hilo_interrupciones, NULL, (void*)check_interrupt, ctx);//hilo que recibe interrupciones del KERNEL
+void comenzar_ciclo_instruccion(int pid, int pc, t_log* cpu_logger){
+    
+    t_instruccion* instruccion_a_ejecutar = fetch(pid, pc, cpu_logger);
 
-    while(pc != NULL && cant_interrupciones == 0){
-        instruccion_a_ejecutar = fetch(pid, pc); //de donde saco el pid y pc aca?
-        //LIBERAR LA MEMORIA DE instruccion_a_ejecutar!!!!
-
-        if(!decode(instruccion_a_ejecutar)) { //si no
-            pc++;
-        }
-
-        t_operacion operacion = execute(instruccion_a_ejecutar, pc);
-
-        switch(operacion) {
-            case NOOP:
-
-                break;
-
-            case READ:
-
-                break;
-            
-            case WRITE:
-
-                break;
-
-            case GOTO:
-
-                break;
-        }
+    if (decode(instruccion_a_ejecutar)) { //necesitoo traduccion de memoria (es READ o WRITE)
+        execute (pid, &pc, instruccion_a_ejecutar, cpu_logger);
 
 
+        destruir_instruccion(instruccion_a_ejecutar);
+    }
+    else if (!es_syscall(instruccion_a_ejecutar)) {
+        execute (pid, &pc, instruccion_a_ejecutar, cpu_logger);
 
+
+        destruir_instruccion(instruccion_a_ejecutar);
+    }
+    else {
+        enviar_instruccion_a_kernel(instruccion_a_ejecutar);
+
+
+        destruir_instruccion(instruccion_a_ejecutar);
     }
 
-    // if(hayInterrupcion){
-    //     sem_post(&recibir_instruccion);
-    //     pthread_join(hilo_interrupciones, NULL);
-    //  }
-    //  else{
-    //      pthread_cancel(hilo_interrupciones);
-    //  }
-            
-    
-    // free(instruccion_a_ejecutar);
-
 }
-*/
-
 
 
 /**
@@ -71,24 +43,22 @@ t_instruccion* fetch(int pid, int pc, t_log* cpu_logger) {
     return instruccion;
 }
 
-bool decode(t_instruccion* instruccion) {
-
+bool decode(t_instruccion* instruccion) { //por si o por no. es instruccion que necesita traduccion de memoria? 
     t_operacion operacion = instruccion->operacion;
-    return (operacion == NOOP || operacion == READ || operacion == WRITE || operacion == GOTO);
+    return (operacion == READ || operacion == WRITE);
 }
 
-// typedef struct{    
-// 	t_operacion operacion; //enum: NOOP, READ, WRITE, GOTO
-//     int cantidad_parametros;
-//     char **parametros;
-// } t_instruccion;
+bool es_syscall(t_instruccion* instruccion) {
+    t_operacion operacion = instruccion->operacion;
+    return (operacion == IO || operacion == EXIT || operacion == INIT_PROC || operacion == MEMORY_DUMP);
+}
 
-int execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
+
+void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
-            return NOOP;
         break;
 
         case READ:{
@@ -103,7 +73,6 @@ int execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 
             log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion, tamanio);
             }
-            return READ;
         break;
 
         case WRITE:{
@@ -116,7 +85,6 @@ int execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
             log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
 
             }
-            return WRITE;
         break;
 
         case GOTO:{
@@ -125,11 +93,9 @@ int execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
             
             log_info(cpu_logger, "## PID: %d - Ejecutando: GOTO - %d", pid, valor);
             }
-            return GOTO;
         break;
 
         default:
-            return EXIT_FAILURE;
         break;
     }
 }
@@ -198,3 +164,38 @@ t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer) {
     return instruccion_deserializada;
 }
 
+
+
+//____________________________para memoria__________________________________//
+void serializar_instruccion(t_instruccion *instruccion, t_paquete *paquete)
+{
+	int tamanio_parametro;
+
+	agregar_a_paquete(paquete, &(instruccion->operacion), sizeof(t_operacion));
+
+	agregar_a_paquete(paquete, &(instruccion->cantidad_parametros), sizeof(int));
+
+	for (int i = 0; i < instruccion->cantidad_parametros; i++)
+	{
+		tamanio_parametro = strlen(instruccion->parametros[i]) + 1; // +1 por el /0
+		agregar_a_paquete(paquete, &tamanio_parametro, sizeof(int));
+
+		// Agrego el parametro
+		agregar_a_paquete(paquete, instruccion->parametros[i], tamanio_parametro);
+	}
+}
+
+void enviar_instruccion_a_kernel(t_instruccion * instruccion) {
+    t_buffer* buffer = crear_buffer();
+    t_operacion operacion = instruccion->operacion;
+    char* parametro = instruccion->parametros[0]; 
+    // Enviar la instrucción a kernel
+    cargar_int_al_buffer(buffer, operacion);
+    cargar_string_al_buffer(buffer, parametro);
+
+    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+    enviar_paquete(paquete, socket_kernel_dispatch);
+
+    eliminar_paquete(paquete);
+    eliminar_buffer(buffer);
+}

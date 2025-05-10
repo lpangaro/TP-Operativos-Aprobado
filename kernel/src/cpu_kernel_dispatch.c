@@ -11,22 +11,47 @@ void* atender_cpu_kernel_dispatch(void* arg) {
     while (control_key) {
         int cod_op = recibir_operacion(socket_cpu_dispatch);
         switch (cod_op) {
-            case HANDSHAKE:
 
-			// Recibo nombre interfaz mediante handshake       
-            t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-            char* nombre_dispositivo = extraer_string_del_buffer(buffer);
+            case HANDSHAKE: // Recibo nombre interfaz 
+            t_buffer* b_handshake_recv = recibir_buffer(socket_cpu_dispatch);
+            int hand_recibido = extraer_int_del_buffer(b_handshake_recv);
+            char* cpu_id = extraer_string_del_buffer(b_handshake_recv);
+            
+            t_buffer* b_handshake_respuesta = crear_buffer();
 
-            log_info(kernel_logger, "Dispositivo CPU_Dispatch conectado: %s", nombre_dispositivo);
+            if(hand_recibido == HAND_CPU_KERNEL_DIS) {
+                log_info(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
+                
+                // Lo guardo en el diccionario de interfaces io
+                dictionary_put(dispositivos_cpu_dispatch_conectados, cpu_id, (void*)(intptr_t)socket_cpu_dispatch);
+                
+                cargar_int_al_buffer(b_handshake_respuesta, RESULT_OK);
+                
+            }
+            
+            else {
+                log_error(kernel_logger, "No se pudo completar el HANDSHAKE con la CPU: %s", cpu_id);
+                log_error(kernel_logger, "Valor de HANDSHAKE recibido: %d, se esperaba: %d", hand_recibido, HAND_CPU_KERNEL_DIS);
+                
+                cargar_int_al_buffer(b_handshake_respuesta, RESULT_ERROR);
+            }
+            
+            //Envio la respuesta del HAND
+            t_paquete* paquete = crear_paquete(HANDSHAKE, b_handshake_respuesta);
+            enviar_paquete(paquete, socket_cpu_dispatch);
 
-            // Lo guardo en el diccionario de interfaces io
-            dictionary_put(dispositivos_cpu_dispatch_conectados, nombre_dispositivo, (void*)(intptr_t)socket_cpu_dispatch);
-
-			eliminar_buffer(buffer);
-            free(nombre_dispositivo);
-
+            //libero memoria
+			//eliminar_buffer(b_handshake_recv);
+            free(cpu_id);
+            
+            break;
+            case MENSAJE:
+                log_info(kernel_logger, "Me llegaron los siguientes valores desde %d:\n", socket_cpu_dispatch);
+                // Aquí puedes procesar el paquete recibido
+                break;
             case SYSCALL: {
-                /* int pid = recibir_entero(socket_cliente);
+            /* 
+                int pid = recibir_entero(socket_cliente);
                 int syscall_id = recibir_entero(socket_cliente);
                 log_info(kernel_logger, "## (%d) - Solicitó syscall: %d", pid, syscall_id);
 
@@ -69,7 +94,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                         // Podría devolver la CPU a libres aquí según la syscall
                         list_add(cpus_libres, (void*)(intptr_t)socket_cliente);
                         break;
-                } */
+                } 
+            */
                 break;
             }
             case CPU_FINISHED: {
@@ -103,3 +129,13 @@ void* atender_cpu_kernel_dispatch(void* arg) {
     }
     return NULL;
 } 
+
+/*
+void * enviar_mensaje_cpu_dispatch() {
+    int socket_cpu_dispatch = *((int*)arg);
+    free(arg);
+    char* mensaje = "Hola desde el kernel";
+    enviar_mensaje(mensaje, socket_cpu_dispatch);
+    return NULL;
+}*/
+

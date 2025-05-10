@@ -6,6 +6,26 @@ void decir_hola(char* quien) {
 
 
 
+
+void destruir_instruccion(t_instruccion* instruccion) {
+    if (instruccion == NULL) return;
+
+    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
+        free(instruccion->parametros[i]); // Libera cada string
+    }
+
+    free(instruccion->parametros); // Libera el array de punteros
+    free(instruccion); // Libera la instrucción en sí
+}
+
+void agregar_a_paquete(t_paquete* paquete, void* valor, int bytes) {
+	t_buffer *buffer = paquete->buffer;
+	buffer->stream = realloc(buffer->stream, buffer->size + bytes);
+	memcpy(buffer->stream + buffer->size, valor, bytes);
+	buffer->size += bytes;
+}
+
+
 //-----------------------------CLIENTE---------------------------------------
 
 void* serializar_paquete(t_paquete* paquete)
@@ -45,7 +65,10 @@ int crear_conexion(char *ip, char* puerto)
                          server_info->ai_protocol);
 
 	// Ahora que tenemos el socket, vamos a conectarlo
-	connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+	if(connect(socket_cliente,server_info->ai_addr,server_info->ai_addrlen) == -1){
+        printf("No fue exitosa la conexion con el cliente %d.", socket_cliente);
+        abort();
+    }
 
 	freeaddrinfo(server_info);
 
@@ -176,11 +199,6 @@ void liberar_conexion(int socket_cliente)
 {
 	close(socket_cliente);
 }
-
-
-
-
-
 
 //-----------------------------SERVIDOR---------------------------------------
 

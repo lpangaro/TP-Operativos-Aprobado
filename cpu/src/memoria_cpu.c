@@ -22,5 +22,6 @@ void atender_memoria_cpu(t_log* cpu_logger){
 	    default:
 		    log_warning(cpu_logger,"Operacion desconocida de memoria.");
 		    break;
+		}
 	}
-}}
+}
