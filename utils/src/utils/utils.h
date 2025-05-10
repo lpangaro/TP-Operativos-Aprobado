@@ -41,6 +41,7 @@ typedef enum
 	PCB_CONTEXTO,
 	CPU_ID,
 	FIN_IO,
+	SYSCALL, //de cpu a kernel
 	
     //------Kernel-Memoria---------
 	CREAR_PROCESO,

@@ -9,15 +9,7 @@ void atender_memoria_cpu(t_log* cpu_logger){
 	    case MENSAJE:
 		
 		    break;
-	    case ENVIAR_INSTRUCCION: //recibe la instruccion de memoria
-
-		
-
-			comenzar_ciclo_instruccion(pid,pc,cpu_logger)
-		
-		    log_info(cpu_logger, "Me llegaron los siguientes valores:\n");
-		
-		    break;
+	    
 	    case -1:
 		    log_error(cpu_logger, "La memoria se desconecto. Terminando servidor");
 		    control_key = 0;

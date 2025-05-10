@@ -50,6 +50,15 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 // Aquí puedes procesar el paquete recibido
                 break;
             case SYSCALL: {
+                t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
+                int pid = extraer_int_del_buffer(buffer);
+                t_operacion operacion = extraer_int_del_buffer(buffer);
+                int cantidad_parametros = extraer_int_del_buffer(buffer);
+
+                char** parametros = malloc(sizeof(char*) * cantidad_parametros); // para el caso de INIT_PROC o IO que tienn dos parametros
+                for (int i = 0; i < cantidad_parametros; i++) {
+                    parametros[i] = extraer_string_del_buffer(buffer);
+                }
             /* 
                 int pid = recibir_entero(socket_cliente);
                 int syscall_id = recibir_entero(socket_cliente);

@@ -68,10 +68,12 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
     // Obtiene el PC y PID del buffer
     int pc;
     memcpy(&pc, buffer->stream, sizeof(int)); //Deserilizo el PC
-    desplazamiento += sizeof(int);
-
+    desplazamiento += sizeof(int);   // int pc = extraer_int_del_buffer(buffer);
+    
     int pid; 
-    memcpy(&pid, buffer->stream + desplazamiento, sizeof(int));
+    memcpy(&pid, buffer->stream + desplazamiento, sizeof(int));  // int pid = extraer_int_del_buffer(buffer);
+
+    //TODO se puede cambiar por... deserializar_pc_pid(buffer, &pc, &pid);
 
     //creo una lista de instrucciones asociada al PID
     t_list* instruccion_a_enviar = obtener_instrucciones_proceso(pid);
@@ -91,7 +93,7 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
     // Obtiene la instrucción en la posición pc
     t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
     
-    t_paquete *paquete = crear_paquete(ENVIAR_INSTRUCCION, buffer);
+    t_paquete *paquete = crear_paquete(ENVIAR_INSTRUCCION, buffer); //ojo aca que estoy reutilizando el buffer, quizas necesito uno nuevo. el viejo tenia pc y pid
     
     serializar_instruccion(instruccion_enviar, paquete);
 

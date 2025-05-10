@@ -29,10 +29,14 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             break;
            
             case PCB_CONTEXTO: {
-            int pid, pc;
+
             t_buffer* buffer = recibir_buffer(socket_kernel_dispatch);
-            deserializar_pcb(buffer, &pc, &pid);
-            comenzar_ciclo_instruccion(pid, pc,cpu_logger);
+            int pc = extraer_int_del_buffer(buffer);
+            int pid = extraer_int_del_buffer(buffer);
+
+            // deserializar_pc_pid(buffer, &pc, &pid);
+
+            comenzar_ciclo_instruccion(pid, pc, cpu_logger);
 
             } break;
             case PAQUETE:
