@@ -4,60 +4,53 @@
 #include <commons/log.h>
 #include <unistd.h>
 
+bool simule_syscalls = false;
+
 void* atender_io_kernel(void* arg){
-    int socket_io = *((int*)arg);
+    int socket = *((int*)arg);
     free(arg);
     bool control_key = 1;
     while (control_key) {
-        int cod_op = recibir_operacion(socket_io);
+        int cod_op = recibir_operacion(socket);
 
         switch (cod_op) {
-        case HANDSHAKE:
-            //Nuevo IO conectado
+            case HANDSHAKE: { 
+                // Recibo nombre interfaz mediante handshake       
+                t_buffer* buffer = recibir_buffer(socket);
+                char* nombre_io = extraer_string_del_buffer(buffer);
 
-			// Recibo nombre interfaz mediante handshake       
-            t_buffer* buffer = recibir_buffer(socket_io);
-            char* nombre_dispositivo = extraer_string_del_buffer(buffer);
+                // Lo guardo en el diccionario de interfaces io
+                recibir_io(nombre_io, socket);
 
-            log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_dispositivo);
+                // Verifico si tiene procesos en cola para ejecutarlos
+                ejecutar_siguiente(nombre_io);
 
-            // Lo guardo en el diccionario de interfaces io
-            t_dispositivo_io* disp = malloc(sizeof(t_dispositivo_io));
-            disp->socket = socket_io;
-            disp->cola_bloqueados = queue_create();
-            dictionary_put(dispositivos_io_conectados, nombre_dispositivo, disp);
+                if (!simule_syscalls) {
+                    simular_llamada_syscall_io(0, nombre_io);
+                    simular_llamada_syscall_io(1, nombre_io);
+                    simule_syscalls = true;
+                }
 
-            //Cada que voy a conectar un disposivo simulo una syscall
-            simular_llamada_syscall_io(0, nombre_dispositivo); //Simulo que la cpu 0 hace la syscall
+                eliminar_buffer(buffer);
+                free(nombre_io);
 
-            // Verifico si tiene procesos en cola para ejecutarlos
-            ejecutar_siguiente(nombre_dispositivo);
-
-			eliminar_buffer(buffer);
-            free(nombre_dispositivo);
-
-            break;
-
-        case FIN_IO:
-
-			t_buffer* respuesta_buffer = recibir_buffer(socket_io);
-			char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer);
-
-			atender_fin_io(nombre_interfaz);
-            
-			eliminar_buffer(respuesta_buffer); 
-
-            break;
-
-        case -1:
-            atender_desconexion_io(socket_io);
-            control_key = 0;
-            
-            break;
-
-        default:
-            log_warning(kernel_logger, "Operacion desconocida de IO.");
-            break;
+                break;
+            }
+            case FIN_IO: {
+                t_buffer* buffer = recibir_buffer(socket);
+                atender_fin_io(socket); //Solo atiendo la finalizacion
+                free(buffer);
+                break;
+            }
+            case -1: {
+                atender_desconexion_io(socket);
+                control_key = 0;
+                break;
+            }
+            default: {
+                log_warning(kernel_logger, "Operacion desconocida de IO: %d", cod_op);
+                break;
+            }
         }
     }
     return NULL;

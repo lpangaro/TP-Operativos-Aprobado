@@ -11,6 +11,7 @@
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
+#include <commons/collections/dictionary.h>
 
 /* DEFINICIONES */
 
@@ -42,16 +43,19 @@ typedef struct {
 
 /* ESTRUCTURAS DE DATOS */
 
-typedef struct {
-    int socket;
-    t_queue* cola_bloqueados;
-} t_dispositivo_io;
-
-
+//Voy a tener un pool de socket_io donde cada uno tiene
+//el nombre de la io a la que corresponde
+//y si esta libre o no
+extern t_dictionary* dispositivos;
+extern t_dictionary* ios;
 typedef struct {
     t_pcb* pcb;
     int tiempo_io;
-} t_pcb_encolado_io;
+} t_pcb_io;
+typedef struct {
+    char* nombre_io;
+    t_pcb_io* pcb_io;
+} t_dispositivo_io;
 
 // Colas
 extern t_queue* cola_new;
@@ -89,11 +93,8 @@ extern int socket_cpu_interrupt;
 extern int socket_kernel;
 extern int socket_kernel_dispatch;
 extern int socket_kernel_interrupt;
-extern int socket_io;
 
 // Diccionario de Dispositivos IO
-extern t_dictionary* dispositivos_io_conectados;
-extern t_dictionary* dispositivos_io_bloqueados;
 extern t_dictionary* dispositivos_cpu_dispatch_conectados;
 extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 
