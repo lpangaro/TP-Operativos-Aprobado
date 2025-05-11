@@ -20,11 +20,6 @@ void* atender_cpu_memoria(void* arg){
 				// Lo guardo en el diccionario de interfaces CPU
 				dictionary_put(dispositivos_cpu_conectados, nombre_dispositivo, (void*)(intptr_t)socket_cpu);
 
-				/*if(strcmp(nombre_dispositivo, "disco") == 0){
-					// Simular primer peticion a disco
-					simular_peticion_cpu("disco");
-				}*/
-
 				eliminar_buffer(buffer);
 				free(nombre_dispositivo);
 
@@ -34,7 +29,7 @@ void* atender_cpu_memoria(void* arg){
 				//buffer contiene pc y pid
 				enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
 
-			case PAQUETE: // TODO: creo que no se usa
+/*			case PAQUETE: // TODO: creo que no se usa
 
 				t_buffer* respuesta_buffer = recibir_buffer(socket_memoria);
 				int pid = extraer_int_del_buffer(respuesta_buffer);
@@ -42,13 +37,13 @@ void* atender_cpu_memoria(void* arg){
 
 				if(dictionary_has_key(dispositivos_cpu_conectados, nombre_interfaz)){
 					
-					log_info(memoria_logger, "## (%d) finalizó IO en %s y pasa a READY", pid, nombre_interfaz);
+					log_info(memoria_logger, "## (%d) finalizó CPU en %s y pasa a READY", pid, nombre_interfaz);
 
 					eliminar_buffer(respuesta_buffer); 
 				}
 			
 				break;
-			case -1:
+*/			case -1:
 				log_error(memoria_logger, "El CPU se desconecto. Terminando servidor");
 				control_key = 0;
 				break;

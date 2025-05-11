@@ -186,7 +186,7 @@ void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
         cargar_string_al_buffer(buffer, instruccion->parametros[i]);
     }
 
-    t_paquete* paquete = crear_paquete(SYSCALL, buffer);
+    t_paquete* paquete = crear_paquete(SYSCALL_P, buffer);
     enviar_paquete(paquete, socket_kernel_dispatch);
 
     eliminar_paquete(paquete);

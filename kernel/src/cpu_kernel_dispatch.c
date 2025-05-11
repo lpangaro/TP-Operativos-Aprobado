@@ -49,7 +49,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 log_info(kernel_logger, "Me llegaron los siguientes valores desde %d:\n", socket_cpu_dispatch);
                 // Aquí puedes procesar el paquete recibido
                 break;
-            case SYSCALL: {
+            case SYSCALL_P: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
                 t_operacion operacion = extraer_int_del_buffer(buffer);
