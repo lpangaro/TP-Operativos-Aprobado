@@ -15,10 +15,14 @@
         "utils.h": "c",
         "queue.h": "c",
         "dictionary.h": "c",
+<<<<<<< HEAD
         "memoria.h": "c",
         "kernel_memoria.h": "c",
         "cpu_memoria.h": "c",
         "cpu.h": "c"
+=======
+        "stdlib.h": "c"
+>>>>>>> main
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

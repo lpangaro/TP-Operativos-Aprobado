@@ -27,8 +27,6 @@ int socket_cpu_interrupt = -1;
 int socket_kernel = -1;
 int socket_kernel_dispatch = -1;
 int socket_kernel_interrupt = -1;
-int socket_io = -1;
-
 
 // Estructuras de datos
 t_queue* cola_new = NULL;
@@ -42,9 +40,10 @@ t_dictionary * cpus_ocupadas = NULL;
 
 int proximo_pid = 0;
 
-// Diccionario de Dispositivos IO
-t_dictionary * dispositivos_io_conectados = NULL;
-t_dictionary * dispositivos_io_bloqueados = NULL;
+// Diccionario de IOS
+t_dictionary * ios = NULL;
+t_dictionary * dispositivos = NULL;
+
 
 t_dictionary * dispositivos_cpu_dispatch_conectados = NULL;
 t_dictionary * dispositivos_cpu_interrupt_conectados = NULL;

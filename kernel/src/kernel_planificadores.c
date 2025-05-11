@@ -3,6 +3,7 @@
 #include <commons/log.h>
 #include <unistd.h>
 #include "kernel_planificadores.h"
+#include <commons/collections/dictionary.h>
 
 //Funciones comentadas, hay que modificarlas para poder implementarlas en nuestro tp.
 
@@ -123,156 +124,170 @@ void intentar_inicializar_proceso() {
 
 //------------------------------------------------Entrada Salida-------------------------------------------------
 
-/* Kernel deberá conocer todos los módulos de IO conectados, 
-qué procesos están ejecutando IO en cada módulo y todos los procesos que están esperando una IO determinada. */
+/* Kernel deberá conocer todos los módulos de IO conectados,
+   qué procesos están ejecutando IO en cada módulo y todos los procesos que están esperando una IO determinada. */
 
-// Crear una PCB de prueba
-t_pcb* crear_pcb_de_prueba(int cpu_id) {
-    cola_ready = queue_create(); 
+// Crea un proceso de prueba
+t_pcb* proceso_de_cpu(int cpu_id) {
+    if (cola_ready == NULL)
+        cola_ready = queue_create();
 
     t_pcb* pcb = malloc(sizeof(t_pcb));
-    pcb->pid = 5;
+    pcb->pid = cpu_id;
     pcb->estado_actual = EXEC;
     return pcb;
 }
 
-void simular_llamada_syscall_io(int cpu_id, char* nomble_dispositivo) {
-    //TODO: hacer real la busqueda la PCB que esta en esa cpu
-    t_pcb* pcb_prueba = crear_pcb_de_prueba(cpu_id); // TODO: buscar_pcb_cpu(cpu_id)
+void simular_llamada_syscall_io(int cpu_id, char* nombre_io) {
+    t_pcb* pcb_prueba = proceso_de_cpu(cpu_id);
 
     // Simulo una syscall IO válida de 10 segundos
-    syscall_io(nomble_dispositivo, 10000, pcb_prueba);
+    syscall_io(nombre_io, 10000, pcb_prueba);
 }
 
-void syscall_io(char* nombre_dispositivo, int tiempo, t_pcb* pcb) {
+void syscall_io(char* nombre_io, int tiempo, t_pcb* pcb) {
+    t_pcb_io* pcb_io = malloc(sizeof(t_pcb_io));
 
-    t_pcb_encolado_io* pcb_a_enconlar = malloc(sizeof(t_pcb_encolado_io));
-
-    log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pcb->pid);
-    
-    if (pcb_a_enconlar == NULL) {
-        log_error(kernel_logger, "Fallo al reservar memoria para PCB encolado");
+    if (pcb_io == NULL) {
+        log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
         return;
     }
 
-    //Valido que la IO solicitada exista en el sistema
-    if (!dictionary_has_key(dispositivos_io_conectados, nombre_dispositivo)) {
-        log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pcb->pid, nombre_dispositivo);
+    log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pcb->pid);
+
+    // Verifico que exista el io
+    if (!dictionary_has_key(ios, nombre_io)) {
+        log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pcb->pid, nombre_io);
         pcb->estado_actual = EXIT;
         log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pcb->pid);
         free(pcb);
-        free(pcb_a_enconlar);
+        free(pcb_io);
         return;
     }
 
-    //Aun si la IO esta bloqueada encolo el proceso
-    
-    t_dispositivo_io* dispositivo = dictionary_get(dispositivos_io_conectados, nombre_dispositivo);
-    
+    // Bloqeo la pcb y la encolo en el io solicitado
     pcb->estado_actual = BLOCKED;
-    
-    //Armo la pcb a encolar y la encolo
-    pcb_a_enconlar->pcb = pcb;
-    pcb_a_enconlar->tiempo_io = tiempo;
-    queue_push(dispositivo->cola_bloqueados, pcb_a_enconlar);
+    pcb_io->pcb = pcb;
+    pcb_io->tiempo_io = tiempo;
+    t_io* io = dictionary_get(ios, nombre_io);
+    queue_push(io->procesos, pcb_io);
 
-    log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, nombre_dispositivo);
+    log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->pid, nombre_io);
     log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado BLOCKED", pcb->pid);
 
-    //Si esta libre la IO, hago una ejecucion
-    ejecutar_siguiente(nombre_dispositivo);
+    ejecutar_siguiente(nombre_io);
 }
 
-void atender_fin_io(char* nombre_dispositivo) {
-    if (!dictionary_has_key(dispositivos_io_conectados, nombre_dispositivo)) return;
+void ejecutar_siguiente(char* nombre_io) {
+    //Me traigo la cola de procesos en espera de la io solicitada
+    t_io* io = dictionary_get(ios, nombre_io);
 
-    t_dispositivo_io* dispositivo = dictionary_get(dispositivos_io_conectados, nombre_dispositivo);
-    if (dispositivo == NULL) return;
+    //Verifico si esa IO tiene procesos en espera
+    if (io->procesos == NULL || queue_is_empty(io->procesos)) return;
 
-    dictionary_remove(dispositivos_io_bloqueados, nombre_dispositivo);
-
-    //Lo desencolo porque termino de ejecutar
-    t_pcb_encolado_io* pcb_encolado = queue_pop(dispositivo->cola_bloqueados);
-    if (pcb_encolado == NULL || pcb_encolado->pcb == NULL) return;
-
-    //Lo muevo a ready
-    log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_encolado->pcb->pid);
-    queue_push(cola_ready, pcb_encolado->pcb);
-
-    //Si esta libre la IO, hago una ejecucion
-    ejecutar_siguiente(nombre_dispositivo);
-    
-}
-
-void ejecutar_siguiente(char* nombre_dispositivo){
-
-    if (!dictionary_has_key(dispositivos_io_bloqueados, nombre_dispositivo)) {
-
-        t_dispositivo_io* dispositivo = dictionary_get(dispositivos_io_conectados, nombre_dispositivo);
-        
-        //Verifico si hay procesos encolados
-        if(!queue_is_empty(dispositivo->cola_bloqueados)){
-            //Me fijo el pcb que esta esperando en la cola
-            t_pcb_encolado_io* primer_pcb = queue_peek(dispositivo->cola_bloqueados);
-
-            //Bloqueo la IO y mando el proceso a ejecutar
-            dictionary_put(dispositivos_io_bloqueados, nombre_dispositivo, (void*)1);
-            enviar_peticion_io(dispositivo->socket, primer_pcb->pcb->pid, primer_pcb->tiempo_io);
+    //Busco un dispositivo libre
+    int socket_libre = -1;
+    void buscar_libre(char* key, void* value) {
+        t_dispositivo_io* disp = (t_dispositivo_io*)value;
+        if (strcmp(disp->nombre_io, nombre_io) == 0 && disp->pcb_io == NULL) {
+            socket_libre = atoi(key);
         }
+    }
+    dictionary_iterator(dispositivos, buscar_libre);
+
+    if (socket_libre == -1) return; //El proceso debera esperar a que se libere algun dispositivo
+
+    //Saco el proceso de la lista de espera en IO y lo asigno a ese dispositivo libre
+    t_pcb_io* pcb_io = queue_pop(io->procesos);
+    t_dispositivo_io* dispositivo_libre = dictionary_get(dispositivos, string_itoa(socket_libre));
+    dispositivo_libre->pcb_io = pcb_io;
+
+    //Ejecuto el proceso del respectivo dispositivo
+    enviar_peticion_io(socket_libre, pcb_io->pcb->pid, pcb_io->tiempo_io);
+    log_info(kernel_logger, "Se envió el proceso %d al dispositivo IO (%s)", pcb_io->pcb->pid, nombre_io);
+}
+
+void atender_fin_io(int socket) {
+    //Me traigo el dispositivo que termino
+    t_dispositivo_io* dispositivo = dictionary_get(dispositivos, string_itoa(socket));
+    if (dispositivo == NULL || dispositivo->pcb_io == NULL)
+        return;
+
+    //Extraigo su proceso que estaba ejecutando
+    t_pcb_io* pcb_io = dispositivo->pcb_io;
+    dispositivo->pcb_io = NULL;
+
+    //Lo mando a Ready
+    queue_push(cola_ready, pcb_io->pcb);
+    log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_io->pcb->pid);
+
+    //Ejecuto el siguiente en la espera de su IO
+    ejecutar_siguiente(dispositivo->nombre_io);
+}
+
+void atender_desconexion_io(int socket) {
+    //Me traigo el dispositivo que se desconecto
+    t_dispositivo_io* dispositivo = dictionary_get(dispositivos, string_itoa(socket));
+    t_io* io = dictionary_get(ios, dispositivo->nombre_io);
+
+    if (dispositivo == NULL) {
+        log_error(kernel_logger, "Dispositivo IO no encontrado");
+        return;
+    }
+
+    log_error(kernel_logger, "Un dispositivo IO (%s) se desconectó", dispositivo->nombre_io);
+
+    if (dispositivo->pcb_io != NULL) {
+        //Si dispositivo estaba ejecutando un proceso => lo mando a EXIT
+        dispositivo->pcb_io->pcb->estado_actual = EXIT;
+        log_info(kernel_logger, "## (%d) - Finaliza por desconexión de IO (%s)", dispositivo->pcb_io->pcb->pid, dispositivo->nombre_io);
+    }
+
+    //Lo elimino de mi diccionario de dispositivos
+    dictionary_remove(dispositivos, string_itoa(socket));
+    io->conectados--;
+
+    if(io->conectados == 0){
+        //Si es la ultimo dispositivo 
+        //=> ELimino esa IO para que no se puedan encolar mas procesos en ella
+        dictionary_remove(ios, dispositivo->nombre_io);
     }
 }
 
-void enviar_peticion_io(int socket_io_cliente, int pid, int tiempo) {
+void recibir_io(char* nombre_io, int socket) {
+    t_io* io;
+    t_dispositivo_io* dispositivo;
+
+    //Creo la nueva IO si es que no estaba
+    if (!dictionary_has_key(ios, nombre_io)) {
+        io = malloc(sizeof(t_io));
+        io->procesos = queue_create();
+        io->conectados = 0;
+        dictionary_put(ios, nombre_io, io);
+    }
+
+    //Creo el dispositivo y lo añado a mi diccionario
+    dispositivo = malloc(sizeof(t_dispositivo_io));
+    dispositivo->nombre_io = strdup(nombre_io);
+    dispositivo->pcb_io = NULL;
+
+    dictionary_put(dispositivos, string_itoa(socket), dispositivo);
+
+    io = dictionary_get(ios, nombre_io);
+    io->conectados++;
+
+    log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_io);
+}
+
+void enviar_peticion_io(int socket, int pid, int tiempo) {
+    //Armo la solicitud
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
     cargar_int_al_buffer(buffer, tiempo);
-
     t_paquete* paquete = crear_paquete(PAQUETE, buffer);
-    enviar_paquete(paquete, socket_io_cliente);
+
+    //La envio
+    enviar_paquete(paquete, socket);
     eliminar_paquete(paquete);
 }
 
-void atender_desconexion_io(int socket_io) {
-    char* nombre_dispositivo = obtener_nombre_dispositivo_por_socket(socket_io);
-    if (nombre_dispositivo == NULL) {
-        log_error(kernel_logger, "No se pudo encontrar el dispositivo asociado al socket %d", socket_io);
-        return;
-    }
-
-    t_dispositivo_io* dispositivo = dictionary_get(dispositivos_io_conectados, nombre_dispositivo);
-    if (dispositivo == NULL) {
-        log_error(kernel_logger, "Dispositivo %s no encontrado en el diccionario", nombre_dispositivo);
-        free(nombre_dispositivo);
-        return;
-    }
-
-    dictionary_remove(dispositivos_io_bloqueados, nombre_dispositivo);
-
-    if (!queue_is_empty(dispositivo->cola_bloqueados)) {
-        t_pcb_encolado_io* pcb_encolado = queue_pop(dispositivo->cola_bloqueados);
-        if (pcb_encolado != NULL && pcb_encolado->pcb != NULL) {
-            pcb_encolado->pcb->estado_actual = EXIT;
-            log_info(kernel_logger, "## (%d) - Finaliza por desconexión de IO (%s)", pcb_encolado->pcb->pid, nombre_dispositivo);
-        }
-    }
-
-    log_error(kernel_logger, "El IO (%s) se desconectó", nombre_dispositivo);
-    free(nombre_dispositivo);
-}
-
-char* obtener_nombre_dispositivo_por_socket(int socket_io) {
-    t_list* claves = dictionary_keys(dispositivos_io_conectados);
-    char* resultado = NULL;
-
-    for (int i = 0; i < list_size(claves); i++) {
-        char* key = list_get(claves, i);
-        t_dispositivo_io* disp = dictionary_get(dispositivos_io_conectados, key);
-        if (disp && disp->socket == socket_io) {
-            resultado = strdup(key);
-            break;
-        }
-    }
-
-    list_destroy(claves); 
-    return resultado;
-}

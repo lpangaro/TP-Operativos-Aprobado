@@ -88,8 +88,7 @@ void atender_kernel_memoria(){
     while (control_key) {
 	    int cod_op = recibir_operacion(socket);
 	    switch (cod_op) {
-	    case MENSAJE:
-		
+	    case HANDSHAKE:
 		    break;
 	    case PAQUETE:
 		

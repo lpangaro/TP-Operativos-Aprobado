@@ -13,6 +13,7 @@
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
+#include <commons/collections/dictionary.h>
 
 
 
@@ -87,16 +88,21 @@ typedef struct {
 
 /* ESTRUCTURAS DE DATOS */
 
-typedef struct {
-    int socket;
-    t_queue* cola_bloqueados;
-} t_dispositivo_io;
 
-
+extern t_dictionary* dispositivos; //key: socket
+extern t_dictionary* ios; //key: nombre
 typedef struct {
     t_pcb* pcb;
     int tiempo_io;
-} t_pcb_encolado_io;
+} t_pcb_io;
+typedef struct {
+    char* nombre_io;
+    t_pcb_io* pcb_io;
+} t_dispositivo_io;
+typedef struct {
+    t_queue* procesos;
+    int conectados;
+} t_io;
 
 // Colas
 extern t_queue* cola_new;
@@ -135,11 +141,8 @@ extern int socket_cpu_interrupt;
 extern int socket_kernel;
 extern int socket_kernel_dispatch;
 extern int socket_kernel_interrupt;
-extern int socket_io;
 
 // Diccionario de Dispositivos IO
-extern t_dictionary* dispositivos_io_conectados;
-extern t_dictionary* dispositivos_io_bloqueados;
 extern t_dictionary* dispositivos_cpu_dispatch_conectados;
 extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 

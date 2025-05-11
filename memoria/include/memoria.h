@@ -47,4 +47,19 @@ void handle_escribir_pagina_completa(int socket);
 
 void* escuchar_cpu_memoria();
 
+//Funciones de memoria
+t_operacion obtener_operacion_cpu(const char *operacion);
+void leerInstruccionesDesdeArchivo(char *nombre_archivo,int pid_asociado);
+t_list *obtener_instrucciones_proceso(int pid_enviado);
+void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer);
+void enviar_instruccion(int *socket_cpu, t_buffer *buffer);
+int get_cant_parametros(t_operacion identificador); 
+
+
+extern t_list * lista_instrucciones_globales;
+
+typedef struct {
+    t_list* lista_instrucciones;
+    int pid;
+}t_instrucciones_proceso;
 #endif

@@ -11,18 +11,20 @@ void comenzar_ciclo_instruccion(int pid, int pc, t_log* cpu_logger){
 
         destruir_instruccion(instruccion_a_ejecutar);
     }
-    else if (!es_syscall(instruccion_a_ejecutar)) {
+    else if (!es_syscall(instruccion_a_ejecutar)) { // es GOTO o NOOP
         execute (pid, &pc, instruccion_a_ejecutar, cpu_logger);
 
 
         destruir_instruccion(instruccion_a_ejecutar);
     }
     else {
-        enviar_instruccion_a_kernel(instruccion_a_ejecutar);
+        enviar_instruccion_a_kernel(pid, instruccion_a_ejecutar);
 
 
         destruir_instruccion(instruccion_a_ejecutar);
     }
+
+    // TODO check interrupt
 
 }
 
@@ -109,10 +111,10 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 */
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, pid);
     cargar_int_al_buffer(buffer, pc);
+    cargar_int_al_buffer(buffer, pid);
 
-    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+    t_paquete* paquete = crear_paquete(PEDIR_INSTRUCCION, buffer);
 
     enviar_paquete(paquete, socket_memoria);
 
@@ -120,13 +122,19 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     eliminar_buffer(buffer);
 
     // Recibo la instrucción de memoria
-    t_buffer* buffer2 = crear_buffer(); // TODO: ver si ponemos alguna parte en otra función así no tenemos buffer1 y buffer2
-    buffer2->stream = recibir_buffer(socket_memoria);
-
+    // t_buffer* buffer2 = crear_buffer(); 
+    int codigo;
+    recv(socket_memoria, &codigo, sizeof(int), MSG_WAITALL);
+    if(codigo != ENVIAR_INSTRUCCION) {
+        log_error(cpu_logger, "Error al recibir la instrucción de memoria");
+    }
+    // buffer2->stream = recibir_buffer(socket_memoria); // creo que es mejor de la forma de abajo
+    t_buffer* buffer2 = recibir_buffer(socket_memoria);
+                                                                               // OJO el buffer solo tiene la instruccion el el PID y PC
     t_instruccion* instruccion = deserializar_instruccion_solicitada(buffer2); // buffer: PID | PC | WRITE 0 EJEMPLO_DE_ENUNCIADO
     
     eliminar_buffer(buffer2);
-
+ 
     return instruccion;
 }
 
@@ -166,36 +174,37 @@ t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer) {
 
 
 
-//____________________________para memoria__________________________________//
-void serializar_instruccion(t_instruccion *instruccion, t_paquete *paquete)
-{
-	int tamanio_parametro;
-
-	agregar_a_paquete(paquete, &(instruccion->operacion), sizeof(t_operacion));
-
-	agregar_a_paquete(paquete, &(instruccion->cantidad_parametros), sizeof(int));
-
-	for (int i = 0; i < instruccion->cantidad_parametros; i++)
-	{
-		tamanio_parametro = strlen(instruccion->parametros[i]) + 1; // +1 por el /0
-		agregar_a_paquete(paquete, &tamanio_parametro, sizeof(int));
-
-		// Agrego el parametro
-		agregar_a_paquete(paquete, instruccion->parametros[i], tamanio_parametro);
-	}
-}
-
-void enviar_instruccion_a_kernel(t_instruccion * instruccion) {
+void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
     t_buffer* buffer = crear_buffer();
     t_operacion operacion = instruccion->operacion;
-    char* parametro = instruccion->parametros[0]; 
-    // Enviar la instrucción a kernel
-    cargar_int_al_buffer(buffer, operacion);
-    cargar_string_al_buffer(buffer, parametro);
 
-    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+    cargar_int_al_buffer(buffer, pid);
+    cargar_int_al_buffer(buffer, operacion);
+    cargar_int_al_buffer(buffer, instruccion->cantidad_parametros);
+
+    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
+        cargar_string_al_buffer(buffer, instruccion->parametros[i]);
+    }
+
+    t_paquete* paquete = crear_paquete(SYSCALL_P, buffer);
     enviar_paquete(paquete, socket_kernel_dispatch);
 
     eliminar_paquete(paquete);
     eliminar_buffer(buffer);
 }
+
+//falta para cuando tienen mas parametros, tipo 2
+// void enviar_instruccion_a_kernel(t_instruccion * instruccion) {
+//     t_buffer* buffer = crear_buffer();
+//     t_operacion operacion = instruccion->operacion;
+//     char* parametro = instruccion->parametros[0]; 
+//     // Enviar la instrucción a kernel
+//     cargar_int_al_buffer(buffer, operacion);
+//     cargar_string_al_buffer(buffer, parametro);
+
+//     t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+//     enviar_paquete(paquete, socket_kernel_dispatch);
+
+//     eliminar_paquete(paquete);
+//     eliminar_buffer(buffer);
+// }

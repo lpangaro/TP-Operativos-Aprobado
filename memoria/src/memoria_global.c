@@ -5,6 +5,9 @@ t_config* memoria_config = NULL;
 int socket_server = -1;
 t_dictionary* dispositivos_cpu_conectados;
 
+//Lista de instrucciones
+t_list * lista_instrucciones_globales;
+
 
 void* handle_connection(void* arg) {
     int client_socket = *((int*)arg);
