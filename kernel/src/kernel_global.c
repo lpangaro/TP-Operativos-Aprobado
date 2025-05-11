@@ -56,13 +56,13 @@ t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 
 
 
-void init_primer_proceso(char* nombre_archivo, char* size){
+void  init_primer_proceso(char* nombre_archivo, char* size){
 
     // Espera ENTER del usuario
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
-
-    t_pcb* PCB = crear_pcb(PID, nombre_archivo, size);
+    int tamanio = atoi(size);
+    t_pcb* PCB = crear_pcb(PID, nombre_archivo,tamanio);
     agregar_a_new(PCB);
 
     // Pedir confirmación a Memoria de que se puede pasar a READY el primer proceso

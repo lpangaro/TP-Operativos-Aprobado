@@ -34,6 +34,7 @@ int manejar_operacion_kernel(op_code_t operacion, int socket) {
 
 
 // PENDIENTE logica real de verificacion de espacio en memoria
+//Hecho el mock
 void handle_init_proceso(int socket) {
 
     // Recibo petición de Kernel
@@ -80,7 +81,7 @@ void handle_memory_dump(int socket){
 
 
 
-
+/*
 // OLD
 void atender_kernel_memoria(){
 	bool control_key = 1;
@@ -104,4 +105,4 @@ void atender_kernel_memoria(){
 		    log_warning(memoria_logger,"Operacion desconocida de kernel.");
 		    break;
 	}
-}}
+}}*/
