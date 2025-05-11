@@ -12,7 +12,6 @@ void conexiones(char* cpu_id, t_log* cpu_logger) {
     
     atender_kernel(cpu_logger);
     atender_memoria(cpu_logger);
-    
 }
 
 /**

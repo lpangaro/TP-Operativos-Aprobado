@@ -39,7 +39,7 @@ char* log_level();
 void leer_config();
 void inicializar_config();
 t_log* inicializar_logger(char* nombre);
-void cerrar_cpu();
+void cerrar_cpu(t_log* cpu_logger);
 void conexiones(char* cpu_id,t_log* cpu_logger);
 void atender_memoria(t_log* cpu_logger);
 void atender_kernel(t_log* cpu_logger);

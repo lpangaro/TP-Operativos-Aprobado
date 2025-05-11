@@ -49,7 +49,7 @@ t_log* inicializar_logger(char *nombre)
     strcpy(nombre_con_extension, nombre);       // Copio el nombre base
     strcat(nombre_con_extension, ".log");       // Le agregás la extensión
 
-	nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, LOG_LEVEL_INFO);
+	nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, log_level_from_string(log_level()));
 	if(nuevo_logger == NULL)
 	{
 		printf("Fallo en CPU logger: no se pudo crear.");

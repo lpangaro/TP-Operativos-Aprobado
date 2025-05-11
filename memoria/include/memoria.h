@@ -37,13 +37,13 @@ char* path_instrucciones(void);
 
 // Gestión de CPU
 int manejar_operacion_cpu(op_code_t operacion, int socket);
-void handle_handshake_cpu(void* buffer, int socket);
-void handle_solicitar_instruccion(void* buffer, int socket);
-void handle_acceso_tabla_paginas(void* buffer, int socket);
-void handle_leer_memoria(void* buffer, int socket);
-void handle_escribir_memoria(void* buffer, int socket);
-void handle_leer_pagina_completa(void* buffer, int socket);
-void handle_escribir_pagina_completa(void* buffer, int socket);
+void handle_handshake_cpu(int socket);
+void handle_solicitar_instruccion(int socket);
+void handle_acceso_tabla_paginas(int socket);
+void handle_leer_memoria(int socket);
+void handle_escribir_memoria(int socket);
+void handle_leer_pagina_completa(int socket);
+void handle_escribir_pagina_completa(int socket);
 
 void* escuchar_cpu_memoria();
 

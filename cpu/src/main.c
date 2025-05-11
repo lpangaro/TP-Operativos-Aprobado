@@ -15,12 +15,19 @@ int main(int argc, char* argv[]) {
 
     char* cpu_id = argv[1];
 
-    t_log* logger = inicializar_logger(cpu_id);
+    printf("%s\n", cpu_id);
+
     inicializar_config();
+
+    printf("log 1");
     
+    t_log* logger = inicializar_logger(cpu_id);
+    
+    log_debug(cpu_logger, "log 2");
+
     conexiones(cpu_id, logger);
 
-    cerrar_cpu();
+    //cerrar_cpu(logger);
     
     return EXIT_SUCCESS;
 }
