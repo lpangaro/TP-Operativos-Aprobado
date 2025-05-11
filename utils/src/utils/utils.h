@@ -41,13 +41,15 @@ typedef enum
 	PCB_CONTEXTO,
 	CPU_ID,
 	FIN_IO,
+	SYSCALL, //de cpu a kernel
 	
     //------Kernel-Memoria---------
 	CREAR_PROCESO,
     //------Kernel-Cpu---------
-	INSTRUCCION//Se envia de Memoria a CPU y viceversa
+	// --------- Memoria <-> CPU ---------
+	ENVIAR_INSTRUCCION,
+	PEDIR_INSTRUCCION//Se envia de Memoria a CPU y viceversa
     //------Kernel-I/O---------
-    //------Cpu-Memoria---------
 	
 }op_code;
 
