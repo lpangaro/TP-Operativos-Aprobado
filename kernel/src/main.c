@@ -58,8 +58,7 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_interrupt, NULL, escuchar_cpu_interrupt, NULL);
 
     pthread_create(&hilo_io, NULL, escuchar_io_kernel, NULL);
-    dispositivos_io_bloqueados = dictionary_create();
-
+    
 
   
 
