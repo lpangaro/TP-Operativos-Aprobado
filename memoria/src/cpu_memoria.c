@@ -31,9 +31,10 @@ void* atender_cpu_memoria(void* arg){
 				break;
 			case PEDIR_INSTRUCCION:
 				buffer = recibir_buffer(socket_cpu);
+				//buffer contiene pc y pid
 				enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
 
-			case PAQUETE:
+			case PAQUETE: // TODO: creo que no se usa
 
 				t_buffer* respuesta_buffer = recibir_buffer(socket_memoria);
 				int pid = extraer_int_del_buffer(respuesta_buffer);
