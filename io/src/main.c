@@ -39,7 +39,6 @@ int main(int argc, char* argv[]) {
     t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
     enviar_paquete(paquete, socket_kernel);
 
-    eliminar_paquete(paquete); // libera buffer internamente
 
     // Esperar a que llegue un proceso de kernel
     atender_kernel_io();

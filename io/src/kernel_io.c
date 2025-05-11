@@ -32,8 +32,6 @@ void atender_kernel_io(){
 			
 			// Enviar el paquete de vuelta al kernel
 			enviar_paquete(paquete, socket_kernel);
-
-			eliminar_paquete(paquete);
 			
 		    break;
 	    case -1:

@@ -8,7 +8,8 @@
 #include "kernel_cpu.h"
 #include "memoria_cpu.h"
 #include <utils/pcb.h>
-
+#include <commons/log.h>
+#include <commons/config.h>
 
 /* VARIABLES GLOBALES */
 extern t_log* cpu_logger;
@@ -37,7 +38,7 @@ char* log_level();
 
 /* FUNCIONES */
 void leer_config();
-void inicializar_config();
+void inicializar_configCPU();
 t_log* inicializar_logger(char* nombre);
 void cerrar_cpu(t_log* cpu_logger);
 void conexiones(char* cpu_id,t_log* cpu_logger);

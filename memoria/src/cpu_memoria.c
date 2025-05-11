@@ -131,8 +131,6 @@ void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo) {
 
     enviar_paquete(paquete, socket_cpu_cliente);
 
-    eliminar_paquete(paquete);
-
 }
 
 void simular_peticion_cpu(char* dispositivo) {

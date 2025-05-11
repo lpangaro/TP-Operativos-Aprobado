@@ -41,7 +41,6 @@ void* atender_cpu_kernel_interrupt(void* arg) {
 			enviar_paquete(paquete, socket_cpu_interrupt);
 
 			//libero memoria
-			eliminar_buffer(b_handshake_recv);
 			free(cpu_id);
 			
 			break;

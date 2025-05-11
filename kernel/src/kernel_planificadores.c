@@ -288,6 +288,5 @@ void enviar_peticion_io(int socket, int pid, int tiempo) {
 
     //La envio
     enviar_paquete(paquete, socket);
-    eliminar_paquete(paquete);
 }
 
