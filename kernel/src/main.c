@@ -44,7 +44,6 @@ int main(int argc, char* argv[]) {
 
     /* INICIAR HILOS */
     pthread_t hilo_dispatch, hilo_interrupt, hilo_io, hilo_memoria;
-
     pthread_create(&hilo_dispatch, NULL, escuchar_cpu_dispatch, NULL);
     pthread_create(&hilo_interrupt, NULL, escuchar_cpu_interrupt, NULL);
     pthread_create(&hilo_io, NULL, escuchar_io_kernel, NULL);

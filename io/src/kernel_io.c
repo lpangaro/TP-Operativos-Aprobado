@@ -27,7 +27,7 @@ void atender_kernel_io(){
 
             // Crear un buffer para la respuesta que contenga el estado de la solicitud
 			t_buffer* respuesta = crear_buffer();
-			cargar_string_al_buffer(respuesta, "hola");
+			cargar_int_al_buffer(respuesta, 1);
 			t_paquete* paquete = crear_paquete(FIN_IO, respuesta);
 			
 			// Enviar el paquete de vuelta al kernel

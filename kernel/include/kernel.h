@@ -44,18 +44,20 @@ typedef struct {
 /* ESTRUCTURAS DE DATOS */
 
 
-extern t_dictionary* dispositivos;
-extern t_dictionary* ios;
-
+extern t_dictionary* dispositivos; //key: socket
+extern t_dictionary* ios; //key: nombre
 typedef struct {
     t_pcb* pcb;
     int tiempo_io;
 } t_pcb_io;
-
 typedef struct {
     char* nombre_io;
     t_pcb_io* pcb_io;
 } t_dispositivo_io;
+typedef struct {
+    t_queue* procesos;
+    int conectados;
+} t_io;
 
 // Colas
 extern t_queue* cola_new;
