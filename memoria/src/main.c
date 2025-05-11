@@ -89,14 +89,14 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
         log_error(memoria_logger, "Error: program_counter fuera de rango.");
         return;
     } 
-    
+    t_buffer* buffer_instruccion = crear_buffer();
+
     // Obtiene la instrucción en la posición pc
     t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
-    
-    t_paquete *paquete = crear_paquete(ENVIAR_INSTRUCCION, buffer); //ojo aca que estoy reutilizando el buffer, quizas necesito uno nuevo. el viejo tenia pc y pid
-    
-    serializar_instruccion(instruccion_enviar, paquete);
 
+    serializar_instruccion(instruccion_enviar, buffer_instruccion); //le podriamos pasar el pid y pc para que lo serialice tambiemn
+    
+    t_paquete *paquete = crear_paquete(ENVIAR_INSTRUCCION, buffer_instruccion ); //ojo aca que estoy reutilizando el buffer, quizas necesito uno nuevo. el viejo tenia pc y pid
 
     // ELIMINAR LA LISTA ACÁ
     enviar_paquete(paquete, *socket_cpu);
@@ -112,7 +112,6 @@ t_list* obtener_instrucciones_proceso(int pid_enviado)
         if(instrucciones_asociado_pid -> pid == pid_enviado)
         {
             return instrucciones_asociado_pid -> lista_instrucciones;
-            
         }
     }
 
@@ -121,22 +120,19 @@ t_list* obtener_instrucciones_proceso(int pid_enviado)
 
 
 //____________________________para memoria__________________________________//
-void serializar_instruccion(t_instruccion *instruccion, t_paquete *paquete)
+void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
 {
-	int tamanio_parametro;
+    
+/////////Quizas podriamos pensar en poner un pc /ṕid...
+    cargar_int_al_buffer(buffer, instruccion->operacion); 
+    cargar_int_al_buffer(buffer, instruccion->cantidad_parametros); 
+    
+    char** parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros); // para el caso de INIT_PROC o IO que tienn dos parametros
+    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
+        cargar_string_al_buffer(buffer, instruccion->parametros[i]);
+    }
 
-	agregar_a_paquete(paquete, &(instruccion->operacion), sizeof(t_operacion));
-
-	agregar_a_paquete(paquete, &(instruccion->cantidad_parametros), sizeof(int));
-
-	for (int i = 0; i < instruccion->cantidad_parametros; i++)
-	{
-		tamanio_parametro = strlen(instruccion->parametros[i]) + 1; // +1 por el /0
-		agregar_a_paquete(paquete, &tamanio_parametro, sizeof(int));
-
-		// Agrego el parametro
-		agregar_a_paquete(paquete, instruccion->parametros[i], tamanio_parametro);
-	}
+    free(parametros); 
 }
 
 //                                         INIT_PROC34         17
