@@ -2,115 +2,90 @@
 #include "../include/memoria.h"
 
 
-
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
-    int size;
-
-    // Recibir tamaño del buffer
-    if (recv(socket, &size, sizeof(int), MSG_WAITALL) <= 0) {
-        log_error(memoria_logger, "Error al recibir tamaño del buffer.");
-        return -1;
-    }
-
-    // Recibir el buffer en sí
-    void* buffer = malloc(size);
-    if (recv(socket, buffer, size, MSG_WAITALL) <= 0) {
-        log_error(memoria_logger, "Error al recibir buffer.");
-        free(buffer);
-        return -1;
-    }
-
-    // Distinguir entre posibles mensajes de Kernel
+    
     switch (operacion) {
-        case K_M_HANDSHAKE:
-            handle_handshake_kernel(buffer, socket);
-            break;
-
         case K_M_INIT_PROCESO:
-            handle_init_proceso(buffer, socket);
+            handle_init_proceso(socket);
             break;
 
         case K_M_SUSPENDER_PROCESO:
-            handle_suspender_proceso(buffer, socket);
+            handle_suspender_proceso(socket);
             break;
 
         case K_M_REANUDAR_PROCESO:
-            handle_finalizar_proceso(buffer, socket);
+            handle_reanudar_proceso(socket);
             break;
 
         case K_M_FINALIZAR_PROCESO:
-            handle_finalizar_proceso(buffer, socket);
+            handle_finalizar_proceso(socket);
             break;
 
         case K_M_MEMORY_DUMP:
-            handle_memory_dump(buffer, socket);
+            handle_memory_dump(socket);
             break;
 
         default:
-            log_error(memoria_logger, "Operación Kernel desconocida: %d", operacion); break;
+            return -1;
     }
 
-    free(buffer);
     return 1;
 }
 
 
+// PENDIENTE logica real de verificacion de espacio en memoria
+void handle_init_proceso(int socket) {
 
+    // Recibo petición de Kernel
+    int desplazamiento = 0;
+    t_buffer* buffer = recibir_buffer(socket);
+    char* string_extraido = extraer_contenido_del_buffer2(buffer, &desplazamiento);
+    char* size = extraer_contenido_del_buffer2(buffer, &desplazamiento);
 
+    // Envio respuesta a Kernel
+    t_buffer* buffer_rta = crear_buffer();
+    char* variable = "OK";
+    cargar_string_al_buffer(buffer_rta, variable);
+    t_paquete* paquete = crear_paquete(M_K_INIT_PROCESO_OK, buffer_rta);
+    enviar_paquete(paquete, socket);
 
-void handle_handshake_kernel(void* buffer, int socket) {
-    char* mensaje = (char*) buffer;
-
-    if(strcasecmp(mensaje, "Soy Kernel")){
-        log_debug(memoria_logger, "Handshake inicial con Kernel. Mensaje recibido: %s", mensaje);
-        //enviar_mensaje(M_K_RESPUESTA_OK, "OK", socket);
-    } else {
-        //enviar_mensaje(M_K_RESPUESTA_ERROR, "Se esperaba handshake inicial, no se leyó el string esperado.", socket);
-    }
+    // Libero buffers y paquetes
+    free(buffer->stream);
+    free(buffer);
 }
 
 
-void handle_init_proceso(void* buffer, int socket){
 
-    if (true){
-        //enviar_mensaje(M_K_INIT_PROCESO_OK, "OK", socket);
-    } else {
-        //enviar_mensaje(M_K_RESPUESTA_ERROR, "Error", socket);
-    }
+void handle_suspender_proceso(int socket){
+    // ...
 }
 
 
-void handle_suspender_proceso(void* buffer, int socket){
-    if (true){
-        // enviar_mensaje(M_K_PROCESO_SUSPENDIDO, "OK", socket);
-    } else {
-        // enviar_mensaje(M_K_RESPUESTA_ERROR, "Error", socket);
-    }
+void handle_reanudar_proceso(int socket){
+    // ...
 }
 
 
-void handle_finalizar_proceso(void* buffer, int socket){
-    if (true){
-        // enviar_mensaje(M_K_PROCESO_FINALIZADO, "OK", socket);
-    } else {
-        // enviar_mensaje(M_K_RESPUESTA_ERROR, "Error", socket);
-    }}
+
+void handle_finalizar_proceso(int socket){
+    // ...
+}
 
 
-void handle_memory_dump(void* buffer, int socket){
-    if (true){
-        // enviar_mensaje(M_K_DUMP_FINALIZADO, "OK", socket);
-    } else {
-        // enviar_mensaje(M_K_RESPUESTA_ERROR, "Error", socket);
-    }}
+void handle_memory_dump(int socket){
+    // ...
+}
 
 
 
 
+
+
+// OLD
 void atender_kernel_memoria(){
 	bool control_key = 1;
     while (control_key) {
-	    int cod_op = recibir_operacion(socket_kernel);
+	    int cod_op = recibir_operacion(socket);
 	    switch (cod_op) {
 	    case MENSAJE:
 		

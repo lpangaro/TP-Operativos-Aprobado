@@ -1,6 +1,8 @@
 #ifndef KERNEL_H_
 #define KERNEL_H_
 
+#define NUM_ESTADOS 7
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,6 +13,49 @@
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
+
+
+
+// -------------- ESTRUCTURAS ROBADAS DEL TP DE MARU --------------
+
+/* 
+typedef enum {
+    NEW,
+    READY,
+    EXEC,
+    BLOCKED,
+    S_READY,
+    S_BLOCKED,
+    EXIT
+} ESTADO; */
+
+typedef struct {
+    int PID;
+    int PC;
+    int ME[NUM_ESTADOS];
+    time_t MT[NUM_ESTADOS];
+    time_t tiempo_entrada_estado_actual; // para calcular las MT
+    int size; // para el algoritmo PMCP
+} PCB;
+
+
+// VARIABLES GLOBALES
+
+extern PCB** colas_estado[NUM_ESTADOS];
+extern int colas_sizes[NUM_ESTADOS]; // tamaño de cada cola (cantidad de procesos en cada cola)
+
+// LOGICA INTERNA DE colas_estado - Lista de listas de PCBs
+// | NEW  | READY | EXEC | BLOCKED | S_READY | S_BLOCKED |
+// -------------------------------------------------------
+// | PCB1 | PCB4  | PCB5 | PCB3    |  
+// | PCB2 |              | PCB7    |
+// | PCB6 |
+
+// -------------- ESTRUCTURAS ROBADAS DEL TP DE MARU --------------
+
+
+
+
 
 /* DEFINICIONES */
 
@@ -67,6 +112,7 @@ extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
 /* VARIABLES GLOBALES */
 extern t_log* kernel_logger;
 extern t_config* kernel_config;
+extern int PID;
 
 // Para las conexiones //
 extern char* IP_MEMORIA;
@@ -103,6 +149,8 @@ extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 // Inicialización
 void inicializar_kernel();
 t_pcb* crear_pcb(int pid, char* archivo, int tamanio);
+void init_primer_proceso(char* nombre_archivo, char* size);
+int init_proceso_memoria(char* nombre_archivo, char* size);
 
 // Planificación de Largo Plazo
 void planificador_largo_plazo();

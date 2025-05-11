@@ -15,7 +15,8 @@
         "utils.h": "c",
         "queue.h": "c",
         "dictionary.h": "c",
-        "memoria.h": "c"
+        "memoria.h": "c",
+        "kernel_memoria.h": "c"
     },
     "C_Cpp.errorSquiggles": "disabled"
 }

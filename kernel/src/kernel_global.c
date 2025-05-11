@@ -1,9 +1,10 @@
-#include "kernel.h"
+#include "../include/kernel.h"
 
 
 // Logger y config
 t_log* kernel_logger = NULL;
 t_config* kernel_config = NULL;
+int PID = 0;
 
 // Conexiones
 char* IP_MEMORIA = NULL;
@@ -52,3 +53,72 @@ t_dictionary * dispositivos_cpu_interrupt_conectados = NULL;
 t_dictionary * dispositivos_cpu_dispatch_bloqueados = NULL;
 t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 
+
+
+
+void init_primer_proceso(char* nombre_archivo, char* size){
+
+    // Espera ENTER del usuario
+    printf("Presione ENTER para crear y planificar el primer proceso...\n");
+    getchar();
+
+    t_pcb* PCB = crear_pcb(PID, nombre_archivo, size);
+    agregar_a_new(PCB);
+
+    // Pedir confirmación a Memoria de que se puede pasar a READY el primer proceso
+    int response = init_proceso_memoria(nombre_archivo, size);
+
+    if (response < 0){
+        log_error(kernel_logger, "No se puede inicializar primer proceso");
+        abort();
+    }
+
+    //cambiar_estado_proceso(PID, NEW, READY)
+}
+
+
+
+
+// Uso una logica distinta para las queues de procesos
+/* 
+void mostrar_estado_colas() {
+    const char* nombres_estados[NUM_ESTADOS] = {
+        "NEW", "READY", "EXEC", "BLOCKED", "S_READY", "S_BLOCKED", "EXIT"
+    };
+
+    for (int estado = 0; estado < NUM_ESTADOS; estado++) {
+        int cantidad = colas_sizes[estado];
+        log_debug(kernel_logger, "Cola %s (%d procesos):", nombres_estados[estado], cantidad);
+
+        if (cantidad == 0) {
+            log_debug(kernel_logger, "    [vacía]");
+            continue;
+        }
+
+        for (int i = 0; i < cantidad; i++) {
+            PCB* proceso = colas_estado[estado][i];
+            if (proceso != NULL) {
+                // Mostrar PID, size y métricas de estado
+                char buffer_me[128] = {0};
+                strcat(buffer_me, "[");
+                for (int j = 0; j < NUM_ESTADOS; j++) {
+                    char temp[8];
+                    snprintf(temp, sizeof(temp), "%d", proceso->ME[j]);
+                    strcat(buffer_me, temp);
+                    if (j < NUM_ESTADOS - 1) strcat(buffer_me, ",");
+                }
+                strcat(buffer_me, "]");
+
+                log_debug(
+                    kernel_logger,
+                    "    PID=%d | size=%d | ME=%s",
+                    proceso->PID,
+                    proceso->size,
+                    buffer_me
+                );
+            } else {
+                log_debug(kernel_logger, "    [NULL]");
+            }
+        }
+    }
+} */

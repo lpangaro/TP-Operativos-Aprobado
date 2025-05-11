@@ -3,6 +3,7 @@
 
 
 
+// PENDIENTE adaptarla tal cual está manejar_operacion_kernel
 int manejar_operacion_cpu(op_code_t operacion, int socket) {
     int size;
 
@@ -104,6 +105,9 @@ void handle_escribir_pagina_completa(void* buffer, int socket){
 }
 
 
+
+
+/* 
 void* escuchar_cpu_memoria() {
     dispositivos_cpu_conectados = dictionary_create();
 
@@ -125,7 +129,7 @@ void* escuchar_cpu_memoria() {
     }
     return NULL;
 }
-
+ */
 
 
 void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo) {
@@ -154,7 +158,7 @@ void simular_peticion_cpu(char* dispositivo) {
         log_error(memoria_logger, "Intento de I/O en dispositivo inexistente: %s", dispositivo);
     }
 }
-
+/* 
 void* atender_cpu_memoria(void* arg){
 	bool control_key = 1;
 	while (control_key) {
@@ -210,3 +214,4 @@ void* atender_cpu_memoria(void* arg){
 
     return NULL;	
 }
+ */

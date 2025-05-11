@@ -163,7 +163,7 @@ typedef struct
 
 typedef struct
 {
-	op_code codigo_operacion;
+	op_code_t codigo_operacion;
 	t_buffer* buffer;
 } t_paquete;
 
@@ -171,7 +171,7 @@ extern t_log* logger;
 
 
 //-------------Funciones de Cliente--------------------
-void* serializar_paquete(t_paquete* paquete);
+void* serializar_paquete(t_paquete* paquete, int bytes);
 int crear_conexion(char *ip, char* puerto);
 void enviar_mensaje(char* mensaje, int socket_cliente);
 t_buffer* crear_buffer();
@@ -191,13 +191,18 @@ int esperar_cliente(int socket_servidor, t_log* un_logger, char* mensaje);
 int recibir_operacion(int socket_cliente);
 t_buffer* recibir_buffer(int socket_cliente);
 void* extraer_contenido_del_buffer(t_buffer* un_buffer);
+void* extraer_contenido_del_buffer2(t_buffer* un_buffer, int* desplazamiento);
+
 int extraer_int_del_buffer(t_buffer* un_buffer);
 char* extraer_string_del_buffer(t_buffer* un_buffer);
 uint32_t extraer_uint32_del_buffer(t_buffer* un_buffer);
 char* recibir_mensaje(int socket_cliente);
+
 t_list* recibir_paquete(int socket_cliente);
+t_buffer* recibir_buffer2(int*, int);
 
 
 void destruir_instruccion(t_instruccion* instruccion);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int bytes);
+
 #endif
