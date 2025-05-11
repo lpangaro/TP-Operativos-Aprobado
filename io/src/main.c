@@ -40,6 +40,7 @@ int main(int argc, char* argv[]) {
     enviar_paquete(paquete, socket_kernel);
 
 
+
     // Esperar a que llegue un proceso de kernel
     atender_kernel_io();
 

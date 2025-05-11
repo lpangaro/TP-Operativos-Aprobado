@@ -33,19 +33,13 @@ void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
     else { //HANDSHAKE
         
         log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
-        printf("socket kernel dispatch: %d\n", socket_kernel_dispatch);
+
         t_buffer* b_handshake_envio = crear_buffer();
-        printf("HANDSHAKE CPU: %d\n", HAND_CPU_KERNEL_DIS);
         cargar_int_al_buffer(b_handshake_envio, HAND_CPU_KERNEL_DIS);
-        printf("CPU_ID: %s\n", cpu_id);
         cargar_string_al_buffer(b_handshake_envio, cpu_id);
-        printf("HANDSHAKE CPU: %d\n", HAND_CPU_KERNEL_DIS);
         t_paquete* paquete_disp = crear_paquete(HANDSHAKE, b_handshake_envio);
-        printf("HANDSHAKE CPU: %d\n", HAND_CPU_KERNEL_DIS);
         enviar_paquete(paquete_disp, socket_kernel_dispatch);
-        printf("HANDSHAKE CPU: %d\n", HAND_CPU_KERNEL_DIS);
         log_info(cpu_logger, "Enviando HANDSHAKE a KERNEL DISPATCH");
-        printf("HANDSHAKE CPU: %d\n", HAND_CPU_KERNEL_DIS);
         // eliminar_buffer(b_handshake_envio); //Segmentation fault (core dumped)
         
         //espero la respuesta del handshake en atender_kernel_cpu_dispatch()        
