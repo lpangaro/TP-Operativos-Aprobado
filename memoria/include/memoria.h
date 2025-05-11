@@ -24,6 +24,16 @@ void inicializar_logger();
 void* handle_connection(void* arg);
 char* puerto_escucha();
 
+int tam_memoria(void);
+int tam_pagina(void);
+int entradas_por_tabla(void);
+int cantidad_niveles(void);
+int retardo_memoria(void);
+char* path_swapfile(void);
+int retardo_swap(void);
+char* log_level(void);           
+char* dump_path(void);
+char* path_instrucciones(void);
 
 // Gestión de CPU
 int manejar_operacion_cpu(op_code_t operacion, int socket);
