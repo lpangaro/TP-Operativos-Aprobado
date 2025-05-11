@@ -19,7 +19,12 @@ void* atender_cpu_memoria(void* arg){
 
 				// Lo guardo en el diccionario de interfaces CPU
 				dictionary_put(dispositivos_cpu_conectados, nombre_dispositivo, (void*)(intptr_t)socket_cpu);
-				
+
+				/*if(strcmp(nombre_dispositivo, "disco") == 0){
+					// Simular primer peticion a disco
+					simular_peticion_cpu("disco");
+				}*/
+
 				eliminar_buffer(buffer);
 				free(nombre_dispositivo);
 
