@@ -22,6 +22,7 @@ extern int socket_server;
 void inicializar_config(); 
 void inicializar_logger();
 void* handle_connection(void* arg);
+char* puerto_escucha();
 
 
 // Gestión de CPU
