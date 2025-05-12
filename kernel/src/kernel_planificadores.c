@@ -5,8 +5,6 @@
 #include <semaphore.h>
 
 // Estructuras y variables externas
-pthread_mutex_t mutex_cola_new;
-pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_planificacion;
 pthread_mutex_t mutex_cpus_libres;
 pthread_mutex_t mutex_proceso_en_ejecucion;

@@ -65,6 +65,10 @@ extern t_queue* cola_ready;
 extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
 
+// Semaforos
+extern pthread_mutex_t mutex_cola_ready;
+extern pthread_mutex_t mutex_cola_new;
+
 // CPU
 extern t_dictionary * cpus_libres; // Lista de sockets de CPU dispatch libres
 extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
@@ -104,6 +108,8 @@ extern int socket_kernel_interrupt;
 // Diccionario de Dispositivos IO
 extern t_dictionary* dispositivos_cpu_dispatch_conectados;
 extern t_dictionary* dispositivos_cpu_interrupt_conectados;
+
+
 
 #include "cpu_kernel_dispatch.h"
 #include "cpu_kernel_interrupt.h"

@@ -1,10 +1,16 @@
 #include "../include/kernel.h"
 #include "administracion_io.h"
 
+// Semáforos para sincronización
+pthread_mutex_t mutex_dispositivos = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
+
 // Crea un proceso de prueba
 t_pcb* proceso_de_cpu(int cpu_id) {
+    pthread_mutex_lock(&mutex_cola_ready);
     if (cola_ready == NULL)
         cola_ready = queue_create();
+    pthread_mutex_unlock(&mutex_cola_ready);
 
     t_pcb* pcb = malloc(sizeof(t_pcb));
     pcb->PID = cpu_id;
@@ -34,8 +40,10 @@ void syscall_io(char* nombre_io, int tiempo, t_pcb* pcb) {
 
     log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pcb->PID);
 
+    pthread_mutex_lock(&mutex_ios);
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
+        pthread_mutex_unlock(&mutex_ios);
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pcb->PID, nombre_io);
         pcb->estado_actual = EXIT;
         log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pcb->PID);
@@ -50,6 +58,7 @@ void syscall_io(char* nombre_io, int tiempo, t_pcb* pcb) {
     pcb_io->tiempo_io = tiempo;
     t_io* io = dictionary_get(ios, nombre_io);
     queue_push(io->procesos, pcb_io);
+    pthread_mutex_unlock(&mutex_ios);
 
     log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->PID, nombre_io);
     log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado BLOCKED", pcb->PID);
@@ -58,11 +67,16 @@ void syscall_io(char* nombre_io, int tiempo, t_pcb* pcb) {
 }
 
 void ejecutar_siguiente(char* nombre_io) {
+    pthread_mutex_lock(&mutex_ios);
     //Me traigo la cola de procesos en espera de la io solicitada
     t_io* io = dictionary_get(ios, nombre_io);
 
     //Verifico si esa IO tiene procesos en espera
-    if (io->procesos == NULL || queue_is_empty(io->procesos)) return;
+    if (io->procesos == NULL || queue_is_empty(io->procesos)) {
+        pthread_mutex_unlock(&mutex_ios);
+        return;
+    }
+    pthread_mutex_unlock(&mutex_ios);
 
     //Busco un dispositivo libre
     int socket_libre = -1;
@@ -72,14 +86,22 @@ void ejecutar_siguiente(char* nombre_io) {
             socket_libre = atoi(key);
         }
     }
-    dictionary_iterator(dispositivos, buscar_libre);
 
-    if (socket_libre == -1) return; //El proceso debera esperar a que se libere algun dispositivo
+    pthread_mutex_lock(&mutex_dispositivos);
+    dictionary_iterator(dispositivos, buscar_libre);
+    if (socket_libre == -1) {
+        pthread_mutex_unlock(&mutex_dispositivos);
+        return; //El proceso deberá esperar a que se libere algún dispositivo
+    }
 
     //Saco el proceso de la lista de espera en IO y lo asigno a ese dispositivo libre
+    pthread_mutex_lock(&mutex_ios);
     t_pcb_io* pcb_io = queue_pop(io->procesos);
+    pthread_mutex_unlock(&mutex_ios);
+
     t_dispositivo_io* dispositivo_libre = dictionary_get(dispositivos, string_itoa(socket_libre));
     dispositivo_libre->pcb_io = pcb_io;
+    pthread_mutex_unlock(&mutex_dispositivos);
 
     //Ejecuto el proceso del respectivo dispositivo
     enviar_peticion_io(socket_libre, pcb_io->pcb->PID, pcb_io->tiempo_io);
@@ -87,17 +109,24 @@ void ejecutar_siguiente(char* nombre_io) {
 }
 
 void atender_fin_io(int socket) {
-    //Me traigo el dispositivo que termino
+    pthread_mutex_lock(&mutex_dispositivos);
+    //Me traigo el dispositivo que terminó
     t_dispositivo_io* dispositivo = dictionary_get(dispositivos, string_itoa(socket));
-    if (dispositivo == NULL || dispositivo->pcb_io == NULL)
+    if (dispositivo == NULL || dispositivo->pcb_io == NULL) {
+        pthread_mutex_unlock(&mutex_dispositivos);
         return;
+    }
 
     //Extraigo su proceso que estaba ejecutando
     t_pcb_io* pcb_io = dispositivo->pcb_io;
     dispositivo->pcb_io = NULL;
+    pthread_mutex_unlock(&mutex_dispositivos);
 
     //Lo mando a Ready
+    pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, pcb_io->pcb);
+    pthread_mutex_unlock(&mutex_cola_ready);
+
     log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_io->pcb->PID);
 
     //Ejecuto el siguiente en la espera de su IO
@@ -105,35 +134,44 @@ void atender_fin_io(int socket) {
 }
 
 void atender_desconexion_io(int socket) {
-    //Me traigo el dispositivo que se desconecto
+    pthread_mutex_lock(&mutex_dispositivos);
     t_dispositivo_io* dispositivo = dictionary_get(dispositivos, string_itoa(socket));
-    t_io* io = dictionary_get(ios, dispositivo->nombre_io);
-
     if (dispositivo == NULL) {
+        pthread_mutex_unlock(&mutex_dispositivos);
         log_error(kernel_logger, "Dispositivo IO no encontrado");
         return;
     }
 
+    char* nombre_io = strdup(dispositivo->nombre_io); // Necesario fuera del mutex
+    t_pcb_io* pcb_io = dispositivo->pcb_io;
+
     log_error(kernel_logger, "Un dispositivo IO (%s) se desconectó", dispositivo->nombre_io);
 
-    if (dispositivo->pcb_io != NULL) {
+    if (pcb_io != NULL) {
         //Si dispositivo estaba ejecutando un proceso => lo mando a EXIT
-        dispositivo->pcb_io->pcb->estado_actual = EXIT;
-        log_info(kernel_logger, "## (%d) - Finaliza por desconexión de IO (%s)", dispositivo->pcb_io->pcb->PID, dispositivo->nombre_io);
+        pcb_io->pcb->estado_actual = EXIT;
+        log_info(kernel_logger, "## (%d) - Finaliza por desconexión de IO (%s)", pcb_io->pcb->PID, dispositivo->nombre_io);
     }
 
-    //Lo elimino de mi diccionario de dispositivos
     dictionary_remove(dispositivos, string_itoa(socket));
+    pthread_mutex_unlock(&mutex_dispositivos);
+
+    pthread_mutex_lock(&mutex_ios);
+    t_io* io = dictionary_get(ios, nombre_io);
     io->conectados--;
 
-    if(io->conectados == 0){
-        //Si es la ultimo dispositivo 
-        //=> ELimino esa IO para que no se puedan encolar mas procesos en ella
-        dictionary_remove(ios, dispositivo->nombre_io);
+    if (io->conectados == 0) {
+        //Si es el último dispositivo
+        //=> Elimino esa IO para que no se puedan encolar más procesos en ella
+        dictionary_remove(ios, nombre_io);
     }
+    pthread_mutex_unlock(&mutex_ios);
+
+    free(nombre_io);
 }
 
 void recibir_io(char* nombre_io, int socket) {
+    pthread_mutex_lock(&mutex_ios);
     t_io* io;
     t_dispositivo_io* dispositivo;
 
@@ -144,16 +182,21 @@ void recibir_io(char* nombre_io, int socket) {
         io->conectados = 0;
         dictionary_put(ios, nombre_io, io);
     }
+    pthread_mutex_unlock(&mutex_ios);
 
     //Creo el dispositivo y lo añado a mi diccionario
     dispositivo = malloc(sizeof(t_dispositivo_io));
     dispositivo->nombre_io = strdup(nombre_io);
     dispositivo->pcb_io = NULL;
 
+    pthread_mutex_lock(&mutex_dispositivos);
     dictionary_put(dispositivos, string_itoa(socket), dispositivo);
+    pthread_mutex_unlock(&mutex_dispositivos);
 
+    pthread_mutex_lock(&mutex_ios);
     io = dictionary_get(ios, nombre_io);
     io->conectados++;
+    pthread_mutex_unlock(&mutex_ios);
 
     log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_io);
 }
@@ -165,7 +208,6 @@ void enviar_peticion_io(int socket, int PID, int tiempo) {
     cargar_int_al_buffer(buffer, tiempo);
     t_paquete* paquete = crear_paquete(PAQUETE, buffer);
 
-    //La envio
+    //La envío
     enviar_paquete(paquete, socket);
 }
-

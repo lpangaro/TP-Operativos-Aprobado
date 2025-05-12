@@ -52,4 +52,8 @@ t_dictionary * dispositivos_cpu_interrupt_conectados = NULL;
 t_dictionary * dispositivos_cpu_dispatch_bloqueados = NULL;
 t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 
+// Semaforos
+pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cola_new = PTHREAD_MUTEX_INITIALIZER;
+
 
