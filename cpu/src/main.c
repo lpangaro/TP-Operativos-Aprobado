@@ -14,13 +14,10 @@ int main(int argc, char* argv[]) {
     }
 
     char* cpu_id = argv[1];
-
+    
+    inicializar_configCPU();
     t_log* logger = inicializar_logger(cpu_id);
-    inicializar_config();
-    
     conexiones(cpu_id, logger);
-
-    cerrar_cpu();
-    
-    return EXIT_SUCCESS;
+    cerrar_cpu(logger);
+    printf("Recursos liberados y CPU cerrada.\n");return EXIT_SUCCESS;
 }

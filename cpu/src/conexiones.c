@@ -9,34 +9,44 @@ void conexiones(char* cpu_id, t_log* cpu_logger) {
 //No estoy seguro si memomira lleva cpu_id  
     conectar_memoria(cpu_logger);
     conectar_kernel(cpu_id, cpu_logger);
-
-    atender_memoria(cpu_logger);
+    
     atender_kernel(cpu_logger);
+    atender_memoria(cpu_logger);
 }
+
 /**
 * @fn    conectar_kernel
 * @brief Establece las conexiones con los sockets de kernel (dispatch e interrupt) y realiza el handshake.
 * @param cpu_id Identificador de la CPU que se enviará en el handshake.
 */
-void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
+void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
+    //DISPATCH
+    printf("Conectando a kernel dispatch...\n");
+    printf("IP KERNEL: %s\n", ip_kernel());
+    printf("PUERTO KERNEL DISPATCH: %s\n", puerto_kernel_dispatch());
     socket_kernel_dispatch = crear_conexion(ip_kernel(), puerto_kernel_dispatch());
+    printf("socket kernel dispatch: %d\n", socket_kernel_dispatch);
     if(socket_kernel_dispatch == -1) {
         log_error(cpu_logger, "ERROR al conectarse con kernel dispatch");
         exit(-1);
     }
     else { //HANDSHAKE
+        
         log_info(cpu_logger, "Conectado a KERNEL DISPATCH");
-        log_info(cpu_logger, "HANDSHAKE - CPU ID a enviar: %s", cpu_id);
 
-        t_buffer* buffer = crear_buffer();
-        cargar_string_al_buffer(buffer, cpu_id);
-
-        t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
-        enviar_paquete(paquete, socket_kernel_dispatch);
-
-        eliminar_paquete(paquete);
+        t_buffer* b_handshake_envio = crear_buffer();
+        cargar_int_al_buffer(b_handshake_envio, HAND_CPU_KERNEL_DIS);
+        cargar_string_al_buffer(b_handshake_envio, cpu_id);
+        t_paquete* paquete_disp = crear_paquete(HANDSHAKE, b_handshake_envio);
+        enviar_paquete(paquete_disp, socket_kernel_dispatch);
+        log_info(cpu_logger, "Enviando HANDSHAKE a KERNEL DISPATCH");
+        // eliminar_buffer(b_handshake_envio); //Segmentation fault (core dumped)
+        
+        //espero la respuesta del handshake en atender_kernel_cpu_dispatch()        
     }
-    
+
+
+    //INTERRUPT
     socket_kernel_interrupt = crear_conexion(ip_kernel(), puerto_kernel_interrupt());
     if(socket_kernel_interrupt == -1) {
         log_error(cpu_logger, "ERROR al conectarse con kernel interrupt");
@@ -44,15 +54,12 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
     }
     else { //HANDSHAKE
         log_info(cpu_logger, "Conectado a KERNEL INTERRUPT");
-        log_info(cpu_logger, "HANDSHAKE - CPU ID a enviar: %s", cpu_id);
+        t_buffer* b_handshake_envio_int = crear_buffer();
+        cargar_int_al_buffer(b_handshake_envio_int, HAND_CPU_KERNEL_INT);
+        cargar_string_al_buffer(b_handshake_envio_int, cpu_id);
 
-        t_buffer* buffer = crear_buffer();
-        cargar_string_al_buffer(buffer, cpu_id);
-
-        t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
+        t_paquete* paquete = crear_paquete(HANDSHAKE, b_handshake_envio_int);
         enviar_paquete(paquete, socket_kernel_interrupt);
-
-        eliminar_paquete(paquete);
     }
 }
 
@@ -61,13 +68,17 @@ void conectar_kernel(char* cpu_id,t_log* cpu_logger) {
 * @brief Establece la conexión con el socket de memoria.
 */
 void conectar_memoria(t_log* cpu_logger) {
+    printf("Conectando a memoria...\n");
+    printf("IP MEMORIA: %s\n", ip_memoria());
+    printf("PUERTO MEMORIA: %s\n", puerto_memoria());
     socket_memoria = crear_conexion(ip_memoria(), puerto_memoria());
+    printf("socket memoria: %d\n", socket_memoria);
     if(socket_memoria == -1) {
         log_error(cpu_logger, "ERROR al conectarse con memoria");
         exit(-1);
     }
-
     else log_info(cpu_logger, "Conectado a MEMORIA");
+    printf("socket memoria: %d\n", socket_memoria);
 }
 
 /**
@@ -78,14 +89,14 @@ void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPAT
     pthread_t hilo_cpu_interrupt;
     pthread_t hilo_cpu_dispatch;
 
-    if(pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_kernel_cpu_dispatch,NULL) != 0){
+    if(pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_kernel_cpu_dispatch, cpu_logger) != 0){
         log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel dispatch");
     }
-
-    if(pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_kernel_cpu_interrupt,NULL) != 0){
+    
+    if(pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_kernel_cpu_interrupt, cpu_logger) != 0){
         log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel interrupt");
     }
-
+    
     pthread_detach(hilo_cpu_dispatch);
     pthread_detach(hilo_cpu_interrupt);
 }
@@ -104,13 +115,6 @@ void atender_memoria(t_log* cpu_logger) { //Atiendo los mensajes de memoria (com
     pthread_join(hilo_memoria, NULL);
 }
 
-/**
-* @fn    esperar_hilos
-* @brief Espera la finalización de los hilos creados (actualmente no implementado).
-*/
-void esperar_hilos(){
-    // pthread_join(hilo_memoria, NULL);
-}
 
 /**
 * @fn    cerrar_cpu
@@ -130,13 +134,3 @@ void cerrar_cpu(t_log* cpu_logger) {
 
     //Semaforos ... (proximamente)
 }
-/*Multiplicidad de CPU
-char *ip;
-	char *puerto;
-	char charAux[50];
-    char parametro[20];
-
-	strcpy(charAux, modulo);
-    t_log* loggerCPUKERNEL;
-	loggerIOKernel= iniciar_logger(strcat(charAux,".log"));
-*/

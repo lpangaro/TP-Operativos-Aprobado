@@ -1,9 +1,10 @@
-#include "kernel.h"
+#include "../include/kernel.h"
 
 
 // Logger y config
 t_log* kernel_logger = NULL;
 t_config* kernel_config = NULL;
+int PID = 0;
 
 // Conexiones
 char* IP_MEMORIA = NULL;
@@ -23,26 +24,26 @@ char* LOG_LEVEL = NULL;
 int socket_memoria = -1;
 int socket_cpu_dispatch = -1;
 int socket_cpu_interrupt = -1;
-int socket_kernel = -1;
+int socket_kernel_io = -1;
 int socket_kernel_dispatch = -1;
 int socket_kernel_interrupt = -1;
-int socket_io = -1;
-
 
 // Estructuras de datos
-t_list* cola_new = NULL;
-t_list* cola_ready = NULL;
-t_list* cola_susp_ready = NULL;
-t_list* cola_susp_blocked = NULL;
-t_list* cpus_libres = NULL;
-t_list* cpus_ocupadas = NULL;
+t_queue* cola_new = NULL;
+t_queue* cola_ready = NULL;
+t_queue* cola_susp_blocked = NULL;
+t_queue* cola_susp_ready = NULL;
+
+t_dictionary * cpus_libres = NULL;
+t_dictionary * cpus_ocupadas = NULL;
 
 
 int proximo_pid = 0;
 
-// Diccionario de Dispositivos IO
-t_dictionary * dispositivos_io_conectados = NULL;
-t_dictionary * dispositivos_io_bloqueados = NULL;
+// Diccionario de IOS
+t_dictionary * ios = NULL;
+t_dictionary * dispositivos = NULL;
+
 
 t_dictionary * dispositivos_cpu_dispatch_conectados = NULL;
 t_dictionary * dispositivos_cpu_interrupt_conectados = NULL;
@@ -50,4 +51,5 @@ t_dictionary * dispositivos_cpu_interrupt_conectados = NULL;
 // Inicialización de diccionarios para CPU
 t_dictionary * dispositivos_cpu_dispatch_bloqueados = NULL;
 t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
+
 

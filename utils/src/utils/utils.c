@@ -6,12 +6,31 @@ void decir_hola(char* quien) {
 
 
 
+
+void destruir_instruccion(t_instruccion* instruccion) {
+    if (instruccion == NULL) return;
+
+    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
+        free(instruccion->parametros[i]); // Libera cada string
+    }
+
+    free(instruccion->parametros); // Libera el array de punteros
+    free(instruccion); // Libera la instrucción en sí
+}
+
+void agregar_a_paquete(t_paquete* paquete, void* valor, int bytes) {
+	t_buffer *buffer = paquete->buffer;
+	buffer->stream = realloc(buffer->stream, buffer->size + bytes);
+	memcpy(buffer->stream + buffer->size, valor, bytes);
+	buffer->size += bytes;
+}
+
+
 //-----------------------------CLIENTE---------------------------------------
 
-void* serializar_paquete(t_paquete* paquete)
+void* serializar_paquete(t_paquete* paquete, int bytes)
 {
-	int tamanio_magic = paquete->buffer->size + 2*sizeof(int);
-	void * magic = malloc(tamanio_magic);
+	void * magic = malloc(bytes);
 	int desplazamiento = 0;
 
 	memcpy(magic + desplazamiento, &(paquete->codigo_operacion), sizeof(int));
@@ -23,7 +42,6 @@ void* serializar_paquete(t_paquete* paquete)
 
 	return magic;
 }
-
 
 
 int crear_conexion(char *ip, char* puerto)
@@ -45,7 +63,10 @@ int crear_conexion(char *ip, char* puerto)
                          server_info->ai_protocol);
 
 	// Ahora que tenemos el socket, vamos a conectarlo
-	connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+	if(connect(socket_cliente,server_info->ai_addr,server_info->ai_addrlen) == -1){
+        printf("No fue exitosa la conexion con el cliente %d.", socket_cliente);
+        abort();
+    }
 
 	freeaddrinfo(server_info);
 
@@ -66,7 +87,7 @@ void enviar_mensaje(char* mensaje, int socket_cliente)
 
 	int bytes = paquete->buffer->size + 2*sizeof(int);
 
-	void* a_enviar = serializar_paquete(paquete);
+	void* a_enviar = serializar_paquete(paquete, bytes);
 
 	send(socket_cliente, a_enviar, bytes, 0);
 
@@ -127,15 +148,15 @@ void agregar_a_buffer(t_buffer* un_buffer, void* valor, int tamanio)
 }
 
 //Agrega una variable de tipo int al buffer
-void cargar_int_al_buffer(t_buffer* un_buffer, int tamanio_int)
+void cargar_int_al_buffer(t_buffer* un_buffer, int valor)
 {
-	agregar_a_buffer(un_buffer, &tamanio_int, sizeof(int));
+	agregar_a_buffer(un_buffer, &valor, sizeof(int));
 }
 
 //Agrega una variable de tipo uint32 al buffer
-void cargar_uint32_al_buffer(t_buffer* un_buffer, uint32_t tamanio_uint32)
+void cargar_uint32_al_buffer(t_buffer* un_buffer, uint32_t valor)
 {
-	agregar_a_buffer(un_buffer, &tamanio_uint32, sizeof(uint32_t));
+	agregar_a_buffer(un_buffer, &valor, sizeof(uint32_t));
 }
 
 //Agrega una variable de tipo string al buffer
@@ -144,16 +165,17 @@ void cargar_string_al_buffer(t_buffer* un_buffer, char* tamanio_string)
 	agregar_a_buffer(un_buffer, tamanio_string, strlen(tamanio_string) + 1);
 }
 
-
 void enviar_paquete(t_paquete* paquete, int socket_cliente)
 {
 	int bytes = paquete->buffer->size + 2*sizeof(int);
-	void* a_enviar = serializar_paquete(paquete);
+	void* a_enviar = serializar_paquete(paquete, bytes);
 
 	send(socket_cliente, a_enviar, bytes, 0);
 
 	free(a_enviar);
+	eliminar_paquete(paquete);
 }
+
 
 void eliminar_paquete(t_paquete* paquete)
 {
@@ -176,11 +198,6 @@ void liberar_conexion(int socket_cliente)
 {
 	close(socket_cliente);
 }
-
-
-
-
-
 
 //-----------------------------SERVIDOR---------------------------------------
 
@@ -270,6 +287,21 @@ t_buffer* recibir_buffer(int socket_cliente)
 }
 
 
+void* extraer_contenido_del_buffer2(t_buffer* un_buffer, int* desplazamiento)
+{
+	int tamanio_contenido;
+	memcpy(&tamanio_contenido, un_buffer->stream + *desplazamiento, sizeof(int));
+	*desplazamiento += sizeof(int);
+
+	void* contenido = malloc(tamanio_contenido);
+	memcpy(contenido, un_buffer->stream + *desplazamiento, tamanio_contenido);
+	*desplazamiento += tamanio_contenido;
+
+	return contenido;
+}
+
+
+
 void* extraer_contenido_del_buffer(t_buffer* un_buffer)
 {
 	if (un_buffer->size == 0)
@@ -356,21 +388,38 @@ char* recibir_mensaje(int socket_cliente)
 }
 
 
+t_buffer* recibir_buffer2(int* size, int socket_cliente)
+{
+	printf("otro print mas");
+	void * buffer;
+	printf("antes del recv, adentro de buffer 2");
+	recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
+	
+	buffer = malloc(*size);
+	
+	recv(socket_cliente, buffer, *size, MSG_WAITALL);
+
+	return buffer;
+}
+
+
 t_list* recibir_paquete(int socket_cliente)
 {
-	int size = 0;
+	
+	int size;
 	int desplazamiento = 0;
-	void * buffer;
+	t_buffer * buffer;
 	t_list* valores = list_create();
 	int tamanio;
 
-	buffer = recibir_buffer(socket_cliente);
+	buffer = recibir_buffer2(&size, socket_cliente);
+
 	while(desplazamiento < size)
 	{
-		memcpy(&tamanio, buffer + desplazamiento, sizeof(int));
+		memcpy(&tamanio, buffer->stream + desplazamiento, sizeof(int));
 		desplazamiento+=sizeof(int);
 		char* valor = malloc(tamanio);
-		memcpy(valor, buffer+desplazamiento, tamanio);
+		memcpy(valor, buffer->stream + desplazamiento, tamanio);
 		desplazamiento+=tamanio;
 		list_add(valores, valor);
 	}

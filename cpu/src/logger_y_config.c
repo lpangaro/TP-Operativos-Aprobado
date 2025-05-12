@@ -37,16 +37,8 @@ char* log_level() {
     return config_get_string_value(cpu_config, "LOG_LEVEL");
 }
 
+
 /*
-void inicializar_logs() {
-
-    cpu_logger = log_create("cpu.log", "LOGGER CPU", 1, LOG_LEVEL_INFO);
-    if(cpu_logger == NULL) {
-        perror("Fallo en CPU logger: no se pudo crear. ");
-        exit(EXIT_FAILURE);
-    }
-}*/
-
 t_log* inicializar_logger(char *nombre)
 {
 	t_log* nuevo_logger;
@@ -54,10 +46,10 @@ t_log* inicializar_logger(char *nombre)
     // Hace el nombre de la cpu con el .log
     size_t longitud = strlen(nombre) + strlen(".log") + 1;
     char* nombre_con_extension = malloc(longitud);
-    strcpy(nombre_con_extension, nombre);       // Copiás el nombre base
+    strcpy(nombre_con_extension, nombre);       // Copio el nombre base
     strcat(nombre_con_extension, ".log");       // Le agregás la extensión
 
-	nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, LOG_LEVEL_INFO);
+	nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, log_level_from_string(log_level()));
 	if(nuevo_logger == NULL)
 	{
 		printf("Fallo en CPU logger: no se pudo crear.");
@@ -66,9 +58,44 @@ t_log* inicializar_logger(char *nombre)
 
 	return nuevo_logger;
 }
+*/
+t_log* inicializar_logger(char *nombre) {
+    // Hace el nombre de la CPU con el .log
+    size_t longitud = strlen(nombre) + strlen(".log") + 1;
+    char* nombre_con_extension = malloc(longitud);
+    printf("Longitud del nombre con extensión: %zu\n", longitud);
+    if (nombre_con_extension == NULL) {
+        printf("Error al asignar memoria para el nombre del logger.\n");
+        exit(EXIT_FAILURE);
+    }
+    printf("Nombre base: %s\n", nombre);
+    strcpy(nombre_con_extension, nombre);       // Copio el nombre base
+    strcat(nombre_con_extension, ".log");       // Le agrego la extensión
 
-void inicializar_config() {
+    // Obtengo el nivel de log
+    char* nivel_log = log_level();
+    if (nivel_log == NULL) {
+        printf("Error: LOG_LEVEL no definido en la configuración.\n");
+        free(nombre_con_extension);
+        exit(EXIT_FAILURE);
+    }
+    printf("Nivel de log: %s\n", nivel_log);
+    t_log* nuevo_logger = log_create(nombre_con_extension, "LOGGER CPU", 1, log_level_from_string(nivel_log));
+    printf("Creando logger con nombre: %s\n", nombre_con_extension);
+    if (nuevo_logger == NULL) {
+        free(nombre_con_extension);
+        exit(EXIT_FAILURE);
+    }
+
+    free(nombre_con_extension); // Libero la memoria asignada
+    printf("Logger creado exitosamente.\n");
+    return nuevo_logger;
+}
+
+void inicializar_configCPU() {
+    printf("I");
     cpu_config = config_create("cpu.config");
+    printf("II");
     if(cpu_config == NULL){
         perror("Fallo en CPU config: no se pudo crear. ");
         exit(EXIT_FAILURE);
