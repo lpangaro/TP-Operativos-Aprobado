@@ -38,9 +38,7 @@ typedef struct {
     char* archivo;
 } t_pcb;
 
-
 // VARIABLES GLOBALES
-
 extern t_pcb** colas_estado[NUM_ESTADOS];
 extern int colas_sizes[NUM_ESTADOS]; // tamaño de cada cola (cantidad de procesos en cada cola)
 
@@ -67,10 +65,14 @@ extern t_queue* cola_ready;
 extern t_queue* cola_susp_ready;
 extern t_queue* cola_susp_blocked;
 
-
 // CPU
 extern t_dictionary * cpus_libres; // Lista de sockets de CPU dispatch libres
 extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
+
+typedef struct {
+    int socket;
+    t_pcb* pcb;  // El proceso que está siendo ejecutado por la CPU
+} t_cpu;
 
 /* VARIABLES GLOBALES */
 extern t_log* kernel_logger;
@@ -102,41 +104,6 @@ extern int socket_kernel_interrupt;
 // Diccionario de Dispositivos IO
 extern t_dictionary* dispositivos_cpu_dispatch_conectados;
 extern t_dictionary* dispositivos_cpu_interrupt_conectados;
-
-
-/* DECLARACIONES DE FUNCIONES */
-
-// Inicialización
-void inicializar_kernel();
-t_pcb* crear_pcb(int pid, char* archivo, int tamanio);
-void init_primer_proceso(char* nombre_archivo, char* size);
-int init_proceso_memoria(char* nombre_archivo, char* size);
-
-// Planificación de Largo Plazo
-void planificador_largo_plazo();
-void agregar_a_new(t_pcb* pcb);
-void intentar_inicializar_proceso();
-
-// Planificación de Corto Plazo
-void planificador_corto_plazo();
-t_pcb* obtener_siguiente_ready();
-void despachar_a_cpu(t_pcb* pcb);
-
-// Administración de Suspensión
-void suspender_proceso(t_pcb* pcb);
-void reanudar_proceso(t_pcb* pcb);
-void verificar_procesos_suspendidos();
-
-// Syscalls
-void manejar_syscall_init_proc(int pid, char* archivo, int tamanio);
-
-// Finalización de procesos
-void finalizar_proceso(t_pcb* pcb);
-
-// Algoritmos de planificación
-t_pcb* siguiente_fifo();
-t_pcb* siguiente_sjf();
-void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
 
 #include "cpu_kernel_dispatch.h"
 #include "cpu_kernel_interrupt.h"
