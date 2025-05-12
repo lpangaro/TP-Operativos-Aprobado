@@ -40,7 +40,6 @@ void manejar_syscall_init_proc(int pid, char* archivo, int tamanio);
 void finalizar_proceso(t_pcb* pcb);
 
 // Otros
-void enviar_pcb_a_cpu(int socket, t_pcb* pcb);
-t_buffer* serializar_pcb(t_pcb* pcb);
+void enviar_peticion_cpu(int socket, int PID, int PC);
 
 #endif // KERNEL_PLANIFICADORES_H_
