@@ -7,6 +7,6 @@
 
 
 void atender_memoria_kernel();
-int init_proceso_memoria(char* nombre_archivo, char* size);
+int init_proceso_memoria(int pid, char* nombre_archivo, char* size);
 
 #endif

@@ -3,7 +3,6 @@
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
-    
     switch (operacion) {
         case K_M_INIT_PROCESO:
             handle_init_proceso(socket);
@@ -33,15 +32,23 @@ int manejar_operacion_kernel(op_code_t operacion, int socket) {
 }
 
 
-// PENDIENTE logica real de verificacion de espacio en memoria
-//Hecho el mock
+// TODO: PENDIENTE logica real de verificacion de espacio en memoria
 void handle_init_proceso(int socket) {
-
     // Recibo petición de Kernel
     int desplazamiento = 0;
     t_buffer* buffer = recibir_buffer(socket);
-    char* string_extraido = extraer_contenido_del_buffer2(buffer, &desplazamiento);
+    char* nombre_archivo = extraer_contenido_del_buffer2(buffer, &desplazamiento);
     char* size = extraer_contenido_del_buffer2(buffer, &desplazamiento);
+    int pid = extraer_contenido_del_buffer2(buffer, &desplazamiento);
+
+    // t_buffer* buffer = recibir_buffer(socket);
+
+    // char* nombre_archivo = extraer_string_del_buffer(buffer);
+    // printf("%s", nombre_archivo);
+    // char* size = extraer_string_del_buffer(buffer);
+    // int pid = extraer_int_del_buffer(buffer);
+
+    leerInstruccionesDesdeArchivo(nombre_archivo, pid);
 
     // Envio respuesta a Kernel
     t_buffer* buffer_rta = crear_buffer();

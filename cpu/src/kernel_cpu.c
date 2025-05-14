@@ -12,6 +12,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
     bool control_key = 1;
     while (control_key) {
         int cod_op = recibir_operacion(socket_kernel_dispatch);
+
         switch (cod_op) {
             case HANDSHAKE:
 
@@ -19,8 +20,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             int respuesta = extraer_int_del_buffer(b_handshake_recv);
             
             if(respuesta == RESULT_OK) {
-                log_info(cpu_logger, "HANDSHAKE EXITOSO BB");
-                
+                log_info(cpu_logger, "HANDSHAKE OK");
             }
             else {
                 log_error(cpu_logger, "FALLO en HANDSHAKE");
@@ -28,17 +28,21 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             }
             break;
            
-            case PCB_CONTEXTO: {
+            case K_CPU_EXEC_PROCESO: 
 
-            t_buffer* buffer = recibir_buffer(socket_kernel_dispatch);
-            int pc = extraer_int_del_buffer(buffer);
-            int pid = extraer_int_del_buffer(buffer);
+                t_buffer* buffer = recibir_buffer(socket_kernel_dispatch);
+                int pid = extraer_int_del_buffer(buffer);
+                int pc = extraer_int_del_buffer(buffer);
 
-            // deserializar_pc_pid(buffer, &pc, &pid);
+                printf("PID recibido: %d", pid);
+                printf("PC recibido: %d", pc);
 
-            comenzar_ciclo_instruccion(pid, pc, cpu_logger);
+                // deserializar_pc_pid(buffer, &pc, &pid);
 
-            } break;
+                comenzar_ciclo_instruccion(pid, pc, cpu_logger);
+            
+            break;
+            
             case PAQUETE:
             log_info(cpu_logger, "Me llegaron los siguientes valores desde %d:\n", socket_kernel_dispatch);
             break;
@@ -70,7 +74,7 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
             int respuesta = extraer_int_del_buffer(b_handshake_recv);
             
             if(respuesta == RESULT_OK) {
-                log_info(cpu_logger, "HANDSHAKE EXITOSO BB");
+                log_info(cpu_logger, "HANDSHAKE OK");
             }
             else {
                 log_error(cpu_logger, "FALLO en HANDSHAKE");

@@ -32,8 +32,8 @@ void* escuchar_cpu_dispatch() {
     dispositivos_cpu_dispatch_conectados = dictionary_create();
 
     while (1) {
-        int socket_nuevo = esperar_cliente(socket_kernel_dispatch, kernel_logger, "Nuevo CPU Dispatch conectado");
-
+        int socket_nuevo = esperar_cliente(socket_kernel_dispatch, kernel_logger, "CPU Dispatch");
+        
         if (socket_nuevo == -1) {
             log_error(kernel_logger, "Fallo al aceptar una conexión CPU Dispatch.");
             continue;
@@ -54,7 +54,7 @@ void* escuchar_cpu_interrupt() {
     dispositivos_cpu_interrupt_conectados = dictionary_create();
 
     while (1) {
-        int socket_nuevo = esperar_cliente(socket_kernel_interrupt, kernel_logger, "Nuevo CPU Interrupt conectado");
+        int socket_nuevo = esperar_cliente(socket_kernel_interrupt, kernel_logger, "CPU Interrupt");
 
         if (socket_nuevo == -1) {
             log_error(kernel_logger, "Fallo al aceptar una conexión CPU Interrupt.");

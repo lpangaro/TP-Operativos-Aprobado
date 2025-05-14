@@ -114,7 +114,7 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     cargar_int_al_buffer(buffer, pc);
     cargar_int_al_buffer(buffer, pid);
 
-    t_paquete* paquete = crear_paquete(PEDIR_INSTRUCCION, buffer);
+    t_paquete* paquete = crear_paquete(CPU_M_SOLICITAR_INSTRUCCION, buffer);
 
     enviar_paquete(paquete, socket_memoria);
 
@@ -122,7 +122,7 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     // t_buffer* buffer2 = crear_buffer(); 
     int codigo;
     recv(socket_memoria, &codigo, sizeof(int), MSG_WAITALL);
-    if(codigo != ENVIAR_INSTRUCCION) {
+    if(codigo != M_CPU_RESPUESTA_INSTRUCCION) {
         log_error(cpu_logger, "Error al recibir la instrucción de memoria");
     }
     // buffer2->stream = recibir_buffer(socket_memoria); // creo que es mejor de la forma de abajo
@@ -179,14 +179,14 @@ void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
     cargar_int_al_buffer(buffer, operacion);
     cargar_int_al_buffer(buffer, instruccion->cantidad_parametros);
 
+    char** parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros);
     for (int i = 0; i < instruccion->cantidad_parametros; i++) {
         cargar_string_al_buffer(buffer, instruccion->parametros[i]);
     }
 
     t_paquete* paquete = crear_paquete(SYSCALL_P, buffer);
     enviar_paquete(paquete, socket_kernel_dispatch);
-
-    eliminar_buffer(buffer);
+    free(parametros); 
 }
 
 //falta para cuando tienen mas parametros, tipo 2

@@ -101,7 +101,6 @@ typedef enum
 	MENSAJE,
 	PAQUETE,
     HANDSHAKE,
-	PCB_CONTEXTO,
 	CPU_ID,
 	FIN_IO,
 	SYSCALL_P, //de cpu a kernel

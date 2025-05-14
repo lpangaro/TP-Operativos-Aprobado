@@ -6,7 +6,7 @@ void atender_memoria_cpu(t_log* cpu_logger){
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_memoria);
 	    switch (cod_op) {
-	    case MENSAJE:
+	    case MENSAJE: //M_CPU_RESPUESTA_INSTRUCCION
 		
 		    break;
 	    
@@ -21,3 +21,4 @@ void atender_memoria_cpu(t_log* cpu_logger){
 		}
 	}
 }
+

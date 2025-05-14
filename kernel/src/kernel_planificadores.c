@@ -30,12 +30,12 @@ void init_primer_proceso(char* nombre_archivo, char* size) {
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
     
+    int pid = 1;  // OJOTA! deberia ser siempre 1?
     int tamanio = atoi(size);
-    t_pcb* pcb = crear_pcb(1, nombre_archivo, tamanio);
+    t_pcb* pcb = crear_pcb(pid, nombre_archivo, tamanio);
     agregar_a_new(pcb);
     
-
-    int response = init_proceso_memoria(nombre_archivo, size);
+    int response = init_proceso_memoria(pid, nombre_archivo, size); //tambien le mando el pid
     if (response < 0) {
         log_error(kernel_logger, "No se puede inicializar primer proceso");
         abort();
@@ -45,7 +45,7 @@ void init_primer_proceso(char* nombre_archivo, char* size) {
 
 // Petición a Memoria para inicializar un proceso.
 // Retorna 1 si hay espacio en memoria, -1 en caso contrario.
-int init_proceso_memoria(char* nombre_archivo, char* size) {
+int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
@@ -55,6 +55,7 @@ int init_proceso_memoria(char* nombre_archivo, char* size) {
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, nombre_archivo);
     cargar_string_al_buffer(buffer, size);
+    cargar_int_al_buffer(buffer, pid);
 
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
@@ -216,7 +217,7 @@ void mover_a_ready() {
 
     if (pcb == NULL) {
         log_error(kernel_logger, "Error: cola NEW vacía al intentar mover a READY");
-        return -1;
+        exit(EXIT_FAILURE);
     }
 
     pthread_mutex_lock(&mutex_cola_ready);
@@ -236,7 +237,6 @@ void mover_a_ready() {
 
 // TODO: Despacha un PCB a una CPU libre 
 void despachar_a_cpu() {
-    
     if (queue_is_empty(cola_ready)) return; // Si no hay procesos listos, salimos
 
     // Verificamos si hay procesos listos para ejecutar en la cola READY
@@ -261,14 +261,18 @@ void despachar_a_cpu() {
     // Asignamos el proceso a la CPU libre
     //t_cpu* cpu_libre = dictionary_get(dispositivos_cpu_dispatch_conectados, 0); //por ahora vamos a el cpu 0
 
+    //TODO: cuando conecto kernel a memoria y le doy enter, se conecta y llega hasta acá, si aun no levante ninguna instancia de CPU
+    // el diccionario esta vacio y cuando se levanta CPU ya no se envia la peticion.
+    
     int socket_libre = dictionary_get(dispositivos_cpu_dispatch_conectados, "0"); //por ahora vamos a el cpu 0
     //cpu_libre->pcb = pcb; // Asignamos el PCB a la CPU
     
     // Enviamos el proceso a la CPU para su ejecución
+    log_debug(kernel_logger, "SOCKET LIBRE (al que le quiero enviar el pc y pid): %d\n", socket_libre);
     enviar_peticion_cpu(socket_libre, pcb->PID, pcb->PC);
 
     // Registramos el evento en el log
-    log_info(kernel_logger, "Se envió el proceso %d a la CPU %d", pcb->PID, 0);
+    log_debug(kernel_logger, "Se envió el proceso ( PID: %d ) a la CPU %d\n", pcb->PID, 0);
 }
 
 

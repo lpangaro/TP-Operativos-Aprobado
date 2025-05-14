@@ -21,11 +21,8 @@ void conexiones(char* cpu_id, t_log* cpu_logger) {
 */
 void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
     //DISPATCH
-    printf("Conectando a kernel dispatch...\n");
-    printf("IP KERNEL: %s\n", ip_kernel());
-    printf("PUERTO KERNEL DISPATCH: %s\n", puerto_kernel_dispatch());
     socket_kernel_dispatch = crear_conexion(ip_kernel(), puerto_kernel_dispatch());
-    printf("socket kernel dispatch: %d\n", socket_kernel_dispatch);
+    
     if(socket_kernel_dispatch == -1) {
         log_error(cpu_logger, "ERROR al conectarse con kernel dispatch");
         exit(-1);
@@ -37,11 +34,10 @@ void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
         t_buffer* b_handshake_envio = crear_buffer();
         cargar_int_al_buffer(b_handshake_envio, HAND_CPU_KERNEL_DIS);
         cargar_string_al_buffer(b_handshake_envio, cpu_id);
+
         t_paquete* paquete_disp = crear_paquete(HANDSHAKE, b_handshake_envio);
         enviar_paquete(paquete_disp, socket_kernel_dispatch);
-        log_info(cpu_logger, "Enviando HANDSHAKE a KERNEL DISPATCH");
-        // eliminar_buffer(b_handshake_envio); //Segmentation fault (core dumped)
-        
+
         //espero la respuesta del handshake en atender_kernel_cpu_dispatch()        
     }
 
@@ -68,17 +64,12 @@ void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
 * @brief Establece la conexión con el socket de memoria.
 */
 void conectar_memoria(t_log* cpu_logger) {
-    printf("Conectando a memoria...\n");
-    printf("IP MEMORIA: %s\n", ip_memoria());
-    printf("PUERTO MEMORIA: %s\n", puerto_memoria());
     socket_memoria = crear_conexion(ip_memoria(), puerto_memoria());
-    printf("socket memoria: %d\n", socket_memoria);
     if(socket_memoria == -1) {
         log_error(cpu_logger, "ERROR al conectarse con memoria");
         exit(-1);
     }
     else log_info(cpu_logger, "Conectado a MEMORIA");
-    printf("socket memoria: %d\n", socket_memoria);
 }
 
 /**

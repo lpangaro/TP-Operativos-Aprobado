@@ -34,6 +34,7 @@ void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
 
 // Ejecución
 void despachar_a_cpu();
+void mover_a_ready(void);
 
 // Syscalls y finalización
 void manejar_syscall_init_proc(int pid, char* archivo, int tamanio);
@@ -41,5 +42,7 @@ void finalizar_proceso(t_pcb* pcb);
 
 // Otros
 void enviar_peticion_cpu(int socket, int PID, int PC);
+
+void init_primer_proceso(char* nombre_archivo, char* size);
 
 #endif // KERNEL_PLANIFICADORES_H_

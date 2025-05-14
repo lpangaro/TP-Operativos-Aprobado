@@ -67,8 +67,11 @@ void handle_handshake_cpu(int socket) {
 }
 
 
-void handle_solicitar_instruccion(int socket){
-    // ...
+void handle_solicitar_instruccion(int socket_cpu){
+    t_buffer* buffer = recibir_buffer(socket_cpu);
+	enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
+    eliminar_buffer(buffer);
+
 }
 
 void handle_acceso_tabla_paginas(int socket){
@@ -120,30 +123,30 @@ void* escuchar_cpu_memoria() {
  */
 
 
-void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo) {
+// void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo) {
 
-    t_buffer* buffer = crear_buffer();
+//     t_buffer* buffer = crear_buffer();
 
-    cargar_int_al_buffer(buffer, pid);
-    cargar_int_al_buffer(buffer, tiempo);
+//     cargar_int_al_buffer(buffer, pid);
+//     cargar_int_al_buffer(buffer, tiempo);
 
-    t_paquete* paquete = crear_paquete(PAQUETE, buffer);
+//     t_paquete* paquete = crear_paquete(PAQUETE, buffer);
 
-    enviar_paquete(paquete, socket_cpu_cliente);
+//     enviar_paquete(paquete, socket_cpu_cliente);
 
-}
+// }
 
-void simular_peticion_cpu(char* dispositivo) {
-    if (dictionary_has_key(dispositivos_cpu_conectados, dispositivo)) {
+// void simular_peticion_cpu(char* dispositivo) {
+//     if (dictionary_has_key(dispositivos_cpu_conectados, dispositivo)) {
 
-        int socket_cpu_cliente = (intptr_t)dictionary_get(dispositivos_cpu_conectados, dispositivo);
+//         int socket_cpu_cliente = (intptr_t)dictionary_get(dispositivos_cpu_conectados, dispositivo);
 
-        enviar_peticion_cpu(socket_cpu_cliente, 100, 2000);
+//         enviar_peticion_cpu(socket_cpu_cliente, 100, 2000);
 
-    } else {
-        log_error(memoria_logger, "Intento de I/O en dispositivo inexistente: %s", dispositivo);
-    }
-}
+//     } else {
+//         log_error(memoria_logger, "Intento de I/O en dispositivo inexistente: %s", dispositivo);
+//     }
+// }
 
 
 
