@@ -160,7 +160,7 @@ void leerInstruccionesDesdeArchivo(char *nombre_archivo, int pid_asociado) {
             linea[len - 1] = '\0';
         }
 
-        log_trace(memoria_logger, "Línea original: %s", linea);
+        log_info(memoria_logger, "Línea original: %s", linea);
 
         char* contenido = strtok(linea, " ");
         if (contenido == NULL) {
@@ -279,7 +279,7 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
 
     if(instruccion_a_enviar == NULL)
     {
-        log_error(memoria_logger,"Error al obtener la lista de instrucciones");
+        log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
         return;
     }
     

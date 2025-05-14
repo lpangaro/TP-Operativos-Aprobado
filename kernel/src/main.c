@@ -3,14 +3,14 @@
 int main(int argc, char* argv[]) {
 
     // ---------------------------------------- INITIATION -----------------------------------------
-    
+
     // Config
     kernel_config = config_create("kernel.config");
     if(kernel_config == NULL){
         perror("Fallo en KERNEL config: no se pudo crear.");
         exit(EXIT_FAILURE);
     }
-    
+
     IP_MEMORIA = config_get_string_value(kernel_config, "IP_MEMORIA");
     PUERTO_MEMORIA = config_get_string_value(kernel_config, "PUERTO_MEMORIA");
     PUERTO_ESCUCHA_DISPATCH = config_get_string_value(kernel_config, "PUERTO_ESCUCHA_DISPATCH");
@@ -30,9 +30,9 @@ int main(int argc, char* argv[]) {
     cpus_libres = dictionary_create();
     cpus_ocupadas = dictionary_create();
 
-    
-    /* CONEXIONES */
-    // Logger    
+
+    // CONEXIONES /
+    // Logger
     kernel_logger = log_create("kernel.log", "LOGGER KERNEL", 1, log_level_from_string(LOG_LEVEL));
     if(kernel_logger == NULL) {
         perror("Fallo en KERNEL logger: no se pudo crear.");
@@ -52,16 +52,17 @@ int main(int argc, char* argv[]) {
     }
 
     // ---------------------------------------- CONNECTIONS -----------------------------------------
-    
+
     // Iniciar servidor de KERNEL CPU
+    cpus = dictionary_create();
     socket_kernel_dispatch = iniciar_servidor(PUERTO_ESCUCHA_DISPATCH, kernel_logger, "KERNEL DISPATCH INICIADO COMO SERVIDOR.");
     socket_kernel_interrupt = iniciar_servidor(PUERTO_ESCUCHA_INTERRUPT, kernel_logger, "KERNEL INTERRUPT INICIADO COMO SERVIDOR.");
-    
+
     // Iniciar servidor de KERNEL I/O
     socket_kernel_io = iniciar_servidor(PUERTO_ESCUCHA_IO, kernel_logger, "KERNEL INICIADO esperando a I/O.");
-    
 
-    /* INICIAR HILOS */
+
+    //* INICIAR HILOS /
     pthread_t hilo_dispatch, hilo_interrupt, hilo_io;
 
     pthread_create(&hilo_dispatch, NULL, escuchar_cpu_dispatch, NULL);
@@ -69,20 +70,20 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_interrupt, NULL, escuchar_cpu_interrupt, NULL);
 
     pthread_create(&hilo_io, NULL, escuchar_io_kernel, NULL);
-    
-	// ------------------------- PLANIFICAR PRIMER PROCESO  -------------------------
+
+    // ------------------------- PLANIFICAR PRIMER PROCESO  -------------------------
 
     init_primer_proceso(nombre_archivo, size);
 
-	// ------------------------- FINALIZAR  -------------------------
+    // ------------------------- FINALIZAR  -------------------------
 
 
-    /* Esperar a que terminen los hilos de CPU e IO */
+    // Esperar a que terminen los hilos de CPU e IO */
     pthread_detach(hilo_dispatch);
     pthread_detach(hilo_interrupt);
     pthread_join(hilo_io, NULL);
 
-    
+
     liberar_conexion(socket_memoria);
     liberar_conexion(socket_kernel_io);
     liberar_conexion(socket_kernel_dispatch);

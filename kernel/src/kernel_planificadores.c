@@ -174,22 +174,28 @@ t_pcb* obtener_siguiente_ready() {
 }
 
 // Planificador de corto plazo
+// Planificador de corto plazo
+
 void planificador_corto_plazo() {
+
     while (1) {
         sem_wait(&sem_planificar_corto_plazo);
 
         t_pcb* pcb = obtener_siguiente_ready();
+
         if (!pcb) continue;
 
         log_info(kernel_logger, "PID %d - Estado anterior: READY - Estado actual: EXEC", pcb->PID);
-        pcb->MT[EXEC] = obtener_timestamp_actual();
-        pcb->ME[EXEC]++;
+
         pcb->estado_actual = EXEC;
 
-        despachar_a_cpu();
-    }
-}
+        pcb->ME[EXEC]++;
 
+        pcb->MT[EXEC] = obtener_timestamp_actual();
+        despachar_a_cpu(pcb);
+    }
+
+}
 // Planificador de largo plazo
 void planificador_largo_plazo() {
     while (1) {
@@ -237,42 +243,84 @@ void mover_a_ready() {
 
 // TODO: Despacha un PCB a una CPU libre 
 void despachar_a_cpu() {
+    
     if (queue_is_empty(cola_ready)) return; // Si no hay procesos listos, salimos
 
-    // Verificamos si hay procesos listos para ejecutar en la cola READY
-    t_pcb* pcb = queue_pop(cola_ready); // Usamos la cola 'cola_ready' para obtener un proceso listo para ejecutar
-    
-    if (dictionary_is_empty(dispositivos_cpu_dispatch_conectados)) return;
 
-/*     // Buscamos una CPU libre (en el diccionario dispositivos_cpu_dispatch_conectados)
+
+    // Obtenemos el PCB de la cola ready
+
+    t_pcb* pcb = queue_pop(cola_ready);
+
+
+
+    if (dictionary_is_empty(cpus)) return;
+
+
+
+    pthread_mutex_lock(&mutex_cpus);
+
+
+
     int socket_libre = -1;
+
+    t_cpu* cpu_libre = NULL;
+
+
+
     void buscar_libre(char* key, void* value) {
-        t_cpu* cpu = (t_cpu*)value;
-        if (cpu->pcb == NULL) { // Si la CPU no tiene un proceso asignado
-            socket_libre = atoi(key); // Usamos el socket (clave) como identificador de la CPU
+
+        t_cpu* cpu = (t_cpu*) value;
+
+        if (cpu->pcb == NULL && socket_libre == -1) {
+
+            socket_libre = cpu->socket_dispatch;
+
+            cpu_libre = cpu;
+
         }
+
     }
-    
-    // Iteramos sobre las CPUs libres
-    dictionary_iterator(dispositivos_cpu_dispatch_conectados, buscar_libre);
 
-    if (socket_libre == -1) return; // Si no hay CPU libre, el proceso debe esperar */
 
-    // Asignamos el proceso a la CPU libre
-    //t_cpu* cpu_libre = dictionary_get(dispositivos_cpu_dispatch_conectados, 0); //por ahora vamos a el cpu 0
 
-    //TODO: cuando conecto kernel a memoria y le doy enter, se conecta y llega hasta acá, si aun no levante ninguna instancia de CPU
-    // el diccionario esta vacio y cuando se levanta CPU ya no se envia la peticion.
-    
-    int socket_libre = dictionary_get(dispositivos_cpu_dispatch_conectados, "0"); //por ahora vamos a el cpu 0
-    //cpu_libre->pcb = pcb; // Asignamos el PCB a la CPU
-    
-    // Enviamos el proceso a la CPU para su ejecución
-    log_debug(kernel_logger, "SOCKET LIBRE (al que le quiero enviar el pc y pid): %d\n", socket_libre);
+    dictionary_iterator(cpus, buscar_libre);
+
+
+
+    if (socket_libre == -1 || cpu_libre == NULL) {
+
+        pthread_mutex_unlock(&mutex_cpus);
+
+        log_info(kernel_logger, "No hay CPU libre, reinsertando PID %d en cola READY", pcb->PID);
+
+        pthread_mutex_lock(&mutex_cola_ready);
+
+        queue_push(cola_ready, pcb);
+
+        pthread_mutex_unlock(&mutex_cola_ready);
+
+        sem_post(&sem_planificar_corto_plazo);
+
+        return;
+    }
+
+    cpu_libre->pcb = pcb;
+
+    pthread_mutex_unlock(&mutex_cpus);
+
+    pthread_mutex_lock(&mutex_proceso_en_ejecucion);
+
+    proceso_en_ejecucion = pcb;
+
+    pthread_mutex_unlock(&mutex_proceso_en_ejecucion);
+
+
+
     enviar_peticion_cpu(socket_libre, pcb->PID, pcb->PC);
 
-    // Registramos el evento en el log
-    log_debug(kernel_logger, "Se envió el proceso ( PID: %d ) a la CPU %d\n", pcb->PID, 0);
+    log_info(kernel_logger, "Se envió el proceso %d a la CPU con socket %d", pcb->PID, socket_libre);
+
 }
 
 

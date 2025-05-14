@@ -25,15 +25,12 @@ void* escuchar_io_kernel() {
         pthread_detach(hilo_io);
 
     }
-    return NULL;
 }
 
 void* escuchar_cpu_dispatch() {
-    dispositivos_cpu_dispatch_conectados = dictionary_create();
-
     while (1) {
         int socket_nuevo = esperar_cliente(socket_kernel_dispatch, kernel_logger, "CPU Dispatch");
-        
+
         if (socket_nuevo == -1) {
             log_error(kernel_logger, "Fallo al aceptar una conexión CPU Dispatch.");
             continue;
@@ -46,13 +43,9 @@ void* escuchar_cpu_dispatch() {
         pthread_create(&hilo_cpu, NULL, atender_cpu_kernel_dispatch, socket_ptr);
         pthread_detach(hilo_cpu);
     }
-
-    return NULL;
 }
 
 void* escuchar_cpu_interrupt() {
-    dispositivos_cpu_interrupt_conectados = dictionary_create();
-
     while (1) {
         int socket_nuevo = esperar_cliente(socket_kernel_interrupt, kernel_logger, "CPU Interrupt");
 
@@ -68,6 +61,4 @@ void* escuchar_cpu_interrupt() {
         pthread_create(&hilo_cpu, NULL, atender_cpu_kernel_interrupt, socket_ptr);
         pthread_detach(hilo_cpu);
     }
-
-    return NULL;
 }

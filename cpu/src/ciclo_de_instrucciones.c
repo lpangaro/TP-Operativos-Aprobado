@@ -5,9 +5,11 @@ void comenzar_ciclo_instruccion(int pid, int pc, t_log* cpu_logger){
     
     t_instruccion* instruccion_a_ejecutar = fetch(pid, pc, cpu_logger);
 
+    log_info(cpu_logger, "Instruccion a ejecutar: %d", instruccion_a_ejecutar->operacion); //NOOP == 0
     if (decode(instruccion_a_ejecutar)) { //necesitoo traduccion de memoria (es READ o WRITE)
-        execute (pid, &pc, instruccion_a_ejecutar, cpu_logger);
 
+        execute (pid, &pc, instruccion_a_ejecutar, cpu_logger);
+        
 
         destruir_instruccion(instruccion_a_ejecutar);
     }
@@ -39,8 +41,11 @@ void comenzar_ciclo_instruccion(int pid, int pc, t_log* cpu_logger){
 t_instruccion* fetch(int pid, int pc, t_log* cpu_logger) {
     char* mensaje = string_from_format("## PID: %d - FETCH - Program Counter: %d", pid, pc);
     log_info(cpu_logger, "%s", mensaje);
+    printf("Antes del free\n");
     free(mensaje);
+    printf("Antes de solicitar instruccion a memoria\n");
     t_instruccion* instruccion = solicitar_instruccion_a_memoria(pc, pid);
+    printf("DESPUES Instruccion solicitada a memoria\n");
     
     return instruccion;
 }
@@ -110,28 +115,29 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 * @return Puntero a la instrucción obtenida.
 */
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
+    printf("## PID: %d - PC: %d - Solicitando instrucción a memoria", pid, pc);
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pc);
     cargar_int_al_buffer(buffer, pid);
-
+    printf("## PID: %d - PC: %d - Enviando instrucción a memoria", pid, pc);
     t_paquete* paquete = crear_paquete(CPU_M_SOLICITAR_INSTRUCCION, buffer);
-
+    printf("## PID: %d - PC: %d - Enviando paquete a memoria", pid, pc);
     enviar_paquete(paquete, socket_memoria);
-
+    printf("## PID: %d - PC: %d - Paquete enviado a memoria", pid, pc);
     // Recibo la instrucción de memoria
     // t_buffer* buffer2 = crear_buffer(); 
     int codigo;
     recv(socket_memoria, &codigo, sizeof(int), MSG_WAITALL);
     if(codigo != M_CPU_RESPUESTA_INSTRUCCION) {
-        log_error(cpu_logger, "Error al recibir la instrucción de memoria");
+        printf("Error al recibir la instrucción de memoria");
     }
     // buffer2->stream = recibir_buffer(socket_memoria); // creo que es mejor de la forma de abajo
     t_buffer* buffer2 = recibir_buffer(socket_memoria);
                                                                                // OJO el buffer solo tiene la instruccion el el PID y PC
     t_instruccion* instruccion = deserializar_instruccion_solicitada(buffer2); // buffer: PID | PC | WRITE 0 EJEMPLO_DE_ENUNCIADO
-    
-    eliminar_buffer(buffer2);
- 
+    printf("## PID: %d - PC: %d - Instrucción deserializada", pid, pc);
+    eliminar_buffer(buffer2); // Libero el buffer
+    printf("## PID: %d - PC: %d - Instrucción recibida de memoria", pid, pc);
     return instruccion;
 }
 

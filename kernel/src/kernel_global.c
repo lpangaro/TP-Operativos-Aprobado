@@ -36,6 +36,7 @@ t_queue* cola_susp_ready = NULL;
 
 t_dictionary * cpus_libres = NULL;
 t_dictionary * cpus_ocupadas = NULL;
+t_dictionary* cpus = NULL;
 
 
 int proximo_pid = 0;
@@ -55,5 +56,6 @@ t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 // Semaforos
 pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_new = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
 

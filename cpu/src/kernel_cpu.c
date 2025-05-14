@@ -34,8 +34,8 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
                 int pid = extraer_int_del_buffer(buffer);
                 int pc = extraer_int_del_buffer(buffer);
 
-                printf("PID recibido: %d", pid);
-                printf("PC recibido: %d", pc);
+                log_trace(cpu_logger, "PID recibido: %d", pid);
+                log_trace(cpu_logger, "PC recibido: %d", pc);
 
                 // deserializar_pc_pid(buffer, &pc, &pid);
 

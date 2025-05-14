@@ -7,7 +7,6 @@
 void* atender_cpu_kernel_dispatch(void* arg) {
     int socket_cpu_dispatch = *((int*)arg);
     free(arg);
-
     bool control_key = 1;
     while (control_key) {
         int cod_op = recibir_operacion(socket_cpu_dispatch);
@@ -20,15 +19,23 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             
             t_buffer* b_handshake_respuesta = crear_buffer();
 
-            if(hand_recibido == HAND_CPU_KERNEL_DIS) {
+            if (hand_recibido == HAND_CPU_KERNEL_DIS) {
                 log_info(kernel_logger, "HANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
                 log_debug(kernel_logger, "VALOR DEL SOCKET CPU DISPATCH: %d", socket_cpu_dispatch);
-                
-                // Lo guardo en el diccionario de interfaces io
-                dictionary_put(dispositivos_cpu_dispatch_conectados, cpu_id, (void*)(intptr_t)socket_cpu_dispatch);
-                
+
+                t_cpu* cpu = dictionary_get(cpus, cpu_id);
+
+                if (cpu == NULL) {
+                    // No existe aún, la creamos
+                    cpu = malloc(sizeof(t_cpu));
+                    cpu->pcb = NULL;
+                    dictionary_put(cpus, cpu_id, cpu); // Agregamos al diccionario
+                }
+
+                // Ya sea nueva o existente, actualizamos el socket de dispatch
+                cpu->socket_dispatch = socket_cpu_dispatch;
+
                 cargar_int_al_buffer(b_handshake_respuesta, RESULT_OK);
-                
             }
             
             else {
@@ -150,4 +157,3 @@ void * enviar_mensaje_cpu_dispatch() {
     enviar_mensaje(mensaje, socket_cpu_dispatch);
     return NULL;
 }*/
-

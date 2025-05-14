@@ -1,5 +1,5 @@
-#ifndef KERNEL_H_
-#define KERNEL_H_
+#ifndef KERNELH
+#define KERNELH
 
 #define NUM_ESTADOS 7
 
@@ -29,7 +29,7 @@ typedef struct {
     int PC;
     //orden: [NUEVO, READY, READY SUSPEND, BLOCKED, BLOCKED SUSPEND, EXEC, FINISH]
     int ME[NUM_ESTADOS]; //Métricas de Estado, cantidad de veces que el proceso estuvo en cada estado.
-    time_t MT[NUM_ESTADOS]; //Métricas de Tiempo por estado, tiempo que el proceso estuvo en cada estado. (usar temporal.h de commons)   
+    time_t MT[NUM_ESTADOS]; //Métricas de Tiempo por estado, tiempo que el proceso estuvo en cada estado. (usar temporal.h de commons)
 
     //Estas cosas no las pide el tp explicitamente
     double estimacion_actual;
@@ -42,7 +42,7 @@ typedef struct {
 extern t_pcb** colas_estado[NUM_ESTADOS];
 extern int colas_sizes[NUM_ESTADOS]; // tamaño de cada cola (cantidad de procesos en cada cola)
 
-/* ESTRUCTURAS DE DATOS */
+// ESTRUCTURAS DE DATOS /
 
 extern t_dictionary* dispositivos; //key: socket
 extern t_dictionary* ios; //key: nombre
@@ -50,10 +50,12 @@ typedef struct {
     t_pcb* pcb;
     int tiempo_io;
 } t_pcb_io;
+
 typedef struct {
     char* nombre_io;
     t_pcb_io* pcb_io;
 } t_dispositivo_io;
+
 typedef struct {
     t_queue* procesos;
     int conectados;
@@ -68,17 +70,21 @@ extern t_queue* cola_susp_blocked;
 // Semaforos
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_new;
+extern pthread_mutex_t mutex_cpus;
 
 // CPU
 extern t_dictionary * cpus_libres; // Lista de sockets de CPU dispatch libres
 extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
 
+extern t_dictionary * cpus; 
+
 typedef struct {
-    int socket;
+    int socket_dispatch;
+    int socket_interrupt;
     t_pcb* pcb;  // El proceso que está siendo ejecutado por la CPU
 } t_cpu;
 
-/* VARIABLES GLOBALES */
+// VARIABLES GLOBALES /
 extern t_log* kernel_logger;
 extern t_config* kernel_config;
 extern int PID;
@@ -109,6 +115,8 @@ extern int socket_kernel_interrupt;
 extern t_dictionary* dispositivos_cpu_dispatch_conectados;
 extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 
+
+void init_primer_proceso(char* nombre_archivo, char* size);
 
 
 #include "cpu_kernel_dispatch.h"

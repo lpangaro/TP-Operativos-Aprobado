@@ -43,6 +43,5 @@ void finalizar_proceso(t_pcb* pcb);
 // Otros
 void enviar_peticion_cpu(int socket, int PID, int PC);
 
-void init_primer_proceso(char* nombre_archivo, char* size);
 
 #endif // KERNEL_PLANIFICADORES_H_
