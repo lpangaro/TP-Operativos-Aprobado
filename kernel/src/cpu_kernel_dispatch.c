@@ -59,62 +59,9 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 // Aquí puedes procesar el paquete recibido
                 break;
             case SYSCALL_P: {
-                /* 
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-                int pid = extraer_int_del_buffer(buffer);
-                t_operacion operacion = extraer_int_del_buffer(buffer);
-                int cantidad_parametros = extraer_int_del_buffer(buffer);
-
-                char** parametros = malloc(sizeof(char*) * cantidad_parametros); // para el caso de INIT_PROC o IO que tienn dos parametros
-                for (int i = 0; i < cantidad_parametros; i++) {
-                    parametros[i] = extraer_string_del_buffer(buffer);
-                }
-            
-                int pid = recibir_entero(socket_cliente);
-                int syscall_id = recibir_entero(socket_cliente);
-                log_info(kernel_logger, "## (%d) - Solicitó syscall: %d", pid, syscall_id);
-
-                switch (syscall_id) {
-                    case INIT_PROC_SYSCALL: {
-                        char* archivo = recibir_string(socket_cliente);
-                        int tamanio = recibir_entero(socket_cliente);
-                        proximo_pid++;
-                        manejar_syscall_init_proc(proximo_pid - 1, archivo, tamanio);
-                        free(archivo);
-                        break;
-                    }
-                    case IO_SYSCALL: {
-                        char* dispositivo = recibir_string(socket_cliente);
-                        int tiempo = recibir_entero(socket_cliente);
-                        manejar_syscall_io(pid, dispositivo, tiempo);
-                        free(dispositivo);
-                        break;
-                    }
-                    case EXIT_SYSCALL: {
-                        t_pcb* proceso_a_finalizar = NULL;
-                        for (int i = 0; i < list_size(cpus_ocupadas); i++) {
-                            t_pcb* pcb = list_get(cpus_ocupadas, i);
-                            if (pcb->pid == pid) {
-                                proceso_a_finalizar = list_remove(cpus_ocupadas, i);
-                                break;
-                            }
-                        }
-                        if (proceso_a_finalizar != NULL) {
-                            finalizar_proceso(proceso_a_finalizar);
-                        } else {
-                            log_warning(kernel_logger, "No se encontró el proceso %d para finalizar.", pid);
-                        }
-                        list_add(cpus_libres, (void*)(intptr_t)socket_cliente); // CPU se libera
-                        break;
-                    }
-                    // Otros syscalls
-                    default:
-                        log_warning(kernel_logger, "Syscall desconocida %d del PID %d.", syscall_id, pid);
-                        // Podría devolver la CPU a libres aquí según la syscall
-                        list_add(cpus_libres, (void*)(intptr_t)socket_cliente);
-                        break;
-                } 
-            */
+                free(buffer);
+                log_info(kernel_logger, "Syscall solicitada %d:\n", socket_cpu_dispatch);
                 break;
             }
             case K_M_FINALIZAR_PROCESO: {

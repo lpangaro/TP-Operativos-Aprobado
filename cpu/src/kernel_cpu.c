@@ -40,7 +40,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
 
                 // deserializar_pc_pid(buffer, &pc, &pid);
 
-                fetch(pid, pc, cpu_logger);
+                fetch(pid, pc, cpu_logger); 
             
             break;
             

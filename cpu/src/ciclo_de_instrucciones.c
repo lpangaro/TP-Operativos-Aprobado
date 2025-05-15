@@ -86,15 +86,11 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 * @return Puntero a la instrucción obtenida.
 */
 t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
-    printf("## PID: %d - PC: %d - Solicitando instrucción a memoria", pid, pc);
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pc);
     cargar_int_al_buffer(buffer, pid);
-    printf("## PID: %d - PC: %d - Enviando instrucción a memoria", pid, pc);
     t_paquete* paquete = crear_paquete(CPU_M_SOLICITAR_INSTRUCCION, buffer);
-    printf("## PID: %d - PC: %d - Enviando paquete a memoria", pid, pc);
     enviar_paquete(paquete, socket_memoria);
-    printf("## PID: %d - PC: %d - Paquete enviado a memoria", pid, pc);
 }
 
 
@@ -160,7 +156,6 @@ void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
 
     t_paquete* paquete = crear_paquete(SYSCALL_P, buffer);
     enviar_paquete(paquete, socket_kernel_dispatch);
-    free(parametros); 
 }
 
 //falta para cuando tienen mas parametros, tipo 2

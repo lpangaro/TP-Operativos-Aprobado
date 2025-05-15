@@ -9,10 +9,6 @@ void atender_memoria_cpu(t_log* cpu_logger){
 	    case M_CPU_RESPUESTA_INSTRUCCION:
 		
 			    t_buffer* buffer = recibir_buffer(socket_memoria);
-				if(buffer == NULL) {
-					printf("Error al recibir el buffer de memoria");
-					exit(-1);
-				}
 													
 				t_instruccion* instruccion = deserializar_instruccion_solicitada(buffer); 
 				
@@ -31,7 +27,6 @@ void atender_memoria_cpu(t_log* cpu_logger){
 				}
 				else {
 					enviar_instruccion_a_kernel(pid, instruccion);
-
 
 					destruir_instruccion(instruccion);
 				}
