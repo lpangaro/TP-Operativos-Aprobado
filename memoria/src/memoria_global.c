@@ -258,23 +258,21 @@ int get_cant_parametros(t_operacion identificador)
 }
 
 
-    t_instruccion* obtener_instruccion_por_pid_y_pc(int pid, int pc) {
-        for(int i = 0; i < list_size(lista_instrucciones_globales); i++) {
-            t_instrucciones_proceso* proceso = list_get(lista_instrucciones_globales, i);
-            if(proceso->pid == pid) {
-                if(pc >= 0 && pc < list_size(proceso->lista_instrucciones)) {
-                    return list_get(proceso->lista_instrucciones, pc);
-                } else {
-                    return NULL; // PC fuera de rango
-                }
-            }
+
+
+
+t_list* obtener_instrucciones_proceso(int pid_enviado)
+{
+    for(int i = 0; i < list_size(lista_instrucciones_globales); i++)
+    {
+        t_instrucciones_proceso* instrucciones_proceso = list_get(lista_instrucciones_globales, i);
+        if(instrucciones_proceso->pid == pid_enviado)
+        {
+            return instrucciones_proceso->lista_instrucciones;
         }
-        return NULL; // PID no encontrado
     }
-
-
-
-
+    return NULL;
+}
 
 
 // el buffer tiene que tener el PID y el PC
@@ -315,12 +313,27 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
         
 
 
-    t_instruccion* instruccion_enviar = obtener_instruccion_por_pid_y_pc( pid,  pc);
+    t_list* lista_instrucciones = obtener_instrucciones_proceso(pid);
+
+    if(lista_instrucciones == NULL)
+    {
+        log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
+        return;
+    }
+
+    if(pc < 0 || pc >= list_size(lista_instrucciones)){
+        log_error(memoria_logger, "Error: program_counter fuera de rango.");
+        return;
+    }
+
+    t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc);
 
 
-
-
-
+    printf("Instruccion: %d \n", instruccion_enviar -> operacion);
+    printf(" | Parámetros: ");
+                for (int k = 0; k < instruccion_enviar->cantidad_parametros; k++) {
+                    printf("%s ", instruccion_enviar->parametros[k]);
+                }
     // Obtiene la instrucción en la posición pc
     // t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
 
