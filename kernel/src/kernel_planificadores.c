@@ -7,13 +7,11 @@
 
 // Estructuras y variables externas
 pthread_mutex_t mutex_planificacion;
-pthread_mutex_t mutex_dispositivos_cpu_dispatch_conectados;
 pthread_mutex_t mutex_proceso_en_ejecucion;
 
 sem_t sem_multiprogramacion;
 sem_t sem_new;
 sem_t sem_ready;
-sem_t sem_planificar_corto_plazo;
 
 t_pcb* proceso_en_ejecucion = NULL;
 
@@ -173,29 +171,6 @@ t_pcb* obtener_siguiente_ready() {
     }
 }
 
-// Planificador de corto plazo
-// Planificador de corto plazo
-
-void planificador_corto_plazo() {
-
-    while (1) {
-        sem_wait(&sem_planificar_corto_plazo);
-
-        t_pcb* pcb = obtener_siguiente_ready();
-
-        if (!pcb) continue;
-
-        log_info(kernel_logger, "PID %d - Estado anterior: READY - Estado actual: EXEC", pcb->PID);
-
-        pcb->estado_actual = EXEC;
-
-        pcb->ME[EXEC]++;
-
-        pcb->MT[EXEC] = obtener_timestamp_actual();
-        despachar_a_cpu(pcb);
-    }
-
-}
 // Planificador de largo plazo
 void planificador_largo_plazo() {
     while (1) {
@@ -217,18 +192,16 @@ void planificador_largo_plazo() {
 
 // Ciclo de vida de un proceso (pasa de NEW a READY)
 void mover_a_ready() {
-    pthread_mutex_lock(&mutex_cola_new);
+
     t_pcb* pcb = queue_pop(cola_new);
-    pthread_mutex_unlock(&mutex_cola_new);
+
 
     if (pcb == NULL) {
         log_error(kernel_logger, "Error: cola NEW vacía al intentar mover a READY");
         exit(EXIT_FAILURE);
     }
 
-    pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, pcb);
-    pthread_mutex_unlock(&mutex_cola_ready);
 
     pcb->estado_actual = READY;
     pcb->ME[READY]++;
@@ -236,89 +209,47 @@ void mover_a_ready() {
 
     log_info(kernel_logger, "PID %d - Estado anterior: NEW - Estado actual: READY", pcb->PID);
 
-    sem_post(&sem_ready);
-    sem_post(&sem_planificar_corto_plazo);
-
 }
 
-// TODO: Despacha un PCB a una CPU libre 
 void despachar_a_cpu() {
     
     if (queue_is_empty(cola_ready)) return; // Si no hay procesos listos, salimos
 
-
-
     // Obtenemos el PCB de la cola ready
-
     t_pcb* pcb = queue_pop(cola_ready);
 
-
-
-    if (dictionary_is_empty(cpus)) return;
-
-
-
-    pthread_mutex_lock(&mutex_cpus);
-
-
-
     int socket_libre = -1;
-
     t_cpu* cpu_libre = NULL;
 
-
-
-    void buscar_libre(char* key, void* value) {
-
+    void buscar_cpu_libre(char* key, void* value) {
         t_cpu* cpu = (t_cpu*) value;
-
         if (cpu->pcb == NULL && socket_libre == -1) {
-
             socket_libre = cpu->socket_dispatch;
-
             cpu_libre = cpu;
-
         }
-
     }
 
-
-
-    dictionary_iterator(cpus, buscar_libre);
-
-
+    dictionary_iterator(cpus, buscar_cpu_libre);
 
     if (socket_libre == -1 || cpu_libre == NULL) {
-
-        pthread_mutex_unlock(&mutex_cpus);
-
         log_info(kernel_logger, "No hay CPU libre, reinsertando PID %d en cola READY", pcb->PID);
-
-        pthread_mutex_lock(&mutex_cola_ready);
-
         queue_push(cola_ready, pcb);
-
-        pthread_mutex_unlock(&mutex_cola_ready);
-
-        sem_post(&sem_planificar_corto_plazo);
-
         return;
     }
 
+    // Asociar PCB con CPU
     cpu_libre->pcb = pcb;
 
-    pthread_mutex_unlock(&mutex_cpus);
-
-    pthread_mutex_lock(&mutex_proceso_en_ejecucion);
+    // Cambiar estado del proceso a EXEC y registrar métricas
+    pcb->estado_actual = EXEC;
+    pcb->ME[EXEC]++;
+    pcb->MT[EXEC] = obtener_timestamp_actual();
 
     proceso_en_ejecucion = pcb;
 
-    pthread_mutex_unlock(&mutex_proceso_en_ejecucion);
-
-
-
     enviar_peticion_cpu(socket_libre, pcb->PID, pcb->PC);
 
+    log_info(kernel_logger, "PID %d - Estado anterior: READY - Estado actual: EXEC", pcb->PID);
     log_info(kernel_logger, "Se envió el proceso %d a la CPU con socket %d", pcb->PID, socket_libre);
 
 }
