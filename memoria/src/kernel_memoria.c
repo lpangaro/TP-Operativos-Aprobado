@@ -32,23 +32,76 @@ int manejar_operacion_kernel(op_code_t operacion, int socket) {
 }
 
 
+char* operacion_to_string(t_operacion op) {
+    switch (op) {
+        case NOOP: return strdup("NOOP");
+        case READ: return strdup("READ");
+        case WRITE: return strdup("WRITE");
+        case INIT_PROC: return strdup("INIT_PROC");
+        case IO: return strdup("I/O");
+        case EXIT: return strdup("EXIT");
+        default: return strdup("OPERACIÓN DESCONOCIDA");
+    }
+}
+
+
+void imprimir_instrucciones() {
+    for (int i = 0; i < list_size(lista_instrucciones_globales); i++) {
+        t_instrucciones_proceso* proceso = list_get(lista_instrucciones_globales, i);
+        printf("PID: %d\n", proceso->pid);
+
+        for (int j = 0; j < list_size(proceso->lista_instrucciones); j++) {
+            t_instruccion* instruccion = list_get(proceso->lista_instrucciones, j);
+
+            // Imprimir operación
+            char* nombre_operacion = operacion_to_string(instruccion->operacion); // función auxiliar opcional
+            printf("  Operación: %s", nombre_operacion);
+
+            // Imprimir parámetros
+            if (instruccion->cantidad_parametros > 0) {
+                printf(" | Parámetros: ");
+                for (int k = 0; k < instruccion->cantidad_parametros; k++) {
+                    printf("%s ", instruccion->parametros[k]);
+                }
+            }
+            printf("\n");
+            free(nombre_operacion); // Solo si usás strdup en operacion_to_string
+        }
+        printf("\n");
+    }
+}
+
+
+
 // TODO: PENDIENTE logica real de verificacion de espacio en memoria
 void handle_init_proceso(int socket) {
-    // Recibo petición de Kernel
-    int desplazamiento = 0;
+  
     t_buffer* buffer = recibir_buffer(socket);
-    char* nombre_archivo = extraer_contenido_del_buffer2(buffer, &desplazamiento);
-    char* size = extraer_contenido_del_buffer2(buffer, &desplazamiento);
-    int pid = extraer_contenido_del_buffer2(buffer, &desplazamiento);
-
-    // t_buffer* buffer = recibir_buffer(socket);
-
-    // char* nombre_archivo = extraer_string_del_buffer(buffer);
-    // printf("%s", nombre_archivo);
-    // char* size = extraer_string_del_buffer(buffer);
-    // int pid = extraer_int_del_buffer(buffer);
-
+    
+    char* nombre_archivo = extraer_string_del_buffer(buffer);
+    printf("%s", nombre_archivo);
+    char* size = extraer_string_del_buffer(buffer);
+    int pid = extraer_int_del_buffer(buffer);
+    printf("El pid extraido es PID: %d\n", pid);
+    
     leerInstruccionesDesdeArchivo(nombre_archivo, pid);
+
+
+
+
+
+
+    imprimir_instrucciones();
+
+
+
+
+
+
+
+
+
+
 
     // Envio respuesta a Kernel
     t_buffer* buffer_rta = crear_buffer();

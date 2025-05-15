@@ -258,6 +258,24 @@ int get_cant_parametros(t_operacion identificador)
 }
 
 
+    t_instruccion* obtener_instruccion_por_pid_y_pc(int pid, int pc) {
+        for(int i = 0; i < list_size(lista_instrucciones_globales); i++) {
+            t_instrucciones_proceso* proceso = list_get(lista_instrucciones_globales, i);
+            if(proceso->pid == pid) {
+                if(pc >= 0 && pc < list_size(proceso->lista_instrucciones)) {
+                    return list_get(proceso->lista_instrucciones, pc);
+                } else {
+                    return NULL; // PC fuera de rango
+                }
+            }
+        }
+        return NULL; // PID no encontrado
+    }
+
+
+
+
+
 
 // el buffer tiene que tener el PID y el PC
 void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
@@ -273,46 +291,61 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
 
     int pc = extraer_int_del_buffer(buffer);
     int pid = extraer_int_del_buffer(buffer);
-
-    //creo una lista de instrucciones asociada al PID
-    t_list* instruccion_a_enviar = obtener_instrucciones_proceso(pid);
-
-    if(instruccion_a_enviar == NULL)
-    {
-        log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
-        return;
-    }
+    printf("PC: %d\n", pc);
+    printf("PID: %d\n", pid);
     
-    if(pc < 0 || pc >= (list_size(instruccion_a_enviar))){
+    //creo una lista de instrucciones asociada al PID
+    printf("ANTES DE OBTENER LAS INSTRUCCIONES\n");
+    // t_instruccion* instruccion_a_enviar = obtener_instrucciones_proceso(pid);
+
+    // if(instruccion_a_enviar == NULL)
+    // {
+    //     log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
+    //     return;
+    // }
+    
+    // if(pc < 0 || pc >= (list_size(instruccion_a_enviar))){
         
-        log_error(memoria_logger, "Error: program_counter fuera de rango.");
-        return;
-    } 
+    //     log_error(memoria_logger, "Error: program_counter fuera de rango.");
+    //     return;
+    // } 
     t_buffer* buffer_instruccion = crear_buffer();
 
+
+        
+
+
+    t_instruccion* instruccion_enviar = obtener_instruccion_por_pid_y_pc( pid,  pc);
+
+
+
+
+
     // Obtiene la instrucción en la posición pc
-    t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
+    // t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
 
     serializar_instruccion(instruccion_enviar, buffer_instruccion); //le podriamos pasar el pid y pc para que lo serialice tambiemn
     
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, *socket_cpu);
-    free(instruccion_a_enviar);
+    //free(instruccion_enviar);
 
 }
 
 
-t_list* obtener_instrucciones_proceso(int pid_enviado)
-{ 
-    for(int i=0; i<(list_size(lista_instrucciones_globales)); i++)
-    {
-        t_instrucciones_proceso* instrucciones_asociado_pid = list_get(lista_instrucciones_globales, i);
-        if(instrucciones_asociado_pid -> pid == pid_enviado)
-        {
-            return instrucciones_asociado_pid -> lista_instrucciones;
-        }
-    }
+// t_instruccion* obtener_instrucciones_proceso(int pid_enviado)
+// { 
+//     t_list* instrucciones_asociado_pid = list_create();
 
-    return NULL;
-}
+//     for(int i=0; i<(list_size(lista_instrucciones_globales)); i++)
+//     {
+//         t_instrucciones_proceso* instrucciones_asociado_pid = list_get(lista_instrucciones_globales, i);
+//         if(instrucciones_asociado_pid -> pid == pid_enviado)
+//         {
+//             return instrucciones_asociado_pid;
+//         }
+//     }
+
+//     return NULL;
+// }
 
