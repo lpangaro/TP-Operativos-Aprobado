@@ -6,8 +6,36 @@ void atender_memoria_cpu(t_log* cpu_logger){
     while (control_key) {
 	    int cod_op = recibir_operacion(socket_memoria);
 	    switch (cod_op) {
-	    case MENSAJE: //M_CPU_RESPUESTA_INSTRUCCION
+	    case M_CPU_RESPUESTA_INSTRUCCION:
 		
+			    t_buffer* buffer = recibir_buffer(socket_memoria);
+				if(buffer == NULL) {
+					printf("Error al recibir el buffer de memoria");
+					exit(-1);
+				}
+													
+				t_instruccion* instruccion = deserializar_instruccion_solicitada(buffer); 
+				
+				if (decode(instruccion)) { //necesitoo traduccion de memoria (es READ o WRITE)
+
+					execute (pid, pc, instruccion, cpu_logger);
+					
+
+					destruir_instruccion(instruccion);
+				}
+				else if (!es_syscall(instruccion)) { // es GOTO o NOOP
+					execute (pid, pc, instruccion, cpu_logger);
+
+
+					destruir_instruccion(instruccion);
+				}
+				else {
+					enviar_instruccion_a_kernel(pid, instruccion);
+
+
+					destruir_instruccion(instruccion);
+				}
+
 		    break;
 	    
 	    case -1:

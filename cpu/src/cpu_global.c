@@ -7,3 +7,7 @@ int socket_cpu = -1;
 int socket_memoria = -1;
 int socket_kernel_dispatch = -1;
 int socket_kernel_interrupt = -1;
+
+
+int pid = 0;
+int pc = 0;

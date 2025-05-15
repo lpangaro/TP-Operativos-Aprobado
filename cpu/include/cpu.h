@@ -61,4 +61,7 @@ void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion);
 
 
 
+extern int pid;
+extern int pc;
+
 #endif

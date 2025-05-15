@@ -8,6 +8,7 @@
  */
 
 
+
 void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
     bool control_key = 1;
     while (control_key) {
@@ -31,15 +32,15 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             case K_CPU_EXEC_PROCESO: 
 
                 t_buffer* buffer = recibir_buffer(socket_kernel_dispatch);
-                int pid = extraer_int_del_buffer(buffer);
-                int pc = extraer_int_del_buffer(buffer);
+                pid = extraer_int_del_buffer(buffer);
+                pc = extraer_int_del_buffer(buffer);
 
                 log_trace(cpu_logger, "PID recibido: %d", pid);
                 log_trace(cpu_logger, "PC recibido: %d", pc);
 
                 // deserializar_pc_pid(buffer, &pc, &pid);
 
-                comenzar_ciclo_instruccion(pid, pc, cpu_logger);
+                fetch(pid, pc, cpu_logger);
             
             break;
             
