@@ -126,17 +126,26 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
     printf("## PID: %d - PC: %d - Paquete enviado a memoria", pid, pc);
     // Recibo la instrucción de memoria
     // t_buffer* buffer2 = crear_buffer(); 
-    int codigo;
-    recv(socket_memoria, &codigo, sizeof(int), MSG_WAITALL);
+    if (socket_memoria <= 0) {
+        log_error(cpu_logger, "Socket de memoria no válido.");
+        exit(-1);
+    }
+    int codigo = recibir_operacion(socket_memoria);
     if(codigo != M_CPU_RESPUESTA_INSTRUCCION) {
         printf("Error al recibir la instrucción de memoria");
+        exit(-1);
     }
+    
     // buffer2->stream = recibir_buffer(socket_memoria); // creo que es mejor de la forma de abajo
     t_buffer* buffer2 = recibir_buffer(socket_memoria);
+    if(buffer2 == NULL) {
+        printf("Error al recibir el buffer de memoria");
+        exit(-1);
+    }
                                                                                // OJO el buffer solo tiene la instruccion el el PID y PC
     t_instruccion* instruccion = deserializar_instruccion_solicitada(buffer2); // buffer: PID | PC | WRITE 0 EJEMPLO_DE_ENUNCIADO
     printf("## PID: %d - PC: %d - Instrucción deserializada", pid, pc);
-    eliminar_buffer(buffer2); // Libero el buffer
+    //eliminar_buffer(buffer2); // Libero el buffer
     printf("## PID: %d - PC: %d - Instrucción recibida de memoria", pid, pc);
     return instruccion;
 }
@@ -149,7 +158,7 @@ t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid) {
 * @brief Deserializa una instrucción recibida en un buffer.
 * @param buffer Puntero al buffer que contiene la instrucción serializada.
 * @return Puntero a la instrucción deserializada.
-*/
+*//*
 t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer) {
     int desplazamiento = 0;
 
@@ -174,8 +183,20 @@ t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer) {
 
     return instruccion_deserializada;
 }
+*/
+t_instruccion* deserializar_instruccion_solicitada(t_buffer* buffer) {
+    t_instruccion* instruccion_deserializada = malloc(sizeof(t_instruccion));
 
+    instruccion_deserializada->operacion = extraer_int_del_buffer(buffer);
+    instruccion_deserializada->cantidad_parametros = extraer_int_del_buffer(buffer);
 
+    instruccion_deserializada->parametros = malloc(instruccion_deserializada->cantidad_parametros * sizeof(char*));
+    for (int i = 0; i < instruccion_deserializada->cantidad_parametros; i++) {
+        instruccion_deserializada->parametros[i] = extraer_string_del_buffer(buffer);
+    }
+
+    return instruccion_deserializada;
+}
 
 void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
     t_buffer* buffer = crear_buffer();

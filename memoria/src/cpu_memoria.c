@@ -70,7 +70,12 @@ void handle_handshake_cpu(int socket) {
 void handle_solicitar_instruccion(int socket_cpu){
     t_buffer* buffer = recibir_buffer(socket_cpu);
 	enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
-    eliminar_buffer(buffer);
+    
+    
+    
+    //creo que hay que dejarlo
+    
+    // eliminar_buffer(buffer);
 
 }
 

@@ -1,4 +1,3 @@
-NOOP
 INIT_PROC proceso1 128
 NOOP
 NOOP
