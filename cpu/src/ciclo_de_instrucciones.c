@@ -9,14 +9,11 @@ int cant_interrupciones;
 * @param pc Program Counter del proceso.
 * @return Puntero a la instrucción obtenida.
 */
-t_instruccion* fetch(int pid, int pc, t_log* cpu_logger) {
-    char* mensaje = string_from_format("## PID: %d - FETCH - Program Counter: %d", pid, pc);
-    log_info(cpu_logger, "%s", mensaje);
+void fetch(t_log* cpu_logger) {
 
-    free(mensaje);
-
+    log_info(cpu_logger, "## PID: %d - FETCH - Program Counter: %d", pid, pc);
+    
     t_buffer* buffer = crear_buffer();
-
     cargar_int_al_buffer(buffer, pc);
     cargar_int_al_buffer(buffer, pid);
     
@@ -36,23 +33,24 @@ t_instruccion* fetch(int pid, int pc, t_log* cpu_logger) {
         
         if (operacion == READ || operacion == WRITE) { //necesitoo traduccion de memoria (es READ o WRITE)
 
-            execute (pid, pc, instruccion, cpu_logger);
-            
+            execute (instruccion, cpu_logger);
+            ejecutar_siguiente_inst(instruccion);
             destruir_instruccion(instruccion);
+            fetch(cpu_logger);
         }
         else if (!es_syscall(instruccion)) { // es GOTO o NOOP
-            execute (pid, pc, instruccion, cpu_logger);
-
-
+            execute (instruccion, cpu_logger);
+            ejecutar_siguiente_inst(instruccion);
             destruir_instruccion(instruccion);
+            fetch(cpu_logger);
         }
         else {
-            enviar_instruccion_a_kernel(pid, instruccion);
-
+            enviar_instruccion_a_kernel(instruccion);
+            ejecutar_siguiente_inst(instruccion);
             destruir_instruccion(instruccion);
+            fetch(cpu_logger);
         }
 
-        return instruccion;
     }
 }
 /*
@@ -67,12 +65,8 @@ bool es_syscall(t_instruccion* instruccion) {
 }
 
 
-void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
+void execute (t_instruccion* instruccion, t_log* cpu_logger){
 
-    if (instruccion->operacion != GOTO){
-        *pc++;
-    }
-    
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
@@ -93,16 +87,17 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
             log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion, tamanio);
             // UPDATE 15-05
             // Envio a Memoria lo que necesito leer
+            
             t_buffer* buffer_rta = crear_buffer();
             cargar_string_al_buffer(buffer_rta, direccion); // Agrego dirección a leer al buffer
             cargar_string_al_buffer(buffer_rta, instruccion->parametros[1]); // Agrego tamaño a leer al buffer
             t_paquete* paquete = crear_paquete(CPU_M_LEER_MEMORIA, buffer_rta);
-            enviar_paquete(paquete, socket);
+            enviar_paquete(paquete, socket_memoria);
  
             // Recibo respuesta de Memoria
-            if(recibir_operacion(socket) == M_CPU_VALOR_LEIDO){
+            if(recibir_operacion(socket_memoria) == M_CPU_VALOR_LEIDO){
 
-                t_buffer* buffer = recibir_buffer(socket);
+                t_buffer* buffer = recibir_buffer(socket_memoria);
                 char* valor_leido = extraer_string_del_buffer(buffer);    
                 eliminar_buffer(buffer);
 
@@ -129,12 +124,12 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
             cargar_string_al_buffer(buffer_rta, direccion); // Agrego dirección a escribir al buffer
             cargar_string_al_buffer(buffer_rta, datos); // Agrego datos a escribir al buffer
             t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
-            enviar_paquete(paquete, socket);
+            enviar_paquete(paquete, socket_memoria);
             
             // Recibo respuesta de Memoria
-            if(recibir_operacion(socket) == M_CPU_CONFIRMACION_ESCRITURA){
+            if(recibir_operacion(socket_memoria) == M_CPU_CONFIRMACION_ESCRITURA){
 
-                t_buffer* buffer = recibir_buffer(socket);
+                t_buffer* buffer = recibir_buffer(socket_memoria);
                 char* valor_leido = extraer_string_del_buffer(buffer);    
                 eliminar_buffer(buffer);
 
@@ -148,7 +143,7 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
 
         case GOTO:{
             int valor = atoi(instruccion->parametros[0]);
-            *pc = valor; //se actualiza el pc por direccion de memoria
+            pc = valor; //se actualiza el pc por direccion de memoria
             
             log_info(cpu_logger, "## PID: %d - Ejecutando: GOTO - %d", pid, valor);
             }
@@ -158,17 +153,24 @@ void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger){
         break;
     }
 
+}
 
+void ejecutar_siguiente_inst(t_instruccion* instruccion){
     if (hay_alguna_interrupcion()){
         //mandar pid y pc actualizado
         t_buffer* buffer_interrupt = crear_buffer();
-        cargar_int_al_buffer(buffer_interrupt, *pc);
+        cargar_int_al_buffer(buffer_interrupt, pc);
         cargar_int_al_buffer(buffer_interrupt, pid);
 
-        crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer_interrupt);
+        t_paquete* paquete = crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer_interrupt);
+
+        enviar_paquete(paquete, socket_kernel_interrupt);
     }
 
-    t_instruccion* proxima_instruccion = fetch(pid, pc, cpu_logger);
+    if (instruccion->operacion != GOTO){
+        pc++;
+    }
+
 }
 
 
@@ -225,7 +227,8 @@ t_instruccion* decode(t_buffer* buffer) {
     return instruccion_deserializada;
 }
 
-void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
+void enviar_instruccion_a_kernel(t_instruccion* instruccion) {
+
     t_buffer* buffer = crear_buffer();
     t_operacion operacion = instruccion->operacion;
 
@@ -233,12 +236,13 @@ void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion) {
     cargar_int_al_buffer(buffer, operacion);
     cargar_int_al_buffer(buffer, instruccion->cantidad_parametros);
 
-    char** parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros);
     for (int i = 0; i < instruccion->cantidad_parametros; i++) {
         cargar_string_al_buffer(buffer, instruccion->parametros[i]);
     }
+    
+    //TODO: Hacer syscalls
+    t_paquete* paquete = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
 
-    t_paquete* paquete = crear_paquete(CPU_K_INIT_PROC, buffer);
     enviar_paquete(paquete, socket_kernel_dispatch);
 }
 

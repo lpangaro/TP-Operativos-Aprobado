@@ -57,6 +57,8 @@ int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
 
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
+
+    atender_memoria_kernel();
 }
 
 

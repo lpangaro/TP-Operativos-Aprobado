@@ -48,16 +48,17 @@ void conectar_memoria(t_log* cpu_logger);
 void conectar_kernel(char* cpu_id, t_log* cpu_logger); 
 
 /* CICLO de INSTRUCCIONES */
-t_instruccion* fetch(int pid, int pc, t_log* cpu_logger);
+void fetch(t_log* cpu_logger);
 //bool decode(t_instruccion* instruccion);
-void execute (int pid, int* pc, t_instruccion* instruccion, t_log* cpu_logger);
-void comenzar_ciclo_instruccion(int pid, int pc, t_log* cpu_logger);
-t_instruccion* solicitar_instruccion_a_memoria(int pc, int pid);
+void execute (t_instruccion* instruccion, t_log* cpu_logger);
+void comenzar_ciclo_instruccion(t_log* cpu_logger);
+t_instruccion* solicitar_instruccion_a_memoria();
 t_instruccion* decode(t_buffer* buffer);
+void ejecutar_siguiente_inst(t_instruccion* instruccion);
 
 bool es_syscall(t_instruccion* instruccion);
 
-void enviar_instruccion_a_kernel(int pid, t_instruccion* instruccion);
+void enviar_instruccion_a_kernel(t_instruccion* instruccion);
 bool hay_alguna_interrupcion(void);
 
 

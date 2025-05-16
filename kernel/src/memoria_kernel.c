@@ -1,5 +1,6 @@
 #include "../include/memoria_kernel.h"
 #include "../include/kernel.h"
+#include "../include/kernel_planificadores.h"
 
 void atender_memoria_kernel() {
     bool control_key = true;

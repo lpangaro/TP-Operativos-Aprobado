@@ -97,7 +97,7 @@ void handle_leer_memoria(int socket){
 
     // Devuelvo lo que leí
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer("Te devuelvo lo leido", buffer_rta);
+    cargar_string_al_buffer(buffer_rta, "Te devuelvo lo leido");
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
     enviar_paquete(paquete, socket);
 
@@ -117,9 +117,10 @@ void handle_escribir_memoria(int socket){
 
     // Envio confirmación a CPU de que escribí
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer("Escribí lo que pediste", buffer_rta);
-    t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
+    cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
+    t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
     enviar_paquete(paquete, socket);
+
             
 }
 

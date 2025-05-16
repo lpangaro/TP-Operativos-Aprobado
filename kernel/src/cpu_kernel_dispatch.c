@@ -12,11 +12,11 @@ void* atender_cpu_kernel_dispatch(void* arg) {
         int cod_op = recibir_operacion(socket_cpu_dispatch);
         switch (cod_op) {
 
-            case CPU_K_HANDSHAKE: {
+             case HANDSHAKE: // Recibo nombre interfaz 
                 t_buffer* b_handshake_recv = recibir_buffer(socket_cpu_dispatch);
                 int hand_recibido = extraer_int_del_buffer(b_handshake_recv);
                 char* cpu_id = extraer_string_del_buffer(b_handshake_recv);
-
+                
                 t_buffer* b_handshake_respuesta = crear_buffer();
 
                 if (hand_recibido == HAND_CPU_KERNEL_DIS) {
@@ -26,24 +26,35 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                     t_cpu* cpu = dictionary_get(cpus, cpu_id);
 
                     if (cpu == NULL) {
+                        // No existe aún, la creamos
                         cpu = malloc(sizeof(t_cpu));
                         cpu->pcb = NULL;
-                        dictionary_put(cpus, cpu_id, cpu);
+                        dictionary_put(cpus, cpu_id, cpu); // Agregamos al diccionario
                     }
 
+                    // Ya sea nueva o existente, actualizamos el socket de dispatch
                     cpu->socket_dispatch = socket_cpu_dispatch;
+
                     cargar_int_al_buffer(b_handshake_respuesta, RESULT_OK);
-                } else {
+                }
+                
+                else {
                     log_error(kernel_logger, "No se pudo completar el HANDSHAKE con la CPU: %s", cpu_id);
                     log_error(kernel_logger, "Valor de HANDSHAKE recibido: %d, se esperaba: %d", hand_recibido, HAND_CPU_KERNEL_DIS);
+                    
                     cargar_int_al_buffer(b_handshake_respuesta, RESULT_ERROR);
                 }
-
+                
+                //Envio la respuesta del HAND
                 t_paquete* paquete = crear_paquete(HANDSHAKE, b_handshake_respuesta);
                 enviar_paquete(paquete, socket_cpu_dispatch);
+
+                //libero memoria
+                //eliminar_buffer(b_handshake_recv);
                 free(cpu_id);
+                
                 break;
-            }
+            
 
             case CPU_K_REPLANIFICAR: {
                 log_info(kernel_logger, "CPU solicitó replanificación (socket %d)", socket_cpu_dispatch);
@@ -52,20 +63,15 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
             case CPU_K_SOLICITAR_IO: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-                int pid = extraer_int_del_buffer(buffer);
-                int tiempo_io = extraer_int_del_buffer(buffer);
-                log_info(kernel_logger, "Proceso %d solicitó IO por %d ms", pid, tiempo_io);
+                log_info(kernel_logger, "Proceso  solicitó IO por ms");
                 eliminar_buffer(buffer);
                 break;
             }
 
             case CPU_K_INIT_PROC: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-                char* archivo = extraer_string_del_buffer(buffer);
-                int tamanio = extraer_int_del_buffer(buffer);
-                log_info(kernel_logger, "Syscall INIT_PROC con archivo: %s, tamaño: %d", archivo, tamanio);
+                log_info(kernel_logger, "Syscall INIT_PROC ");
                 eliminar_buffer(buffer);
-                free(archivo);
                 break;
             }
 

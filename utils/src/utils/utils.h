@@ -94,13 +94,16 @@ typedef enum {
     IO_K_HANDSHAKE,               // Kernel envía su nombre
     IO_K_FINALIZO_IO              // IO informa fin de operación
 } op_code_t;
-
 typedef enum
 {
 	OK, //todo ok
 	MENSAJE,
 	PAQUETE,
     HANDSHAKE,
+	CPU_ID,
+	FIN_IO,
+	SYSCALL_P, //de cpu a kernel
+	
     //------Kernel-Memoria---------
 	CREAR_PROCESO,
     //------Kernel-Cpu---------
