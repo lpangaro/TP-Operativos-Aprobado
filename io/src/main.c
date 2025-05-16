@@ -36,7 +36,7 @@ int main(int argc, char* argv[]) {
     log_info(io_logger, "Nombre de dispositivo a enviar: %s", nombre_dispositivo);
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, nombre_dispositivo); // nombre_dispositivo es un string
-    t_paquete* paquete = crear_paquete(HANDSHAKE, buffer);
+    t_paquete* paquete = crear_paquete(IO_K_HANDSHAKE, buffer);
     enviar_paquete(paquete, socket_kernel);
 
 

@@ -41,6 +41,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
                 // deserializar_pc_pid(buffer, &pc, &pid);
 
                 fetch(pid, pc, cpu_logger); 
+                
             
             break;
             
@@ -83,13 +84,17 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
             }
             break;
 
-            case PAQUETE:
-            log_info(cpu_logger, "Me llegaron los siguientes valores desde %d:\n", socket_kernel_interrupt);
+            case K_CPU_INTERRUPT_PROCESO:
+            t_buffer* buffer = recibir_buffer(socket_kernel_interrupt);
+            interrupt = true;
+            eliminar_buffer(buffer);
             break;
+
             case -1:
             log_error(cpu_logger, "El kernel (%d) se desconecto. Terminando servidor", socket_kernel_interrupt);
             control_key = 0;
             break;
+            
             default:
             log_warning(cpu_logger, "Operacion desconocida de kernel (%d).", socket_kernel_interrupt);
             break;

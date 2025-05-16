@@ -68,7 +68,7 @@ void handle_handshake_cpu(int socket) {
 
 
 void handle_solicitar_instruccion(int socket_cpu){
-    t_buffer* buffer = recibir_buffer(socket_cpu);
+    t_buffer* buffer = recibir_buffer(socket_cpu); //buffer tiene pid y pc
 	enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
     
     
@@ -83,13 +83,44 @@ void handle_acceso_tabla_paginas(int socket){
     // ...
 }
 
+// UPDATE 15-05
 void handle_leer_memoria(int socket){
-    printf("CPU solicita leer memoria!\n");
-    fflush(stdout);
+
+    // Recibo mensaje de CPU 
+    t_buffer* buffer = recibir_buffer(socket);
+    char* direccion = extraer_string_del_buffer(buffer);
+    char* size = extraer_string_del_buffer(buffer);
+
+    eliminar_buffer(buffer);
+
+    // PENDIENTE LEER
+
+    // Devuelvo lo que leí
+    t_buffer* buffer_rta = crear_buffer();
+    cargar_string_al_buffer("Te devuelvo lo leido", buffer_rta);
+    t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
+    enviar_paquete(paquete, socket);
+
 }
 
+// UPDATE 15-05
 void handle_escribir_memoria(int socket){
-    // ...
+
+    // Recibo mensaje de CPU 
+    t_buffer* buffer = recibir_buffer(socket);
+    char* direccion = extraer_string_del_buffer(buffer);
+    char* datos = extraer_string_del_buffer(buffer);
+
+    eliminar_buffer(buffer);
+    
+    // PENDIENTE ESCRIBIR
+
+    // Envio confirmación a CPU de que escribí
+    t_buffer* buffer_rta = crear_buffer();
+    cargar_string_al_buffer("Escribí lo que pediste", buffer_rta);
+    t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
+    enviar_paquete(paquete, socket);
+            
 }
 
 void handle_leer_pagina_completa(int socket){

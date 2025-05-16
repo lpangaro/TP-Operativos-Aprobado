@@ -8,6 +8,6 @@ int socket_memoria = -1;
 int socket_kernel_dispatch = -1;
 int socket_kernel_interrupt = -1;
 
-
+bool interrupt = false;
 int pid = 0;
 int pc = 0;

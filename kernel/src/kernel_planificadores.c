@@ -57,24 +57,6 @@ int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
 
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
-
-    int operacion = recibir_operacion(socket_memoria);
-
-    switch (operacion) {
-        case M_K_INIT_PROCESO_OK:
-            log_info(kernel_logger, "Memoria aceptó la creación del proceso");
-            mover_a_ready();
-            despachar_a_cpu();
-            return 1;
-
-        case M_K_RESPUESTA_ERROR:
-            log_warning(kernel_logger, "Memoria rechazó la creación del proceso");
-            return -1;
-
-        default:
-            log_error(kernel_logger, "Respuesta inesperada de Memoria: %d", operacion);
-            return -1;
-    }
 }
 
 

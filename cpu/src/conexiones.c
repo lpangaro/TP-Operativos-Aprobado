@@ -11,7 +11,7 @@ void conexiones(char* cpu_id, t_log* cpu_logger) {
     conectar_kernel(cpu_id, cpu_logger);
     
     atender_kernel(cpu_logger);
-    atender_memoria(cpu_logger);
+    //atender_memoria(cpu_logger);
 }
 
 /**
@@ -89,21 +89,7 @@ void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPAT
     }
     
     pthread_detach(hilo_cpu_dispatch);
-    pthread_detach(hilo_cpu_interrupt);
-}
-
-/**
-* @fn    atender_memoria
-* @brief Crea un hilo para atender los mensajes de memoria.
-*/
-void atender_memoria(t_log* cpu_logger) { //Atiendo los mensajes de memoria (como cliente)
-    pthread_t hilo_memoria;
-
-    if(pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_cpu,NULL) != 0){
-        log_error(cpu_logger, "ERROR al crear el hilo con la memoria");
-    }
-
-    pthread_join(hilo_memoria, NULL);
+    pthread_join(hilo_cpu_interrupt, NULL);
 }
 
 

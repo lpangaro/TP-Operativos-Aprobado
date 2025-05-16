@@ -15,7 +15,7 @@ void* atender_io_kernel(void* arg){
         int cod_op = recibir_operacion(socket);
 
         switch (cod_op) {
-            case HANDSHAKE: { 
+            case IO_K_HANDSHAKE: { 
                 // Recibo nombre interfaz mediante handshake       
                 t_buffer* buffer = recibir_buffer(socket);
                 char* nombre_io = extraer_string_del_buffer(buffer);
@@ -37,7 +37,7 @@ void* atender_io_kernel(void* arg){
 
                 break;
             }
-            case FIN_IO: {
+            case IO_K_FINALIZO_IO: {
                 t_buffer* buffer = recibir_buffer(socket);
                 atender_fin_io(socket); //Solo atiendo la finalizacion
                 free(buffer);

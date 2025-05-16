@@ -101,10 +101,6 @@ typedef enum
 	MENSAJE,
 	PAQUETE,
     HANDSHAKE,
-	CPU_ID,
-	FIN_IO,
-	SYSCALL_P, //de cpu a kernel
-	
     //------Kernel-Memoria---------
 	CREAR_PROCESO,
     //------Kernel-Cpu---------

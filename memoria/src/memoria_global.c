@@ -53,16 +53,13 @@ void* handle_connection(void* arg) {
 
 //____________________________para memoria__________________________________//
 void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
-{
-    printf("\nSerializando instrucción: %d\n", instruccion->operacion);
-    
+{    
 /////////Quizas podriamos pensar en poner un pc /ṕid...
     cargar_int_al_buffer(buffer, instruccion->operacion); 
     cargar_int_al_buffer(buffer, instruccion->cantidad_parametros); 
     
     char** parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros); // para el caso de INIT_PROC o IO que tienn dos parametros
     for (int i = 0; i < instruccion->cantidad_parametros; i++) {
-        printf("Serializando parámetro %d: %s\n", i, instruccion->parametros[i]);
         cargar_string_al_buffer(buffer, instruccion->parametros[i]);
     }
 
@@ -278,41 +275,12 @@ t_list* obtener_instrucciones_proceso(int pid_enviado)
 
 
 // el buffer tiene que tener el PID y el PC
+// cambiar nombre por enviar_pid_pc
 void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
 {   
     
-    /*int desplazamiento = 0;
-    int pc;
-    memcpy(&pc, buffer->stream, sizeof(int)); //Deserilizo el PC
-    desplazamiento += sizeof(int);   // 
-    int pid; 
-    memcpy(&pid, buffer->stream + desplazamiento, sizeof(int));  
-    */
-
     int pc = extraer_int_del_buffer(buffer);
     int pid = extraer_int_del_buffer(buffer);
-    printf("PC: %d\n", pc);
-    printf("PID: %d\n", pid);
-    
-    //creo una lista de instrucciones asociada al PID
-    printf("ANTES DE OBTENER LAS INSTRUCCIONES\n");
-    // t_instruccion* instruccion_a_enviar = obtener_instrucciones_proceso(pid);
-
-    // if(instruccion_a_enviar == NULL)
-    // {
-    //     log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
-    //     return;
-    // }
-    
-    // if(pc < 0 || pc >= (list_size(instruccion_a_enviar))){
-        
-    //     log_error(memoria_logger, "Error: program_counter fuera de rango.");
-    //     return;
-    // } 
-    
-    
-    
-    
     
     t_list* lista_instrucciones = obtener_instrucciones_proceso(pid);
     
@@ -330,11 +298,6 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
     t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc);
     
     
-    printf("Instruccion: %d \n", instruccion_enviar -> operacion);
-    printf(" | Parámetros: ");
-    for (int k = 0; k < instruccion_enviar->cantidad_parametros; k++) {
-        printf("%s ", instruccion_enviar->parametros[k]);
-    }
     // Obtiene la instrucción en la posición pc
     // t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
     
