@@ -57,7 +57,7 @@ void* atender_cpu_kernel_interrupt(void* arg) {
 
                 break;
             case -1:
-                log_error(kernel_logger, "El CPU se desconecto. Terminando servidor");
+                log_warning(kernel_logger, "El CPU se desconecto");
                 control_key = 0;
                 break;
             default:

@@ -21,7 +21,6 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
                 if (hand_recibido == HAND_CPU_KERNEL_DIS) {
                     log_info(kernel_logger, "HANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
-                    log_debug(kernel_logger, "VALOR DEL SOCKET CPU DISPATCH: %d", socket_cpu_dispatch);
 
                     t_cpu* cpu = dictionary_get(cpus, cpu_id);
 
@@ -97,7 +96,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             }
 
             case -1:
-                log_error(kernel_logger, "El CPU (socket %d) se desconectó.", socket_cpu_dispatch);
+                log_warning(kernel_logger, "El CPU (socket %d) se desconectó.", socket_cpu_dispatch);
                 control_key = false;
                 break;
 

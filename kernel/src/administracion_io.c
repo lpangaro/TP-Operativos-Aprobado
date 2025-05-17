@@ -145,7 +145,7 @@ void atender_desconexion_io(int socket) {
     char* nombre_io = strdup(dispositivo->nombre_io); // Necesario fuera del mutex
     t_pcb_io* pcb_io = dispositivo->pcb_io;
 
-    log_error(kernel_logger, "Un dispositivo IO (%s) se desconectó", dispositivo->nombre_io);
+    log_warning(kernel_logger, "Un dispositivo IO (%s) se desconectó", dispositivo->nombre_io);
 
     if (pcb_io != NULL) {
         //Si dispositivo estaba ejecutando un proceso => lo mando a EXIT

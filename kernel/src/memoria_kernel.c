@@ -10,6 +10,9 @@ void atender_memoria_kernel() {
         switch (cod_op) {
 
             case M_K_INIT_PROCESO_OK:
+                t_buffer* buffer = recibir_buffer(socket_memoria);
+                eliminar_buffer(buffer);
+
                 log_info(kernel_logger, "Memoria aceptó la creación del proceso");
                 mover_a_ready();
                 despachar_a_cpu();
@@ -40,7 +43,7 @@ void atender_memoria_kernel() {
                 break;
 				
             case -1:
-                log_error(kernel_logger, "La memoria se desconectó. Terminando servidor.");
+                log_warning(kernel_logger, "La memoria se desconectó");
                 control_key = false;
                 break;
 

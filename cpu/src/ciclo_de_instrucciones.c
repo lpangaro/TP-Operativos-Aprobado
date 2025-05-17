@@ -241,7 +241,7 @@ void enviar_instruccion_a_kernel(t_instruccion* instruccion) {
     }
     
     //TODO: Hacer syscalls
-    t_paquete* paquete = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
+    t_paquete* paquete = crear_paquete(CPU_K_INIT_PROC, buffer);
 
     enviar_paquete(paquete, socket_kernel_dispatch);
 }

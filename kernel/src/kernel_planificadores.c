@@ -3,19 +3,14 @@
 #include <commons/collections/dictionary.h>
 #include <commons/collections/list.h>
 #include <commons/temporal.h>
-#include <semaphore.h>
 
-// Estructuras y variables externas
+// Mutex
 pthread_mutex_t mutex_planificacion;
 pthread_mutex_t mutex_proceso_en_ejecucion;
 
-sem_t sem_multiprogramacion;
-sem_t sem_new;
-sem_t sem_ready;
-
+// Estructuras
 t_pcb* proceso_en_ejecucion = NULL;
 
-// Función auxiliar para obtener el timestamp actual
 static time_t obtener_timestamp_actual() {
     char* timestamp = temporal_get_string_time("%s");
     time_t t = (time_t)atoi(timestamp);
@@ -23,26 +18,22 @@ static time_t obtener_timestamp_actual() {
     return t;
 }
 
-// Crea y planifica el primer proceso
 void init_primer_proceso(char* nombre_archivo, char* size) {
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
-    
-    int pid = 1;  // OJOTA! deberia ser siempre 1?
+
+    int pid = 1;
     int tamanio = atoi(size);
     t_pcb* pcb = crear_pcb(pid, nombre_archivo, tamanio);
     agregar_a_new(pcb);
-    
-    int response = init_proceso_memoria(pid, nombre_archivo, size); //tambien le mando el pid
+
+    int response = init_proceso_memoria(pid, nombre_archivo, size);
     if (response < 0) {
         log_error(kernel_logger, "No se puede inicializar primer proceso");
         abort();
     }
-
 }
 
-// Petición a Memoria para inicializar un proceso.
-// Retorna 1 si hay espacio en memoria, -1 en caso contrario.
 int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     if (socket_memoria == -1) {
@@ -58,11 +49,12 @@ int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
 
-    atender_memoria_kernel();
+    pthread_t hilo_memoria;
+    pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_kernel, NULL);
+
+    return 1;
 }
 
-
-// Crea un PCB nuevo
 t_pcb* crear_pcb(int pid, char* archivo, int tamanio) {
     t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
     if (!nuevo_pcb) {
@@ -88,7 +80,6 @@ t_pcb* crear_pcb(int pid, char* archivo, int tamanio) {
     return nuevo_pcb;
 }
 
-// Agrega un proceso a la cola NEW
 void agregar_a_new(t_pcb* pcb) {
     pthread_mutex_lock(&mutex_cola_new);
     queue_push(cola_new, pcb);
@@ -99,7 +90,6 @@ void agregar_a_new(t_pcb* pcb) {
     log_info(kernel_logger, "## (%d) Proceso agregado a cola NEW", pcb->PID);
 }
 
-// Selecciona el siguiente proceso con FIFO
 t_pcb* siguiente_fifo() {
     pthread_mutex_lock(&mutex_cola_ready);
     t_pcb* pcb = queue_pop(cola_ready);
@@ -107,7 +97,6 @@ t_pcb* siguiente_fifo() {
     return pcb;
 }
 
-// Selecciona el siguiente proceso con SJF
 t_pcb* siguiente_sjf() {
     pthread_mutex_lock(&mutex_cola_ready);
     t_list* lista_ready = list_create();
@@ -131,7 +120,6 @@ t_pcb* siguiente_sjf() {
     }
 
     list_remove_element(lista_ready, mejor);
-
     for (int i = 0; i < list_size(lista_ready); i++) {
         t_pcb* resto = list_get(lista_ready, i);
         queue_push(cola_ready, resto);
@@ -143,7 +131,6 @@ t_pcb* siguiente_sjf() {
     return mejor;
 }
 
-// Devuelve el próximo proceso según el algoritmo configurado
 t_pcb* obtener_siguiente_ready() {
     if (strcmp(ALGORITMO_CORTO_PLAZO, "FIFO") == 0)
         return siguiente_fifo();
@@ -155,52 +142,38 @@ t_pcb* obtener_siguiente_ready() {
     }
 }
 
-// Planificador de largo plazo
-void planificador_largo_plazo() {
-    while (1) {
-        pthread_mutex_lock(&mutex_cola_new);
-        bool hay_procesos = !queue_is_empty(cola_new);
-        pthread_mutex_unlock(&mutex_cola_new);
-
-        if (hay_procesos) {
-            pthread_mutex_lock(&mutex_cola_new);
-            t_pcb* pcb = queue_pop(cola_new);
-            pthread_mutex_unlock(&mutex_cola_new);
-
-            if (pcb)
-                sem_post(&sem_new);
-        }
-        sleep(1);
-    }
-}
-
-// Ciclo de vida de un proceso (pasa de NEW a READY)
 void mover_a_ready() {
 
+    pthread_mutex_lock(&mutex_cola_new);
     t_pcb* pcb = queue_pop(cola_new);
+    pthread_mutex_unlock(&mutex_cola_new);
 
-
-    if (pcb == NULL) {
+    if (!pcb) {
         log_error(kernel_logger, "Error: cola NEW vacía al intentar mover a READY");
         exit(EXIT_FAILURE);
     }
 
+    pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, pcb);
+    pthread_mutex_unlock(&mutex_cola_ready);
 
     pcb->estado_actual = READY;
     pcb->ME[READY]++;
     pcb->MT[READY] = obtener_timestamp_actual();
 
     log_info(kernel_logger, "PID %d - Estado anterior: NEW - Estado actual: READY", pcb->PID);
-
 }
 
-void despachar_a_cpu() {
-    
-    if (queue_is_empty(cola_ready)) return; // Si no hay procesos listos, salimos
 
-    // Obtenemos el PCB de la cola ready
+void despachar_a_cpu() {
+    pthread_mutex_lock(&mutex_cola_ready);
+    if (queue_is_empty(cola_ready)) {
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return;
+    }
+
     t_pcb* pcb = queue_pop(cola_ready);
+    pthread_mutex_unlock(&mutex_cola_ready);
 
     int socket_libre = -1;
     t_cpu* cpu_libre = NULL;
@@ -213,18 +186,20 @@ void despachar_a_cpu() {
         }
     }
 
+    pthread_mutex_lock(&mutex_cpus);
     dictionary_iterator(cpus, buscar_cpu_libre);
+    pthread_mutex_unlock(&mutex_cpus);
 
     if (socket_libre == -1 || cpu_libre == NULL) {
         log_info(kernel_logger, "No hay CPU libre, reinsertando PID %d en cola READY", pcb->PID);
+        pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
         return;
     }
 
-    // Asociar PCB con CPU
     cpu_libre->pcb = pcb;
 
-    // Cambiar estado del proceso a EXEC y registrar métricas
     pcb->estado_actual = EXEC;
     pcb->ME[EXEC]++;
     pcb->MT[EXEC] = obtener_timestamp_actual();
@@ -235,36 +210,28 @@ void despachar_a_cpu() {
 
     log_info(kernel_logger, "PID %d - Estado anterior: READY - Estado actual: EXEC", pcb->PID);
     log_info(kernel_logger, "Se envió el proceso %d a la CPU con socket %d", pcb->PID, socket_libre);
-
 }
 
-
-// Envía solo PID y PC a la CPU
 void enviar_peticion_cpu(int socket, int PID, int PC) {
-    // Crea un paquete con el PID que quieres enviar a la CPU
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, PID);
     cargar_int_al_buffer(buffer, PC);
 
     t_paquete* paquete = crear_paquete(K_CPU_EXEC_PROCESO, buffer);
     enviar_paquete(paquete, socket);
-
 }
 
-// Actualiza la estimación de ráfaga para SJF
 void actualizar_estimacion(t_pcb* pcb, int tiempo_real) {
     double anterior = pcb->estimacion_actual;
     pcb->estimacion_actual = ALFA * tiempo_real + (1 - ALFA) * anterior;
     log_info(kernel_logger, "PID %d - Estimación actualizada: %.2f → %.2f", pcb->PID, anterior, pcb->estimacion_actual);
 }
 
-// Maneja la syscall INIT_PROCESS
 void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
     t_pcb* nuevo_pcb = crear_pcb(pid, archivo, tamanio);
     agregar_a_new(nuevo_pcb);
 }
 
-// Finaliza un proceso y libera sus recursos
 void finalizar_proceso(t_pcb* pcb) {
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pcb->PID);
