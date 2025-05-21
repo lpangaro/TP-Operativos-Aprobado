@@ -54,7 +54,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger);
 void comenzar_ciclo_instruccion(t_log* cpu_logger);
 t_instruccion* solicitar_instruccion_a_memoria();
 t_instruccion* decode(t_buffer* buffer);
-void check_interrupt(t_instruccion* instruccion);
+void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger);
 
 bool es_syscall(t_instruccion* instruccion);
 

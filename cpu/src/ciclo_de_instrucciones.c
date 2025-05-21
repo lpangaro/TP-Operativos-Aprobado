@@ -35,21 +35,21 @@ void fetch(t_log* cpu_logger) {
         
         if (operacion == READ || operacion == WRITE) { //necesito traduccion de memoria (es READ o WRITE)
             execute (instruccion, cpu_logger);
-            check_interrupt(instruccion);
+            check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
             fetch(cpu_logger);
         }
 
         else if (!es_syscall(instruccion)) { // es GOTO o NOOP
             execute (instruccion, cpu_logger);
-            check_interrupt(instruccion);
+            check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
             fetch(cpu_logger);
         }
 
         else { // es una SYSCALL
             int fin_del_archivo = enviar_instruccion_a_kernel(instruccion);
-            check_interrupt(instruccion);
+            check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
             if(!fin_del_archivo) { //si la instruccion envaida no es EXIT
                 fetch(cpu_logger);
@@ -152,8 +152,9 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
 
 }
 
-void check_interrupt(t_instruccion* instruccion){ //TODO: evaluar si el incremento de pc se puede hacer por fuera, asi me evito pasarle la instruccion por parametro
+void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){ //TODO: evaluar si el incremento de pc se puede hacer por fuera, asi me evito pasarle la instruccion por parametro
     if (hay_alguna_interrupcion()){
+        log_info(cpu_logger, "## LLega interrupcion al puerto interrupt");
         //mandar pid y pc actualizado
         t_buffer* buffer_interrupt = crear_buffer();
         cargar_int_al_buffer(buffer_interrupt, pc);
