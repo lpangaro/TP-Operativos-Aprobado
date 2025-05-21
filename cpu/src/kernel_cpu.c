@@ -38,15 +38,8 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
                 log_trace(cpu_logger, "PID recibido: %d", pid);
                 log_trace(cpu_logger, "PC recibido: %d", pc);
 
-                // deserializar_pc_pid(buffer, &pc, &pid);
-
                 fetch(cpu_logger); 
-                
-            
-            break;
-            
-            case PAQUETE:
-            log_info(cpu_logger, "Me llegaron los siguientes valores desde %d:\n", socket_kernel_dispatch);
+                            
             break;
             
             case -1:

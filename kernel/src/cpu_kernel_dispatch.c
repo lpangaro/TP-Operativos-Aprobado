@@ -62,32 +62,51 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
             case CPU_K_SOLICITAR_IO: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-                log_info(kernel_logger, "Proceso  solicitó IO por ms");
+                
+                int pid = extraer_int_del_buffer(buffer);
+                char* dispositivo = extraer_string_del_buffer(buffer);
+                int tiempo = atoi(extraer_string_del_buffer(buffer));
+                
+                log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
+                log_trace(kernel_logger, "Proceso %d solicitó IO por %d ms", pid, tiempo);
                 eliminar_buffer(buffer);
+                free(dispositivo);
                 break;
             }
 
             case CPU_K_INIT_PROC: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-                log_info(kernel_logger, "Syscall INIT_PROC ");
+                
+                int pid = extraer_int_del_buffer(buffer);
+                char* archivo = extraer_string_del_buffer(buffer);
+                int tamanio = atoi(extraer_string_del_buffer(buffer));
+                
+                log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
+                log_trace(kernel_logger, "Syscall INIT_PROC %s - tamanio: %d", archivo, tamanio);
                 eliminar_buffer(buffer);
+                free(archivo);
                 break;
             }
 
             case CPU_K_DUMP_MEMORY: {
-                log_info(kernel_logger, "Syscall DUMP_MEMORY recibida desde CPU (socket %d)", socket_cpu_dispatch);
+                t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
+
+                int pid = extraer_int_del_buffer(buffer);
+
+                log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
+                log_trace(kernel_logger, "Syscall DUMP_MEMORY recibida desde CPU (socket %d)", socket_cpu_dispatch);
                 break;
             }
 
             case CPU_K_EXIT: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
-                log_info(kernel_logger, "Proceso %d finalizó por syscall EXIT", pid);
+                log_info(kernel_logger, "## PID: %d - Solicitó syscall: EXIT", pid);
                 eliminar_buffer(buffer);
                 break;
             }
 
-            case CPU_K_SYSCALL_ERROR: {
+            case CPU_K_SYSCALL_ERROR: { //TODO: este caso no tiene sentido porque desde cpu solo se envia si es uno de los casos anteriores
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
                 log_error(kernel_logger, "Proceso %d generó error de syscall. Se enviará a EXIT.", pid);

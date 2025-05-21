@@ -29,7 +29,7 @@ void* handle_connection(void* arg) {
         manejar_operacion_cpu(operacion, client_socket);
         
         while(true) {
-            log_debug(memoria_logger, "Mandó un mensaje una CPU");
+            // log_debug(memoria_logger, "Mandó un mensaje una CPU");
 
             int bytes = recv(client_socket, &operacion, sizeof(op_code_t), 0);
             if (bytes <= 0) {
@@ -66,71 +66,8 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
     free(parametros); 
 }
 
-//                                         INIT_PROC34         17
-/*
-void leerInstruccionesDesdeArchivo(char *nombre_archivo,int pid_asociado){
 
-    char* path = string_new();
-    string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo); //crea la ruta 
-    FILE* nuevo_archivo = fopen(path, "r"); ///home/utnso/tp-2025-1c-Grupo-Operativos-/scripts/INIT_PROC34
-
-    if(nuevo_archivo == NULL)
-    {
-        log_error(memoria_logger,"error al abrir el archivo");
-        return;
-    }
-    
-    int contador_instrucciones = 0;
-    fseek(nuevo_archivo, 0, SEEK_SET);
-
-    t_instrucciones_proceso *instrucciones_pid = malloc(sizeof(t_instrucciones_proceso));
-    instrucciones_pid -> lista_instrucciones = list_create();
-
-    char * linea = malloc(100); // Espacio suficiente para las instrucciones
-    char* contenido;
-    
-
-    while(fgets(linea, 100, nuevo_archivo) != NULL)
-    {   
-        size_t len = strlen(linea);
-        t_instruccion* instruccion = malloc(sizeof(t_instruccion));        
-        if(len > 0 && linea[len -1] == '\n')
-        {
-            linea[len - 1] = '\0';
-        } 
-        log_info(memoria_logger, "Línea original: %s", linea);
-
-        contenido = strtok(linea, " ");
-        instruccion->operacion = obtener_operacion_cpu(contenido);
-        instruccion->cantidad_parametros = get_cant_parametros(instruccion->operacion);
-        instruccion->parametros = malloc(sizeof(char*)*(instruccion->cantidad_parametros));
-
-        log_info(memoria_logger, "Instruccion leida de archivo: %d - Cantidad de paramentros: %d\n", instruccion->operacion, instruccion->cantidad_parametros);
-       
-        for(int i = 0; i < instruccion->cantidad_parametros; i++) {
-            contenido = strtok(NULL, " ");
-            if (contenido == NULL) {
-                log_error(memoria_logger, "Error: faltan parámetros para la instrucción.");
-                break; 
-            }
-            instruccion->parametros[i] = strdup(contenido);
-        }
-        
-        list_add(instrucciones_pid -> lista_instrucciones, instruccion);
-        contador_instrucciones++;
-    }
-
-    fclose(nuevo_archivo);
-
-    instrucciones_pid -> pid = pid_asociado;
-
-    list_add(lista_instrucciones_globales, instrucciones_pid);
-
-    free(linea);
-    free(path);
-} */
-
-void leerInstruccionesDesdeArchivo(char *nombre_archivo, int pid_asociado) {
+void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
     char* path = string_new();
     string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
     FILE* nuevo_archivo = fopen(path, "r");
@@ -159,7 +96,7 @@ void leerInstruccionesDesdeArchivo(char *nombre_archivo, int pid_asociado) {
             linea[len - 1] = '\0';
         }
 
-        log_info(memoria_logger, "Línea original: %s", linea);
+        log_debug(memoria_logger, "Línea original: %s", linea);
 
         char* contenido = strtok(linea, " ");
         if (contenido == NULL) {
@@ -225,7 +162,7 @@ t_operacion obtener_operacion_cpu(const char *operacion) {
         return INIT_PROC;
     }
     if (strcmp(operacion, "DUMP_MEMORY") == 0) {
-        return MEMORY_DUMP;
+        return DUMP_MEMORY;
     }
     if (strcmp(operacion, "EXIT") == 0) {
         return EXIT;
@@ -238,7 +175,7 @@ int get_cant_parametros(t_operacion identificador)
     int cant_parametros = 0;
     switch (identificador)
     {
-        case NOOP: case MEMORY_DUMP: case EXIT:
+        case NOOP: case DUMP_MEMORY: case EXIT:
             return 0;
         break;
 
@@ -276,6 +213,7 @@ t_list* obtener_instrucciones_proceso(int pid_enviado)
 
 // el buffer tiene que tener el PID y el PC
 // cambiar nombre por enviar_pid_pc
+/*
 void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
 {   
     
@@ -299,32 +237,13 @@ void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
     
     
     // Obtiene la instrucción en la posición pc
-    // t_instruccion* instruccion_enviar = list_get(instruccion_a_enviar, pc);
     
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); //le podriamos pasar el pid y pc para que lo serialice tambiemn
     
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, *socket_cpu);
-    printf("Instrucción enviada a la CPU bajo el socket %d\n", *socket_cpu);
-    //free(instruccion_enviar);
+    free(instruccion_enviar);
 
 }
-
-
-// t_instruccion* obtener_instrucciones_proceso(int pid_enviado)
-// { 
-//     t_list* instrucciones_asociado_pid = list_create();
-
-//     for(int i=0; i<(list_size(lista_instrucciones_globales)); i++)
-//     {
-//         t_instrucciones_proceso* instrucciones_asociado_pid = list_get(lista_instrucciones_globales, i);
-//         if(instrucciones_asociado_pid -> pid == pid_enviado)
-//         {
-//             return instrucciones_asociado_pid;
-//         }
-//     }
-
-//     return NULL;
-// }
-
+*/

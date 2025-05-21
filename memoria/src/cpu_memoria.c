@@ -69,14 +69,33 @@ void handle_handshake_cpu(int socket) {
 
 void handle_solicitar_instruccion(int socket_cpu){
     t_buffer* buffer = recibir_buffer(socket_cpu); //buffer tiene pid y pc
-	enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
     
+    int pc = extraer_int_del_buffer(buffer);
+    int pid = extraer_int_del_buffer(buffer);
     
+    t_list* lista_instrucciones = obtener_instrucciones_proceso(pid);
     
-    //creo que hay que dejarlo
+    if(lista_instrucciones == NULL)
+    {
+        log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
+        return;
+    }
     
-    // eliminar_buffer(buffer);
-
+    if(pc < 0 || pc >= list_size(lista_instrucciones)){
+        log_error(memoria_logger, "Error: program_counter fuera de rango.");
+        return;
+    }
+    
+    t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc); //Obtiene la instruccion de la psosicion pc
+        
+    t_buffer* buffer_instruccion = crear_buffer();
+    serializar_instruccion(instruccion_enviar, buffer_instruccion); 
+    
+    t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
+    enviar_paquete(paquete, socket_cpu);
+    eliminar_buffer(buffer);
+    free(instruccion_enviar);
+    // free(lista_instrucciones);
 }
 
 void handle_acceso_tabla_paginas(int socket){

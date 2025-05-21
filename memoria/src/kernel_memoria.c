@@ -79,29 +79,12 @@ void handle_init_proceso(int socket) {
     t_buffer* buffer = recibir_buffer(socket);
     
     char* nombre_archivo = extraer_string_del_buffer(buffer);
-    printf("%s", nombre_archivo);
     char* size = extraer_string_del_buffer(buffer);
     int pid = extraer_int_del_buffer(buffer);
-    printf("El pid extraido es PID: %d\n", pid);
-    
-    leerInstruccionesDesdeArchivo(nombre_archivo, pid);
 
+    leer_instrucciones_desde_archivo(nombre_archivo, pid);
 
-
-
-
-
-    imprimir_instrucciones();
-
-
-
-
-
-
-
-
-
-
+    // imprimir_instrucciones();  //borrar la funcion si no la vamos a usar mas
 
     // Envio respuesta a Kernel
     t_buffer* buffer_rta = crear_buffer();
