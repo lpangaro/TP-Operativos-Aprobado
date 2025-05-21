@@ -134,7 +134,7 @@ typedef enum {
 	IO,
 	EXIT,
 	INIT_PROC,
-	MEMORY_DUMP,
+	DUMP_MEMORY,
 	ACAROMPE
 } t_operacion; // Operacion de instruccion.
 /**

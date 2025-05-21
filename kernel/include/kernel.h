@@ -44,6 +44,12 @@ extern int colas_sizes[NUM_ESTADOS]; // tamaño de cada cola (cantidad de proces
 
 // ESTRUCTURAS DE DATOS /
 
+typedef struct {
+    int socket_dispatch;
+    int socket_interrupt;
+    t_pcb* pcb;  // El proceso que está siendo ejecutado por la CPU
+} t_cpu;
+
 extern t_dictionary* dispositivos; //key: socket
 extern t_dictionary* ios; //key: nombre
 typedef struct {
@@ -60,6 +66,8 @@ typedef struct {
     t_queue* procesos;
     int conectados;
 } t_io;
+
+
 
 // Colas
 extern t_queue* cola_new;
@@ -78,11 +86,7 @@ extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
 
 extern t_dictionary * cpus; 
 
-typedef struct {
-    int socket_dispatch;
-    int socket_interrupt;
-    t_pcb* pcb;  // El proceso que está siendo ejecutado por la CPU
-} t_cpu;
+
 
 // VARIABLES GLOBALES /
 extern t_log* kernel_logger;

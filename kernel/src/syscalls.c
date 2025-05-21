@@ -1,44 +1,116 @@
 #include "../include/kernel.h"
-#include "administracion_io.h"
+#include "syscalls.h"
 
-// Semáforos para sincronización
-pthread_mutex_t mutex_dispositivos = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
 
-// Crea un proceso de prueba
-t_pcb* proceso_de_cpu(int cpu_id) {
-    pthread_mutex_lock(&mutex_cola_ready);
-    if (cola_ready == NULL)
-        cola_ready = queue_create();
-    pthread_mutex_unlock(&mutex_cola_ready);
 
-    t_pcb* pcb = malloc(sizeof(t_pcb));
-    pcb->PID = cpu_id;
-    pcb->estado_actual = EXEC;
-    return pcb;
+void syscall_exit(int pid){
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: EXIT", pid);
+
+    t_cpu* cpu_encontrada = NULL;
+
+    void buscar_cpu_por_pid(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*)value;
+        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
+            cpu_encontrada = cpu;
+        }
+    }
+
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
+
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        return;
+    }
+
+    cpu_encontrada->pcb->estado_actual = EXIT;
+    cpu_encontrada->pcb = NULL;
+
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, pid);
+    t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
+    enviar_paquete(paquete, socket_memoria);
 }
 
-void simular_llamada_syscall_io(int cpu_id, char* nombre_io) {
-    t_pcb* pcb_prueba = proceso_de_cpu(cpu_id);
 
-    // Simulo una syscall IO válida de 10 segundos
-    syscall_io(nombre_io, 10000, pcb_prueba);
+void syscall_init_proc(int pid, char* archivo, int tamanio){
+    
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
+    
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, pid);
+    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
+    enviar_paquete(paquete, socket_memoria);
 }
+
+
+void syscall_dump_memory(int pid){
+
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
+    
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, pid);
+    t_paquete* paquete = crear_paquete(K_M_MEMORY_DUMP, buffer);
+    enviar_paquete(paquete, socket_memoria);
+}
+
+void syscall_error(int pid){
+    
+    log_error(kernel_logger, "Proceso %d generó error de syscall. Se enviará a EXIT.", pid);
+
+    t_cpu* cpu_encontrada = NULL;
+
+    void buscar_cpu_por_pid(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*)value;
+        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
+            cpu_encontrada = cpu;
+        }
+    }
+
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
+
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        return;
+    }
+
+    t_pcb* pcb = cpu_encontrada->pcb;
+    
+    cpu_encontrada->pcb = NULL;
+    cpu_encontrada->pcb->estado_actual = EXIT;
+
+}
+
 
 //------------------------------------------------Entrada Salida-------------------------------------------------
 
 /* Kernel deberá conocer todos los módulos de IO conectados,
    qué procesos están ejecutando IO en cada módulo y todos los procesos que están esperando una IO determinada. */
 
-void syscall_io(char* nombre_io, int tiempo, t_pcb* pcb) {
+// Semáforos para sincronización
+pthread_mutex_t mutex_dispositivos = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
+
+void syscall_io(char* nombre_io, int tiempo, int pid) {
+
     t_pcb_io* pcb_io = malloc(sizeof(t_pcb_io));
+    t_pcb* pcb = NULL;
+
+
+    void buscar_pcb_por_pid(char* key, void* value) {
+        t_cpu* cpu = (t_cpu*)value;
+        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
+            pcb = cpu->pcb;
+        }
+    }
+
+    dictionary_iterator(cpus, buscar_pcb_por_pid);
 
     if (pcb_io == NULL) {
         log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
         return;
     }
 
-    log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pcb->PID);
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pcb->PID);
 
     pthread_mutex_lock(&mutex_ios);
     // Verifico que exista el io
@@ -80,14 +152,16 @@ void ejecutar_siguiente(char* nombre_io) {
 
     //Busco un dispositivo libre
     int socket_libre = -1;
+
+    pthread_mutex_lock(&mutex_dispositivos);
+
     void buscar_libre(char* key, void* value) {
-        t_dispositivo_io* disp = (t_dispositivo_io*)value;
+    t_dispositivo_io* disp = (t_dispositivo_io*)value;
         if (strcmp(disp->nombre_io, nombre_io) == 0 && disp->pcb_io == NULL) {
             socket_libre = atoi(key);
         }
     }
 
-    pthread_mutex_lock(&mutex_dispositivos);
     dictionary_iterator(dispositivos, buscar_libre);
     if (socket_libre == -1) {
         pthread_mutex_unlock(&mutex_dispositivos);
@@ -211,3 +285,5 @@ void enviar_peticion_io(int socket, int PID, int tiempo) {
     //La envío
     enviar_paquete(paquete, socket);
 }
+
+
