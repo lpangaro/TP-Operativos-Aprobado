@@ -1,3 +1,82 @@
+# 🧠 Trabajo Práctico SO - Grupo Operativos
+
+## 🚀 Cómo levantar el proyecto
+
+### 1. 🧱 Compilar los módulos
+
+Desde el directorio raíz de cada módulo, ejecutar `make` para compilar:
+
+```bash
+utnso@utnso:~/Desktop/tp-2025-1c-Grupo-Operativos-/memoria$ make
+utnso@utnso:~/Desktop/tp-2025-1c-Grupo-Operativos-/kernel$ make
+utnso@utnso:~/Desktop/tp-2025-1c-Grupo-Operativos-/cpu$ make
+utnso@utnso:~/Desktop/tp-2025-1c-Grupo-Operativos-/io$ make
+```
+### 2. ▶️ Orden de ejecución
+
+Los módulos deben iniciarse en el siguiente orden:
+
+1. `memoria`
+2. `kernel instrucciones2.txt 128`
+3. `cpu 0`
+4. Presionar `ENTER` en la consola del kernel
+5. `io`
+
+> ⚠️ **Importante:** Cuando se ejecute el Kernel, este pedirá un `ENTER`. **No lo presiones aún** — primero asegurate de levantar la CPU.
+
+---
+
+### 3. 🎯 Argumentos de ejecución
+
+| Módulo   | Argumentos                                |
+|----------|-------------------------------------------|
+| memoria  | *(sin argumentos)*                        |
+| kernel   | `<archivo> <tamaño>` (por ejemplo: instrucciones2.txt 128) |
+| cpu      | `<id_cpu>`   (por ejemplo: `0`)               |
+| io       | `<dispositivo>` (por ejemplo: `DISCO`)|
+
+---
+
+### 4. 📦 Comandos para ejecutar los módulos
+
+Desde la raíz de cada módulo, ejecutar:
+
+#### 🧠 Memoria
+```bash
+./bin/memoria
+```
+
+#### 🧠 Kernel
+```bash
+./bin/kernel instrucciones2.txt 128
+```
+
+> 🔴 **No presionar ENTER todavía en la terminal del kernel.**
+
+#### 🧮 CPU
+```bash
+./bin/cpu 0
+```
+
+#### ⌨️ Volver al kernel y presionar ENTER
+Una vez levantada la CPU, ir a la terminal del kernel y presionar `ENTER` para comenzar la ejecución.
+
+#### 💿 I/O
+```bash
+./bin/io DISCO
+```
+
+La consola de I/O deberia mostrar el siguiente mensaje:
+```
+[INFO] hh:mm:ss:ms LOGGER I/O/(PID): ## PID: 1 - Fin de IO
+```
+
+Y en la terminal de kernel:
+```
+[INFO] hh:mm:ss:ms LOGGER KERNEL/(PID): ## (1) finalizó IO y pasa a READY
+```
+
+
 # tp-scaffold
 
 Esta es una plantilla de proyecto diseñada para generar un TP de Sistemas
