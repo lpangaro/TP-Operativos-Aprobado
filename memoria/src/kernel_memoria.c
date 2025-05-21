@@ -98,7 +98,7 @@ void handle_init_proceso(int socket) {
     free(buffer);
 }
 
-
+//TODO handles
 
 void handle_suspender_proceso(int socket){
     // ...

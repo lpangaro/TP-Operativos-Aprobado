@@ -1,11 +1,8 @@
 #include "../include/io_kernel.h"
 #include "../include/kernel.h"
-#include "../include/administracion_io.h"
+#include "../include/syscalls.h"
 #include <commons/log.h>
 #include <unistd.h>
-
-bool pruebas1 = false;
-bool pruebas2 = false;
 
 void* atender_io_kernel(void* arg){
     int socket = *((int*)arg);
@@ -26,12 +23,6 @@ void* atender_io_kernel(void* arg){
                 // Verifico si tiene procesos en cola para ejecutarlos
                 ejecutar_siguiente(nombre_io);
 
-                if (!pruebas1) {
-                    simular_llamada_syscall_io(0, "DISCO");
-                    simular_llamada_syscall_io(1, "DISCO");
-                    pruebas1 = true;
-                }
-
                 eliminar_buffer(buffer);
                 free(nombre_io);
 
@@ -46,13 +37,6 @@ void* atender_io_kernel(void* arg){
             case -1: {
                 atender_desconexion_io(socket);
                 control_key = 0;
-
-                //Si ya no quedan DISCOS no me deberia dejar hacer la syscall
-                if (!pruebas2) {
-                    simular_llamada_syscall_io(3, "DISCO");
-                    pruebas2 = true;
-                }
-
                 break;
             }
             default: {
