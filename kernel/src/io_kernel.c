@@ -4,6 +4,7 @@
 #include <commons/log.h>
 #include <unistd.h>
 
+
 void* atender_io_kernel(void* arg){
     int socket = *((int*)arg);
     free(arg);

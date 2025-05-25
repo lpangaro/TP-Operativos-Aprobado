@@ -16,13 +16,9 @@
 #include<assert.h>
 #include<commons/config.h> 
 #include<commons/string.h>
+//#include<commons/temporal.h>
 // #include "pcb.h"
 
-/**
-* @fn    decir_hola
-* @brief Imprime un saludo al nombre que se pase por parámetro por consola.
-*/
-void decir_hola(char* quien);
 
 //-------------Structs de Cliente--------------------
 typedef struct{

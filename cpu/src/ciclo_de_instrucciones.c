@@ -55,7 +55,7 @@ void fetch(t_log* cpu_logger) {
                 fetch(cpu_logger);
             }
             else {
-                printf("Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
+                log_debug(cpu_logger, "Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
             }
         }
 

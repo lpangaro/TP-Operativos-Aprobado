@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <utils/utils.h>
+#include <kernel_planificadores.h>
 
 
 void* atender_io_kernel(void* arg);

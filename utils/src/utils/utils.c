@@ -1,11 +1,5 @@
 #include <utils/utils.h>
 
-void decir_hola(char* quien) {
-    printf("Hola desde %s!!\n", quien);
-}
-
-
-
 
 void destruir_instruccion(t_instruccion* instruccion) {
     if (instruccion == NULL) return;
@@ -390,9 +384,7 @@ char* recibir_mensaje(int socket_cliente)
 
 t_buffer* recibir_buffer2(int* size, int socket_cliente)
 {
-	printf("otro print mas");
 	void * buffer;
-	printf("antes del recv, adentro de buffer 2");
 	recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
 	
 	buffer = malloc(*size);
