@@ -14,7 +14,7 @@ void syscall_error(int pid);
 //-----------------Entrada Salida---------------------
 void enviar_peticion_io(int socket_io_cliente, int pid, int tiempo);
 void atender_fin_io(int socket);
-void syscall_io(char* dispositivo, int tiempo, int pid);
+void syscall_io(char* dispositivo, int tiempo, int pid, int pc);
 void atender_desconexion_io(int socket_io);
 void ejecutar_siguiente(char* nombre_io);
 void simular_llamada_syscall_io(int cpu_id, char* nombre_dispositivo);

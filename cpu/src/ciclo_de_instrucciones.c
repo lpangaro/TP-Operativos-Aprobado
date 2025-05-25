@@ -48,7 +48,7 @@ void fetch(t_log* cpu_logger) {
         }
 
         else { // es una SYSCALL
-            int fin_del_archivo = enviar_instruccion_a_kernel(instruccion);
+            int fin_del_archivo = enviar_instruccion_a_kernel(instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
             if(!fin_del_archivo) { //si la instruccion envaida no es EXIT
@@ -225,7 +225,7 @@ t_instruccion* decode(t_buffer* buffer) {
     return instruccion_deserializada;
 }
 
-int enviar_instruccion_a_kernel(t_instruccion* instruccion) {
+int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
 
     t_buffer* buffer = crear_buffer();
     
@@ -255,9 +255,13 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion) {
             // cargar_int_al_buffer(buffer, instruccion -> operacion);
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //Dispositivo
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //Tiempo
+            cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
            
             t_paquete* paquete_io = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
             enviar_paquete(paquete_io, socket_kernel_dispatch);
+            
+            // Dejar de ejecutar ese proceso y empezar a ejecutar otro
+            atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
         break;
             

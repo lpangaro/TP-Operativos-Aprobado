@@ -70,6 +70,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int tamanio = atoi(extraer_string_del_buffer(buffer));
 
                 syscall_init_proc(pid, archivo, tamanio);
+
+                despachar_a_cpu();
                 
                 eliminar_buffer(buffer);
                 free(archivo);
@@ -82,8 +84,9 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int pid = extraer_int_del_buffer(buffer);
                 char* dispositivo = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(extraer_string_del_buffer(buffer));
+                int pc = extraer_int_del_buffer(buffer);
                 
-                syscall_io(dispositivo, tiempo, pid);
+                syscall_io(dispositivo, tiempo, pid, pc);
 
                 eliminar_buffer(buffer);
                 free(dispositivo);
@@ -96,6 +99,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int pid = extraer_int_del_buffer(buffer);
 
                 syscall_dump_memory(pid);
+
+                
                 break;
             }
 
@@ -103,7 +108,9 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
                 syscall_exit(pid);
+                
                 eliminar_buffer(buffer);
+                
                 break;
             }
 
@@ -111,6 +118,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
                 syscall_error(pid);
+                
                 eliminar_buffer(buffer);
                 break;
             }

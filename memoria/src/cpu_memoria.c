@@ -94,7 +94,7 @@ void handle_solicitar_instruccion(int socket_cpu){
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, socket_cpu);
     eliminar_buffer(buffer);
-    free(instruccion_enviar);
+    
     // free(lista_instrucciones);
 }
 

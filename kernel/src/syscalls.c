@@ -90,35 +90,36 @@ void syscall_error(int pid){
 pthread_mutex_t mutex_dispositivos = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
 
-void syscall_io(char* nombre_io, int tiempo, int pid) {
+void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     t_pcb_io* pcb_io = malloc(sizeof(t_pcb_io));
     t_pcb* pcb = NULL;
+    t_cpu* cpu_encontrada = NULL;
 
-
-    void buscar_pcb_por_pid(char* key, void* value) {
-        t_cpu* cpu = (t_cpu*)value;
+    void buscar_cpu_por_pid(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
-            pcb = cpu->pcb;
+            cpu_encontrada = cpu;
         }
     }
 
-    dictionary_iterator(cpus, buscar_pcb_por_pid);
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
 
     if (pcb_io == NULL) {
         log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
         return;
     }
 
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pcb->PID);
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
 
-    pthread_mutex_lock(&mutex_ios);
+    pcb = cpu_encontrada->pcb;
+    cpu_encontrada->pcb = NULL;
+
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
-        pthread_mutex_unlock(&mutex_ios);
-        log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pcb->PID, nombre_io);
+        log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
         pcb->estado_actual = EXIT;
-        log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pcb->PID);
+        log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pid);
         free(pcb);
         free(pcb_io);
         return;
@@ -126,11 +127,11 @@ void syscall_io(char* nombre_io, int tiempo, int pid) {
 
     // Bloqeo la pcb y la encolo en el io solicitado
     pcb->estado_actual = BLOCKED;
+    pcb->PC = pc;
     pcb_io->pcb = pcb;
     pcb_io->tiempo_io = tiempo;
     t_io* io = dictionary_get(ios, nombre_io);
     queue_push(io->procesos, pcb_io);
-    pthread_mutex_unlock(&mutex_ios);
 
     log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->PID, nombre_io);
     log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado BLOCKED", pcb->PID);
