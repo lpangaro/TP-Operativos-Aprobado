@@ -12,6 +12,11 @@
 extern t_log* memoria_logger;
 extern t_config* memoria_config;
 
+// Para MEMORIA DE USUARIO / PAGINACION
+extern void* MEMORIA_USUARIO;
+extern int MEMORIA_USUARIO_EN_USO;
+
+
 // Diccionario de CPUs
 extern t_dictionary* dispositivos_cpu_conectados;
 
@@ -21,6 +26,8 @@ extern int socket_server;
 /* FUNCIONES */
 void inicializar_config(); 
 void inicializar_logger();
+void inicializar_memoria_usuario();
+
 void* handle_connection(void* arg);
 char* puerto_escucha();
 

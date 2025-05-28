@@ -7,6 +7,7 @@ int main(int argc, char* argv[]) {
     inicializar_config();
     inicializar_logger();
     t_list *cpu_conectados = list_create();
+    inicializar_memoria_usuario();
 
 
     // ---------------------------------------- OPEN SERVER  ----------------------------------------
@@ -52,6 +53,7 @@ int main(int argc, char* argv[]) {
     config_destroy(memoria_config);
     log_destroy(memoria_logger);
     free(lista_instrucciones_globales);
+    free(MEMORIA_USUARIO);
 
     return EXIT_SUCCESS;
 }
