@@ -3,10 +3,14 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
+#include <string.h>
 #include <utils/utils.h>
 #include <pthread.h>
+
 #include "kernel_memoria.h"
 #include "cpu_memoria.h"
+#include "paginacion.h"
 
 /* VARIABLES GLOBALES */
 extern t_log* memoria_logger;
@@ -15,6 +19,7 @@ extern t_config* memoria_config;
 // Para MEMORIA DE USUARIO / PAGINACION
 extern void* MEMORIA_USUARIO;
 extern int MEMORIA_USUARIO_EN_USO;
+extern uint8_t* bitmap_marcos;
 
 
 // Diccionario de CPUs

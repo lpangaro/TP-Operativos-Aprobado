@@ -72,31 +72,59 @@ void imprimir_instrucciones() {
 }
 
 
+void handle_init_proceso(int socket)
+{
+    // Recibo mensaje de Kernel
+    t_buffer* buffer_in = recibir_buffer(socket);
 
-// TODO: PENDIENTE logica real de verificacion de espacio en memoria
-void handle_init_proceso(int socket) {
-  
-    t_buffer* buffer = recibir_buffer(socket);
-    
-    char* nombre_archivo = extraer_string_del_buffer(buffer);
-    char* size = extraer_string_del_buffer(buffer);
-    int pid = extraer_int_del_buffer(buffer);
+    char* nombre_archivo = extraer_string_del_buffer(buffer_in);
+    char* size_str       = extraer_string_del_buffer(buffer_in); // bytes como string
+    int   pid            = extraer_int_del_buffer(buffer_in);
 
-    leer_instrucciones_desde_archivo(nombre_archivo, pid);
+    free(buffer_in->stream);
+    free(buffer_in);
 
-    // imprimir_instrucciones();  //borrar la funcion si no la vamos a usar mas
+    // Convierto el tamaño pedido a entero
+    size_t bytes_pedidos = (size_t) strtoul(size_str, NULL, 10);
+    free(size_str);
 
-    // Envio respuesta a Kernel
-    t_buffer* buffer_rta = crear_buffer();
-    char* variable = "OK";
-    cargar_string_al_buffer(buffer_rta, variable);
-    t_paquete* paquete = crear_paquete(M_K_INIT_PROCESO_OK, buffer_rta);
+    // Verifico espacio disponible
+    char*  rta_txt;
+    op_code rta_code;
+
+    // Armo respuesta para Kernel
+    if (bytes_pedidos <= memoria_disponible()) {
+        rta_txt  = "OK";
+        rta_code = M_K_INIT_PROCESO_OK;
+    } else {
+        rta_txt  = "ERROR";
+        rta_code = M_K_RESPUESTA_ERROR;
+    }
+
+    t_buffer* buffer_out = crear_buffer();
+    cargar_string_al_buffer(buffer_out, (char*) rta_txt);
+
+    t_paquete* paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
 
-    // Libero buffers y paquetes
-    free(buffer->stream);
-    free(buffer);
+    // Si el pedido fue exitoso
+        // 1 - Crea tabla de páginas para proceso PID
+        // 2 - Carga instrucciones a memoria (reserva marcos libres)
+        // 3 - Actualiza tabla de páginas
+        // 4 - Actualiza bitmap
+
+    if (rta_code == M_K_INIT_PROCESO_OK) {
+        
+        leer_instrucciones_desde_archivo(nombre_archivo, pid);
+    }
+
+    free(nombre_archivo);
 }
+
+
+
+
+
 
 //TODO handles
 

@@ -2,8 +2,7 @@
 
 t_log* memoria_logger = NULL;
 t_config* memoria_config = NULL;
-void* MEMORIA_USUARIO = NULL;
-int MEMORIA_USUARIO_EN_USO = 0;
+
 int socket_server = -1;
 t_dictionary* dispositivos_cpu_conectados;
 
