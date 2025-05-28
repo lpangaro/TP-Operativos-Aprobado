@@ -65,6 +65,7 @@ typedef enum {
     CPU_M_ELIMINAR_CACHE_POR_PROCESO,// limpiar caché al desalojar proceso
 
     // ─── Memoria → CPU (respuestas) ────────────────────────────
+    M_CPU_HANDSHAKE,              // Memoria → CPU (inicial)
     M_CPU_RESPUESTA_INSTRUCCION,     // instrucción (string)
     M_CPU_RESPUESTA_DIRECCION_FISICA,// marco o dirección física
     M_CPU_VALOR_LEIDO,               // valor leído (payload)

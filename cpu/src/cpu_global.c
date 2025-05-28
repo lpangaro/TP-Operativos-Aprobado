@@ -11,3 +11,10 @@ int socket_kernel_interrupt = -1;
 bool interrupt = false;
 int pid = 0;
 int pc = 0;
+
+int tam_pagina;
+int tam_memoria;
+int entradas_tabla;
+int cantidad_niveles;
+
+t_list* lista_tlb;

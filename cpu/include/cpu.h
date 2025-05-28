@@ -66,4 +66,10 @@ extern bool interrupt;
 extern int pid;
 extern int pc;
 
+extern int tam_pagina;
+extern int tam_memoria;
+extern int entradas_tabla;
+extern int cantidad_niveles;
+
+extern t_list* lista_tlb;
 #endif
