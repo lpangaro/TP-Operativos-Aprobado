@@ -3,16 +3,14 @@
 #include <commons/collections/dictionary.h>
 #include <commons/collections/list.h>
 #include <commons/temporal.h>
-#include "kernel.h"
-#include "kernel_planificadores.h"
 
-// ---------------------------- VARIABLES GLOBALES ----------------------------
+// Mutex
 pthread_mutex_t mutex_planificacion;
 pthread_mutex_t mutex_proceso_en_ejecucion;
 
+// Estructuras
 t_pcb* proceso_en_ejecucion = NULL;
 
-// ---------------------------- FUNCIONES AUXILIARES ----------------------------
 static time_t obtener_timestamp_actual() {
     char* timestamp = temporal_get_string_time("%s");
     time_t t = (time_t)atoi(timestamp);
@@ -20,15 +18,6 @@ static time_t obtener_timestamp_actual() {
     return t;
 }
 
-void cargar_double_al_buffer(t_buffer* un_buffer, double valor) {
-    agregar_a_buffer(un_buffer, &valor, sizeof(double));
-}
-
-void cargar_time_t_al_buffer(t_buffer* un_buffer, time_t tiempo) {
-    agregar_a_buffer(un_buffer, &tiempo, sizeof(time_t));
-}
-
-// ---------------------------- INICIALIZACIÓN ----------------------------
 void init_primer_proceso(char* nombre_archivo, char* size) {
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
@@ -66,7 +55,6 @@ int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
     return 1;
 }
 
-// ---------------------------- GESTIÓN DE PCB ----------------------------
 t_pcb* crear_pcb(int pid, char* archivo, int tamanio) {
     t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
     if (!nuevo_pcb) {
@@ -102,7 +90,6 @@ void agregar_a_new(t_pcb* pcb) {
     log_info(kernel_logger, "## (%d) Proceso agregado a cola NEW", pcb->PID);
 }
 
-// ---------------------------- PLANIFICADOR DE CORTO PLAZO ----------------------------
 t_pcb* siguiente_fifo() {
     pthread_mutex_lock(&mutex_cola_ready);
     t_pcb* pcb = queue_pop(cola_ready);
@@ -175,110 +162,9 @@ void mover_a_ready() {
     pcb->MT[READY] = obtener_timestamp_actual();
 
     log_info(kernel_logger, "PID %d - Estado anterior: NEW - Estado actual: READY", pcb->PID);
-
-    // SJF con desalojo: Verificar si el proceso en ejecución debe ser desalojado
-    if (strcmp(ALGORITMO_CORTO_PLAZO, "SJF-CD") == 0 && proceso_en_ejecucion != NULL) {
-        if (pcb->estimacion_actual < proceso_en_ejecucion->estimacion_actual) {
-            log_info(kernel_logger, "PID %d tiene menor estimación que el proceso en ejecución PID %d. Desalojando...", pcb->PID, proceso_en_ejecucion->PID);
-            desalojar_proceso(proceso_en_ejecucion);
-        }
-    }
 }
 
-//informa al CPU que debe detener el proceso actual y reinsertarlo en la cola de READY
-void desalojar_proceso(t_pcb* pcb) {
-    pcb->estado_actual = READY;
-    pcb->ME[READY]++;
-    pcb->MT[READY] = obtener_timestamp_actual();
 
-    pthread_mutex_lock(&mutex_cola_ready);
-    queue_push(cola_ready, pcb);
-    pthread_mutex_unlock(&mutex_cola_ready);
-
-    log_info(kernel_logger, "PID %d - Estado anterior: EXEC - Estado actual: READY", pcb->PID);
-
-    // Informar al CPU que debe detener el proceso
-    enviar_peticion_cpu(cpu_libre->socket_dispatch, pcb->PID, -1); // -1 indica desalojo
-}
-
-void enviar_peticion_cpu(int socket, int PID, int PC) {
-    t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, PID);
-    cargar_int_al_buffer(buffer, PC);
-
-    t_paquete* paquete = crear_paquete(PC == -1 ? K_CPU_DESALOJAR : K_CPU_EXEC_PROCESO, buffer);
-    enviar_paquete(paquete, socket);
-}
-
-//----------------------------PLANIFICADOR DE LARGO PLAZO----------------------------
-void planificador_largo_plazo() {
-    while (true) {
-        pthread_mutex_lock(&mutex_cola_new);
-
-        if (queue_is_empty(cola_new)) {
-            pthread_mutex_unlock(&mutex_cola_new);
-            sleep(1); // Esperar un tiempo antes de volver a verificar
-            continue;
-        }
-
-        // Obtener el algoritmo configurado
-        if (strcmp(ALGORITMO_LARGO_PLAZO, "FIFO") == 0) {
-            // FIFO: Procesar el primer proceso en la cola
-            t_pcb* pcb = queue_peek(cola_new);
-            if (intentar_inicializar_proceso(pcb)) {
-                queue_pop(cola_new);
-                mover_a_ready(pcb);
-            }
-        } else if (strcmp(ALGORITMO_LARGO_PLAZO, "MAS_CHICO_PRIMERO") == 0) {
-            // Proceso más chico primero: Ordenar la cola por tamaño
-            t_list* lista_new = list_create();
-
-            while (!queue_is_empty(cola_new)) {
-                list_add(lista_new, queue_pop(cola_new));
-            }
-
-            list_sort(lista_new, (void*) comparar_por_tamanio);
-
-            for (int i = 0; i < list_size(lista_new); i++) {
-                t_pcb* pcb = list_get(lista_new, i);
-                if (intentar_inicializar_proceso(pcb)) {
-                    mover_a_ready(pcb);
-                } else {
-                    queue_push(cola_new, pcb);
-                }
-            }
-
-            list_destroy(lista_new);
-        }
-
-        pthread_mutex_unlock(&mutex_cola_new);
-        sleep(1); // Evitar consumo excesivo de CPU
-    }
-}
-
-// Función auxiliar para comparar procesos por tamaño
-bool comparar_por_tamanio(t_pcb* pcb1, t_pcb* pcb2) {
-    return pcb1->tamanio < pcb2->tamanio;
-}
-
-// Intentar inicializar un proceso en memoria
-bool intentar_inicializar_proceso(t_pcb* pcb) {
-    int response = init_proceso_memoria(pcb->PID, pcb->archivo, string_itoa(pcb->tamanio));
-    if (response < 0) {
-        log_info(kernel_logger, "No hay suficiente espacio en memoria para inicializar el proceso PID %d", pcb->PID);
-        return false;
-    }
-    return true;
-}
-
-//Al inicio del kernel, el planificador de largo plazo debe estar en estado STOP y esperar un ENTER para comenzar
-void esperar_inicio_planificador() {
-    printf("Presione ENTER para iniciar el planificador de largo plazo...\n");
-    getchar();
-    log_info(kernel_logger, "Planificador de largo plazo iniciado.");
-}
-
-// ---------------------------- EJECUCIÓN ----------------------------
 void despachar_a_cpu() {
     pthread_mutex_lock(&mutex_cola_ready);
     if (queue_is_empty(cola_ready)) {
@@ -346,7 +232,6 @@ void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
     agregar_a_new(nuevo_pcb);
 }
 
-// ---------------------------- FINALIZACIÓN ----------------------------
 void finalizar_proceso(t_pcb* pcb) {
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pcb->PID);
@@ -363,4 +248,12 @@ void finalizar_proceso(t_pcb* pcb) {
     } else {
         log_error(kernel_logger, "## (%d) Fallo al finalizar proceso", pcb->PID);
     }
+}
+
+void cargar_double_al_buffer(t_buffer* un_buffer, double valor) {
+    agregar_a_buffer(un_buffer, &valor, sizeof(double));
+}
+
+void cargar_time_t_al_buffer(t_buffer* un_buffer, time_t tiempo) {
+    agregar_a_buffer(un_buffer, &tiempo, sizeof(time_t));
 }
