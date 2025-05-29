@@ -26,18 +26,11 @@ void agregar_a_new(t_pcb* pcb);
 void planificador_largo_plazo();
 void planificador_corto_plazo();
 
-// Planificador de largo plazo
-void esperar_inicio_planificador();
-bool intentar_inicializar_proceso(t_pcb* pcb);
-bool comparar_por_tamanio(t_pcb* pcb1, t_pcb* pcb2);
-
 // Algoritmos de selección de procesos
 t_pcb* obtener_siguiente_ready();
 t_pcb* siguiente_fifo();
 t_pcb* siguiente_sjf();
 void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
-void desalojar_proceso(t_pcb* pcb);
-void enviar_peticion_cpu(int socket, int PID, int PC);
 
 // Ejecución
 void despachar_a_cpu();
