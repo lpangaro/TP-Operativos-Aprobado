@@ -79,7 +79,7 @@ int buscar_en_la_tlb(int pagina,cpu_logger){
 	}
 }
 */
-TLB* buscar_en_TLB(int numero_pagina){
+TLB* buscar_en_TLB(uint32_t numero_pagina){
     int i;
     TLB* registro_tlb;
     for(i = 0; i < list_size(lista_tlb); i++){
@@ -87,8 +87,9 @@ TLB* buscar_en_TLB(int numero_pagina){
         if(registro_tlb->numero_pagina == numero_pagina)
             return registro_tlb;
     }
-    return NULL;
+    return NULL; // No se encontró la página en la TLB
 }
+
 
 ///SE ENCONTRO LA TRADUCCION EN EL TLB
 void tlb_hit(traduccion_t* traduccion){
@@ -201,43 +202,55 @@ void vaciarTlb(){
 }
 
 //------------------MMU-----------------
+//cantidad niveles es una variable global que se inicializa en el config y se usa para saber cuantas tablas de paginas hay
 
 
-int traducir_dir_logica(int primera_tabla, int direccion_logica, int identificador_nivel){
 
-	//FORMULAS DEL ENUNCIADO
 
-	int num_pagina =  (int) floor((double)direccion_logica / (double)tam_pagina);
-	int entrada_nivel_identificador =  (int) floor((double)num_pagina / (double)entradas_tabla^(cantidad_niveles - identificador_nivel) % entradas_tabla);
+int traducir_dir_logica(int tabla_nivel_1, int direccion_logica, t_log* logger) {
+    int nro_pagina = direccion_logica / tam_pagina;
+    int desplazamiento = direccion_logica % tam_pagina;
+    int tabla_actual = tabla_nivel_1;
+    // Multipaginacion: cantidad de niveles de tablas de páginas
+    int vec[cantidad_niveles];
+    for (int X = 1; X <= cantidad_niveles; X++) {
+        int divisor = pow(entradas_tabla, cantidad_niveles - X);
+        int vec[X-1] = (nro_pagina / divisor) % entradas_tabla;
+    }
+    log_info(logger, "Direccion logica: %d", direccion_logica);
+    log_info(logger, "Numero de pagina: %d | Desplazamiento: %d", nro_pagina, desplazamiento);
+    TLB* verifiTLB=buscar_en_TLB(tam_pagina);
+    if(verifiTLB != NULL){ //Existe la pagina en TLB
+        verifiTLB->tstamp_ultima_vez_usado =time(NULL);
+        // actualizar_tstamp_pagina(verifiTLB);
+    }
+    else{ //No esta en la TLB
+        verifiTLB = malloc(sizeof(TLB));
+        result_frame = solicitar_direcciones_memoria(vec, cantidad_niveles);
+        verifiTLB->marco = result_frame;
+        verifiTLB->numero_pagina = nro_pagina;
+        verifiTLB->tstamp_creado = time(NULL);
+        verifiTLB->tstamp_ultima_vez_usado =time(NULL);
+        actualizar_TLB(verifiTLB);
+    }}
+    
+int solicitar_direcciones_memoria(int vec[],int cantidad_niveles){
+        int valoresRetorno[cantidad_niveles];
+        t_buffer* buffer_peticion = crear_buffer();
+        while(vec != NULL){
+            //Primer nivel tabla
+            cargar_int_al_buffer(buffer_peticion, vec[0]);
+            crear_paquete(buffer_peticion, DIRECC_MEM);
+            enviar_paquete(buffer_peticion, socket_memoria);
 
-    int offset =  direccion_logica % tam_pagina ;
 
-	log_info(cpu_logger,"Direccion logica %d : [%d|%d|%d] \n",direccion_logica, entrada_nivel_identificador, offset);
 
-	TLB* nuevaTLB=buscar_en_la_tlb(num_pagina);
-
-	if(marco==-1){ //SITUACION DE TLB MISS
-		//USO DE FUNCIONES PARA TENER LOS VALORES
-		int segunda_tabla=obtener_segunda_tabla(primera_tabla,entrada_tabla_1);
-		log_info(cpu_logger,"valor entrada segunda tabla %d \n",segunda_tabla);
-		marco=(int)obtener_marco(segunda_tabla, entrada_tabla_2);
-		traduccion_t* trad=malloc(sizeof(traduccion_t));
-		trad->marco=(int)marco;
-		trad->pagina=num_pagina;
-		tlb_miss(trad);
-	}
-
-	//LA SITUACION DE TLB HIT ESTA IMPLEMENTADA ADENTRO DE BUSCAR EN LA TLB
-
-	//CALCULO DE DIRECCION FISICA
-
-	int direccion_fisica=marco*configuracion_tabla->tam_pagina+offset;
-	log_info(cpu_logger, "valor marco %d \n", marco);
-	log_info(cpu_logger, "valor offset %d \n", offset);
-	log_info(cpu_logger, "Direccion fisica traducida: %d \n",direccion_fisica);
-
-	return direccion_fisica;
-
+            vec++;
+        }
+        
+    recv(socket_cpu_memoria, &numero_estructura_recibida, sizeof(uint32_t), 0);
+    free(stream);
+    return numero_estructura_recibida;
 }
 
 //PRIMER ACCESO A MEMORIA
@@ -275,4 +288,21 @@ int obtener_marco(int segunda_tabla, int entrada_tabla_2){
 					break;
 			        }
 			}
+}
+
+void pedir_marco(int socket,uint32_t tabla,uint32_t entrada){
+	t_paquete* paquete=crear_paquete();
+	paquete->codigo_operacion=MARCO;
+	agregar_a_paquete(paquete,&tabla,sizeof(uint32_t));
+	agregar_a_paquete(paquete,&entrada,sizeof(uint32_t));
+	enviar_paquete(paquete,socket);
+	eliminar_paquete(paquete);
+}
+
+void pedir_tabla_pagina(int socket,uint32_t tabla,uint32_t entrada){
+	t_paquete* paquete=crear_paquete();
+	paquete->codigo_operacion=TABLA;
+	agregar_a_paquete(paquete,&tabla,sizeof(uint32_t));
+	agregar_a_paquete(paquete,&entrada,sizeof(uint32_t));
+	enviar_paquete(paquete,socket);
 }
