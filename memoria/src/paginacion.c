@@ -1,16 +1,22 @@
 #include "../include/memoria.h"
 
-// INICIALIZACION DE VARIABLES GLOBALES
-void* MEMORIA_USUARIO = NULL;
-int MEMORIA_USUARIO_EN_USO = 0;
-uint8_t* bitmap_marcos = NULL;
-int cantidad_marcos = 0;
-
 
 // --------------------------------------- INICIALIZACION ---------------------------------------
 
-/** Reserva bytes para la memoria de usuario. El tamaño está dictado por archivo de configuración.*/
-void inicializar_memoria_usuario(){
+// INICIALIZACION DE VARIABLES GLOBALES
+void *MEMORIA_USUARIO = NULL;
+int MEMORIA_USUARIO_EN_USO = 0;
+uint8_t *BITMAP_MARCOS = NULL;
+int CANTIDAD_MARCOS = 0;
+int PAGINAS_TOTALES_PROCESO = 1;
+int MAX_PROCESOS = 0;
+t_dictionary *PROCESO_TABLAS = NULL;
+
+
+/** Reserva bytes para la memoria de usuario.
+ * El tamaño está explícito en configuración: TAM_MEMORIA.
+ * */
+void inicializar_MEMORIA_USUARIO(){
 
     MEMORIA_USUARIO = calloc(1, tam_memoria());
     if (!MEMORIA_USUARIO) {
@@ -24,16 +30,16 @@ void inicializar_memoria_usuario(){
 
 
 /** Reserva bytes para el bitmap de marcos.
- * El tamaño del bitmap se calcula por archivo de configuración TAM_MEMORIA / TAM_PAGINA.
+ * El tamaño se calcula por configuración: TAM_MEMORIA / TAM_PAGINA.
 */
-void inicializar_bitmap_marcos() {
-    cantidad_marcos = tam_memoria() / tam_pagina(); // Por ejemplo: 4096 / 64 = 64 marcos
+void inicializar_BITMAP_MARCOS() {
+    CANTIDAD_MARCOS = tam_memoria() / tam_pagina(); // Por ejemplo: 4096 / 64 = 64 marcos
 
     // Cada bit representa un marco. Cantidad de bytes necesarios:
-    int bytes_bitmap = (cantidad_marcos + 7) / 8; // Redondeo hacia arriba
-    bitmap_marcos = calloc(bytes_bitmap, sizeof(uint8_t)); // Inicializa en 0 (todos libres)
+    int bytes_bitmap = (CANTIDAD_MARCOS + 7) / 8; // Redondeo hacia arriba
+    BITMAP_MARCOS = calloc(bytes_bitmap, sizeof(uint8_t)); // Inicializa en 0 (todos libres)
 
-    if (!bitmap_marcos) {
+    if (!BITMAP_MARCOS) {
         log_error(memoria_logger, "No se pudo reservar memoria para el bitmap.");
         exit(EXIT_FAILURE);
     }
@@ -42,7 +48,120 @@ void inicializar_bitmap_marcos() {
 }
 
 
-// --------------------------------------- CONSULTAS DE MEMORIA ---------------------------------------
+
+
+// PENDIENTE esta funcion deberia reservar memoria recien cuando quiero iniciar un proceso
+// si no le puedo alocar memoria, entonces le devuelvo ERROR al INIT PROC a Kernel
+
+// PENDIENTE esta fx esta mal.
+// tengo que reservar memoria 
+
+
+/**inicializar_PROCESO_TABLAS
+ * Utiliza la librería dictionary para llevar registro de los procesos y su tabla de página raíz.
+ * key->value ==> pid->tabla_raiz 
+*/
+void inicializar_PROCESO_TABLAS()
+{
+    PROCESO_TABLAS = dictionary_create();
+
+    if (!PROCESO_TABLAS) {
+        log_error(memoria_logger, "dictionary_create");
+        exit(EXIT_FAILURE);
+    }
+}
+
+
+
+
+// --------------------------------------- FUNCIONES DE PROCESO_TABLAS ---------------------------------------
+
+TABLA_PAGINAS *obtenerTablaRaiz(int pid)
+{
+    char pid_str[16];
+    snprintf(pid_str, sizeof(pid_str), "%d", pid);
+
+    return (TABLA_PAGINAS *) dictionary_get(PROCESO_TABLAS, pid_str);
+}
+
+
+void destruir_tabla_paginas_recursiva(TABLA_PAGINAS *tabla, int nivel_actual)
+{
+    if (tabla == NULL) return;
+
+    int entradas = entradas_por_tabla();
+
+    for (int i = 0; i < entradas; i++) {
+        ENTRADA_TP *entrada = &tabla->entradas[i];
+
+        if (entrada->siguiente_nivel != NULL) {
+            // Solo tiene siguiente nivel si NO es el último nivel
+            destruir_tabla_paginas_recursiva(entrada->siguiente_nivel, nivel_actual + 1);
+        }
+
+        // Si hay otra memoria asociada en la entrada, también deberías liberarla acá
+        // Por ejemplo, si tenés bits adicionales dinámicos, punteros, etc.
+    }
+
+    // Libera el array de entradas
+    free(tabla->entradas);
+
+    // Libera la tabla en sí
+    free(tabla);
+}
+
+
+void destruir_tabla_paginas(void *tabla)
+{
+    TABLA_PAGINAS *raiz = (TABLA_PAGINAS *)tabla;
+    // Pasás nivel 1 si es raíz (puede mejorarse si querés más flexibilidad)
+    destruir_tabla_paginas_recursiva(raiz, 1);
+}
+
+
+/**registrarProceso
+ * Crea un registro de pid y su tabla de páginas raíz
+ * En caso de existir, la actualiza.
+*/
+bool registrarProceso(int pid, TABLA_PAGINAS *raiz)
+{
+    // Convertir PID a string
+    char pid_str[16];
+    snprintf(pid_str, sizeof(pid_str), "%d", pid);
+
+    // Insertar (o actualizar) en el diccionario
+    dictionary_put(PROCESO_TABLAS, pid_str, raiz);
+
+    return true;
+}
+
+
+bool borrarProceso(int pid)
+{
+    char pid_str[16];
+    snprintf(pid_str, sizeof(pid_str), "%d", pid);
+
+    if (!dictionary_has_key(PROCESO_TABLAS, pid_str))
+        return false;
+
+    // Remover y destruir tabla raíz
+    dictionary_remove_and_destroy(PROCESO_TABLAS, pid_str, (void*)destruir_tabla_paginas);
+    return true;
+}
+
+
+/**destruir_PROCESO_TABLAS()
+ * Libera todas las tablas de páginas referenciadas por el diccionario, y luego libera el diccionario.
+*/
+void destruir_PROCESO_TABLAS()
+{
+    dictionary_destroy_and_destroy_elements(PROCESO_TABLAS, (void*)destruir_tabla_paginas);
+}
+
+
+
+
+// --------------------------------------- FUNCIONES DE MEMORIA ---------------------------------------
 
 
 
@@ -59,11 +178,137 @@ int memoria_disponible(void){
 
 
 
-// --------------------------------------- CONSULTAS DE TABLA DE PAGINAS  ---------------------------------------
+// --------------------------------------- FUNCIONES DE TABLA DE PAGINAS  ---------------------------------------
+
+static TABLA_PAGINAS *crear_tabla_paginas(uint8_t nivel)
+{
+    TABLA_PAGINAS *tp = calloc(1, sizeof(TABLA_PAGINAS));
+    if (!tp) { perror("calloc TABLA_PAGINAS"); exit(EXIT_FAILURE); }
+
+    tp->entradas = calloc(entradas_por_tabla(), sizeof(ENTRADA_TP));
+    if (!tp->entradas) { perror("calloc entradas"); exit(EXIT_FAILURE); }
+
+    registrar_uso_memoria(sizeof(TABLA_PAGINAS) + entradas_por_tabla() * sizeof(ENTRADA_TP));
+
+    bool es_hoja = (nivel == cantidad_niveles();
+
+    for (uint32_t i = 0; i < entradas_por_tabla(); i++) {
+        tp->entradas[i].nroPag = -1;
+        tp->entradas[i].presente = false;
+        tp->entradas[i].es_hoja = es_hoja;
+        if (es_hoja) {
+            tp->entradas[i].link.nroFrame = -1;
+        } else {
+            tp->entradas[i].link.sgteTP = NULL;  // subtabla aún no asignada
+        }
+    }
+
+    return tp;
+}
 
 
 
-// --------------------------------------- CONSULTAS DE BITMAP  ---------------------------------------
+/** mapear_pagina_a_marco
+  *  - pid        : proceso dueño de la página
+  *  - nroPagina  : número de página lógica (0..max)
+  *  - nroFrame   : marco físico donde está/estará la página
+  *
+  *  Crea las tablas faltantes y sobreescribe el marco si la entrada ya existía.
+  *
+  *  Devuelve true en éxito, false si hubo error (pid negativo o nroPagina fuera de rango).
+ */
+bool mapear_pagina_a_marco(int pid, uint32_t nroPagina, uint32_t nroFrame)
+{
+    if (pid < 0) return false;
+
+    /* --- 1. obtener (o crear) el ProcessInfo del PID --- */
+    char *key = pid_to_key(pid);
+    ProcessInfo *info = dictionary_get(ProcesoTablas, key);
+
+    if (!info) {
+        /* Proceso nuevo → crear raíz y registrar */
+        TABLA_PAGINAS *root = crear_tabla_paginas(1);
+        info = malloc(sizeof(ProcessInfo));
+        if (!info) { perror("malloc ProcessInfo"); exit(EXIT_FAILURE); }
+
+        info->pid  = pid;
+        info->raiz = root;
+        dictionary_put(ProcesoTablas, key, info);   // el diccionario se queda con 'key'
+    } else {
+        /* Ya existía → la key temporal no la usa el diccionario */
+        free(key);
+    }
+
+    TABLA_PAGINAS *tabla = info->raiz;
+
+    /* --- 2. recorrer/crear la ruta jerárquica --- */
+    uint32_t mask = (1u << BITS_POR_NIVEL) - 1;
+
+    for (int nivel = 1; nivel <= CANTIDAD_NIVELES; nivel++) {
+
+        /* bits correspondientes a este nivel */
+        int shift = BITS_POR_NIVEL * (CANTIDAD_NIVELES - nivel);
+        uint32_t indice = (nroPagina >> shift) & mask;
+
+        ENTRADA_TP *entrada = &tabla->entradas[indice];
+
+        /* Si estamos en el último nivel (hoja) ----------------*/
+        if (nivel == CANTIDAD_NIVELES) {
+            entrada->presente  = true;
+            entrada->es_hoja   = true;
+            entrada->nroPag    = nroPagina;
+            entrada->link.nroFrame = nroFrame;   /* ← sobreescribe si ya existía */
+            return true;
+        }
+
+        /* Nivel intermedio -----------------------------------*/
+        if (!entrada->presente) {
+            /* No existía sub-tabla: la creamos */
+            entrada->link.sgteTP = crear_tabla_paginas(nivel + 1);
+            entrada->presente    = true;
+            entrada->es_hoja     = false;
+        } else if (entrada->es_hoja) {
+            /* Inconsistencia: esperaba sub-tabla y hay marco */
+            fprintf(stderr,
+                    "[MEM] Error: entrada (%d,%u) marcada hoja en nivel %d\n",
+                    pid, indice, nivel);
+            return false;
+        }
+
+        /* Avanzamos al siguiente nivel */
+        tabla = entrada->link.sgteTP;
+    }
+
+    /* Nunca debería llegar aquí */
+    return false;
+}
+
+
+static void destruirTablaPaginas(TABLA_PAGINAS *tp, uint8_t nivel)
+{
+    if (!tp) return;
+
+    if (nivel < cantidad_niveles()) {
+        for (uint32_t i = 0; i < entradas_por_tabla(); ++i) {
+            ENTRADA_TP *entrada = &tp->entradas[i];
+            if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP != NULL) {
+                destruirTablaPaginas(entrada->link.sgteTP, nivel + 1);
+                entrada->link.sgteTP = NULL;  // por seguridad
+            }
+        }
+    }
+
+    liberar_uso_memoria(sizeof(TABLA_PAGINAS) + entradas_por_tabla() * sizeof(ENTRADA_TP));
+    free(tp->entradas);
+    free(tp);
+}
+
+
+
+
+
+
+// --------------------------------------- FUNCIONES DE BITMAP  ---------------------------------------
 
 // Devuelve true si el marco está ocupado
 bool marco_ocupado(int nro_marco) {
@@ -92,4 +337,16 @@ int buscar_marco_libre() {
         if (!marco_ocupado(i)) return i;
     }
     return -1;
+}
+
+
+
+
+
+
+void liberarMemoriaPaginacion(){
+    free(MEMORIA_USUARIO);
+    free(bitmap_marcos);
+    free(ProcesoTablas);
+
 }
