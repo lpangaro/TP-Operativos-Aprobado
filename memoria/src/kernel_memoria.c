@@ -3,6 +3,8 @@
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
+    log_conexion_kernel(socket);
+
     switch (operacion) {
         case K_M_INIT_PROCESO:
             handle_init_proceso(socket);

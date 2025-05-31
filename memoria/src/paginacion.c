@@ -116,7 +116,7 @@ void destruir_tabla_paginas(void *tabla)
  * En caso de existir, la actualiza.
 */
 
-/* 
+
 bool registrarProceso(int pid, TABLA_PAGINAS *raiz)
 {
     // Convertir PID a string
@@ -126,9 +126,11 @@ bool registrarProceso(int pid, TABLA_PAGINAS *raiz)
     // Insertar (o actualizar) en el diccionario
     dictionary_put(PROCESO_TABLAS, pid_str, raiz);
 
+    log_debug(memoria_logger, "Se creó la tabla de páginas raíz para el proceso %d", pid);
+
     return true;
 }
- */
+
 
 /* 
 bool borrarProceso(int pid)
