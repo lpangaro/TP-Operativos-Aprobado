@@ -55,12 +55,12 @@ void handle_escribir_pagina_completa(int socket);
 void* escuchar_cpu_memoria();
 
 //Funciones de memoria
-t_operacion obtener_operacion_cpu(const char *operacion);
-void leer_instrucciones_desde_archivo(char *nombre_archivo,int pid_asociado);
-t_list *obtener_instrucciones_proceso(int pid_enviado);
+t_operacion obtener_operacion_cpu(const char *);
+bool leer_instrucciones_desde_archivo(char *,int );
+t_list *obtener_instrucciones_proceso(int);
 void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer);
 void enviar_instruccion(int *socket_cpu, t_buffer *buffer);
-int get_cant_parametros(t_operacion identificador); 
+int get_cant_parametros(t_operacion); 
 
 
 extern t_list * lista_instrucciones_globales;

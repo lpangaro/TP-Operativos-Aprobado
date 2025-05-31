@@ -69,6 +69,13 @@ int memoria_usada(void);
 int memoria_disponible(void);
 void registrar_uso_memoria(int);
 
+// FUNCIONES DE BITMAP
+
+static inline bool frame_libre(int frame) { return (BITMAP_MARCOS[frame / 8] &   (1u << (frame % 8))) == 0; }
+static inline void ocupar_frame(int frame) { BITMAP_MARCOS[frame / 8] |=  (1u << (frame % 8)); }
+static inline void liberar_frame(int frame) { BITMAP_MARCOS[frame / 8] &= ~(1u << (frame % 8)); }
+int reservar_frame_libre(void);
+
 // FUNCIONES DE TABLA DE PAGINAS
 
 TABLA_PAGINAS *crear_tabla_paginas(int);

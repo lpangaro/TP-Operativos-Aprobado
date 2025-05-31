@@ -1,5 +1,6 @@
 #include "../include/cpu_memoria.h"
 #include "../include/memoria.h"
+#include <math.h>
 
 
 int manejar_operacion_cpu(op_code_t operacion, int socket) {
@@ -395,3 +396,118 @@ void* atender_cpu_memoria(void* arg){
     return NULL;	
 }
  */
+
+
+
+
+
+
+
+// ---------------------------------------------------- LO DE ABAJO NO SE USA ----------------------------------------------------
+
+
+t_operacion obtener_operacion_cpu(const char *operacion) {
+    if (strcmp(operacion, "NOOP") == 0) {
+        return NOOP;
+    }
+    if (strcmp(operacion, "READ") == 0) {
+        return READ;
+    }
+    if (strcmp(operacion, "WRITE") == 0) {
+        return WRITE;
+    }
+    if (strcmp(operacion, "GOTO") == 0) {
+        return GOTO;
+    }
+    if (strcmp(operacion, "IO") == 0) {
+        return IO;
+    }
+    if (strcmp(operacion, "INIT_PROC") == 0) {
+        return INIT_PROC;
+    }
+    if (strcmp(operacion, "DUMP_MEMORY") == 0) {
+        return DUMP_MEMORY;
+    }
+    if (strcmp(operacion, "EXIT") == 0) {
+        return EXIT;
+    }
+    return ACAROMPE;
+}
+
+int get_cant_parametros(t_operacion identificador)
+{
+    int cant_parametros = 0;
+    switch (identificador)
+    {
+        case NOOP: case DUMP_MEMORY: case EXIT:
+            return 0;
+        break;
+
+         case GOTO: 
+            return cant_parametros = 1;
+        break;
+ 
+        case READ: case WRITE: case IO: case INIT_PROC:
+            return cant_parametros = 2;
+            break;
+        default:
+            log_error(memoria_logger, "Error: Operacion no reconocida.");
+            return -1;
+            break;
+    }
+}
+
+
+
+
+
+t_list* obtener_instrucciones_proceso(int pid_enviado)
+{
+    for(int i = 0; i < list_size(lista_instrucciones_globales); i++)
+    {
+        t_instrucciones_proceso* instrucciones_proceso = list_get(lista_instrucciones_globales, i);
+        if(instrucciones_proceso->pid == pid_enviado)
+        {
+            return instrucciones_proceso->lista_instrucciones;
+        }
+    }
+    return NULL;
+}
+
+
+// el buffer tiene que tener el PID y el PC
+// cambiar nombre por enviar_pid_pc
+/*
+void enviar_instruccion(int *socket_cpu, t_buffer *buffer) // de MEMORIA a CPU
+{   
+    
+    int pc = extraer_int_del_buffer(buffer);
+    int pid = extraer_int_del_buffer(buffer);
+    
+    t_list* lista_instrucciones = obtener_instrucciones_proceso(pid);
+    
+    if(lista_instrucciones == NULL)
+    {
+        log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
+        return;
+    }
+    
+    if(pc < 0 || pc >= list_size(lista_instrucciones)){
+        log_error(memoria_logger, "Error: program_counter fuera de rango.");
+        return;
+    }
+    
+    t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc);
+    
+    
+    // Obtiene la instrucción en la posición pc
+    
+    t_buffer* buffer_instruccion = crear_buffer();
+    serializar_instruccion(instruccion_enviar, buffer_instruccion); //le podriamos pasar el pid y pc para que lo serialice tambiemn
+    
+    t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
+    enviar_paquete(paquete, *socket_cpu);
+    free(instruccion_enviar);
+
+}
+*/
