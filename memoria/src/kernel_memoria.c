@@ -107,23 +107,19 @@ void handle_init_proceso(int socket)
     t_paquete* paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
 
-    // Si el pedido fue exitoso
+    if (rta_code == M_K_INIT_PROCESO_OK) {
+        // Si el pedido de memoria fue exitoso
         // 1 - Crea tabla de páginas para proceso PID
         // 2 - Carga instrucciones a memoria (reserva marcos libres)
         // 3 - Actualiza tabla de páginas
         // 4 - Actualiza bitmap
-
-    if (rta_code == M_K_INIT_PROCESO_OK) {
+        
         
         leer_instrucciones_desde_archivo(nombre_archivo, pid);
     }
 
     free(nombre_archivo);
 }
-
-
-
-
 
 
 //TODO handles
@@ -148,31 +144,3 @@ void handle_memory_dump(int socket){
     // ...
 }
 
-
-
-
-
-/*
-// OLD
-void atender_kernel_memoria(){
-	bool control_key = 1;
-    while (control_key) {
-	    int cod_op = recibir_operacion(socket);
-	    switch (cod_op) {
-	    case HANDSHAKE:
-		    break;
-	    case PAQUETE:
-		
-		    log_info(memoria_logger, "Me llegaron los siguientes valores:\n");
-		
-		    break;
-	    case -1:
-		    log_error(memoria_logger, "El kernel se desconecto. Terminando servidor");
-		    control_key = 0;
-
-			break;
-	    default:
-		    log_warning(memoria_logger,"Operacion desconocida de kernel.");
-		    break;
-	}
-}}*/
