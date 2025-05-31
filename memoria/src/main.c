@@ -52,13 +52,9 @@ int main(int argc, char* argv[]) {
     liberar_conexion(socket_server);
     config_destroy(memoria_config);
     log_destroy(memoria_logger);
+
     free(lista_instrucciones_globales);
-    free(MEMORIA_USUARIO);
+    liberarMemoriaPaginacion();
 
     return EXIT_SUCCESS;
 }
-
-
-//-------------------Cosas Para Agregar-------------------//
-
-//recibir
