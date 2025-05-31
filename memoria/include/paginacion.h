@@ -1,20 +1,7 @@
 #include <memoria.h>
 
-/*
-Archivo de configuración
 
-TAM_MEMORIA=4096
-TAM_PAGINA=64
-ENTRADAS_POR_TABLA=4
-CANTIDAD_NIVELES=3
-
-TAM_MEMORIA hace referencia al void* que hay que reservar para la memoria de usuario. Es la memoria por la que competirán todos los procesos
-TAM_PAGINA hace referencia a los bytes que tendrá cada página
-ENTRADAS_POR_TABLA hace referencia a la cantidad de entradas (relación PAGINA | MARCO) que tendrá cada tabla
-CANTIDAD_NIVELES hace referencia a la cantidad de tablas que puede tener un proceso
-    En este caso, con los valores de ejemplo, la cantidad de bytes asignables totales en memoria para cada proceso es de 64*4*3=768 bytes
-
-*/
+// LOGICA PENDIENTE
 
 // Si un proceso pide escribir en memoria, hay que verificar que haya lugar disponible total en la última tabla.
 // En caso de que haya, escribirá todas las páginas necesarias.
@@ -23,15 +10,13 @@ CANTIDAD_NIVELES hace referencia a la cantidad de tablas que puede tener un proc
     // Devolver error de escritura por falta de espacio?
 // En caso afirmativo, crear nueva tabla de páginas y escribir lo necesario (validar antes que lo que se pide escribir entre en una tabla de página nueva entera)
 
+// En INIT_PROC, cuando determino que hay memoria suficiente, inicializo tabla de página del proceso
+// Reservo espacio para las entradas de la tabla
+// tabla->entradas = malloc(ENTRADAS_POR_TABLA * sizeof(ENTRADA_TP));
 
 
-// TABLA DE PAGINAS (para cada proceso)
-// nroPag | nroMarco
-// nroPag | nroMarco
-// nroPag | nroMarco
-// nroPag | sgteTP 
 
-
+// --------------------------------------- ESTRUCTURAS ---------------------------------------
 
 typedef struct ENTRADA_TP ENTRADA_TP;
 
@@ -50,10 +35,35 @@ struct ENTRADA_TP {
 };
 
 
-// En INIT_PROC, cuando determino que hay memoria suficiente, inicializo tabla de página del proceso
-// Reservo espacio para las entradas de la tabla
-// tabla->entradas = malloc(ENTRADAS_POR_TABLA * sizeof(ENTRADA_TP));
+// --------------------------------------- VARIABLES GLOBALES ---------------------------------------
 
+extern void* MEMORIA_USUARIO; // Espacio de memoria reservado para procesos
+extern int MEMORIA_USUARIO_EN_USO; // Bytes en uso de la memoria de usuario
+extern uint8_t* BITMAP_MARCOS; // Bitmap para control de marcos libres y en uso
+extern int CANTIDAD_MARCOS; // Cantidad de marcos en la memoria de usuario
+extern int PAGINAS_TOTALES_PROCESO; // Páginas totales que puede llegar a tener un proceso
+extern int MAX_PROCESOS; // Cantidad máxima de procesos que se pueden tener en memoria si todos ocupan todas sus páginas
+extern t_dictionary *PROCESO_TABLAS; // Array de relaciones PID/Tabla de páginas raíz.
+
+
+// --------------------------------------- FUNCIONES ---------------------------------------
+
+// INICIALIZACION
+
+void inicializar_MEMORIA_USUARIO();
+void inicializar_BITMAP_MARCOS();
+void inicializar_PROCESO_TABLAS();
 
 
 int memoria_disponible(void);
+
+// FUNCIONES DE PROCESO_TABLAS
+
+TABLA_PAGINAS *obtenerTablaRaiz(int pid);
+bool registrarProceso(int pid, TABLA_PAGINAS *raiz);
+bool borrarProceso(int pid);
+void destruir_tabla_paginas(void *tabla);
+void destruir_PROCESO_TABLAS();
+
+
+// --------------------------------------- FUNCIONES DE MEMORIA ---------------------------------------
