@@ -3,9 +3,7 @@
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
-    log_debug(memoria_logger, "antes de log conexion kernel");
     log_conexion_kernel(socket);
-    log_debug(memoria_logger, "after log conexion kernel");
 
     switch (operacion) {
         case K_M_INIT_PROCESO:
@@ -96,22 +94,6 @@ void handle_init_proceso(int socket)
     char*  rta_txt;
     op_code rta_code;
 
-    // Si el pedido de memoria fue exitoso
-    if (rta_code == M_K_INIT_PROCESO_OK) {
-        
-        log_debug(memoria_logger, "Antes de crear tabla de paginas");
-
-        // 1 - Crea tabla de páginas para proceso PID
-        TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
-        
-        // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
-        registrarProceso(pid, raiz);
-
-        // 2 - Carga instrucciones a memoria
-        leer_instrucciones_desde_archivo(nombre_archivo, pid);
-        free(nombre_archivo);
-    }
-
     // Armo respuesta para Kernel
     if (bytes_pedidos <= memoria_disponible()) {
         rta_txt  = "OK";
@@ -121,6 +103,21 @@ void handle_init_proceso(int socket)
         rta_code = M_K_RESPUESTA_ERROR;
     }
 
+    // Si el pedido de memoria fue exitoso
+    if (rta_code == M_K_INIT_PROCESO_OK) {
+        
+        // 1 - Crea tabla de páginas para proceso PID
+        TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
+        
+        // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
+        registrarProceso(pid, raiz);
+
+        // 3 - Carga instrucciones a memoria
+        bool err = leer_instrucciones_desde_archivo(nombre_archivo, pid);
+        free(nombre_archivo);
+    }
+
+    // Envío respuesta a Kernel
     t_buffer* buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, (char*) rta_txt);
 
@@ -129,21 +126,32 @@ void handle_init_proceso(int socket)
 }
 
 
-//TODO handles
-
+// TODO planificador mediano plazo
 void handle_suspender_proceso(int socket){
     // ...
 }
 
 
+
+// TODO planificador mediano plazo
 void handle_reanudar_proceso(int socket){
     // ...
 }
 
 
 
+
 void handle_finalizar_proceso(int socket){
-    // ...
+
+    // Recibir PID de proceso a finalizar
+    
+    // Destruir todas sus estructuras en memoria
+    
+    // Liberar los marcos
+    
+    // Registrar disponibilidad de memoria
+    int memoria = 128; // hardcodeado
+    void registrar_disponibilidad_memoria(memoria);
 }
 
 

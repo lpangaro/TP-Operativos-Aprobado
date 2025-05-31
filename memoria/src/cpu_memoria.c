@@ -67,6 +67,136 @@ void handle_handshake_cpu(int socket) {
 }
 
 
+
+// handle_solicitar_instruccion NEW
+/*---------------------------------------------*
+ * AUX – traduce nº de página ➜ nº de frame
+ *---------------------------------------------*/
+static int frame_de_pagina(TABLA_PAGINAS *raiz, uint32_t nro_pag)
+{
+    int niveles   = cantidad_niveles();          /* p.e. 2 o 3    */
+    int entradas  = entradas_por_tabla();        /* p.e. 4, 8 …   */
+    TABLA_PAGINAS *tp = raiz;
+
+    for (int lvl = 1; lvl <= niveles; lvl++) {
+        int idx = (nro_pag / (int)pow(entradas, niveles - lvl)) % entradas;
+
+        ENTRADA_TP *e = &tp->entradas[idx];
+        if (!e->presente)           /* página aún no cargada → page-fault   */
+            return -1;
+
+        if (e->es_hoja)
+            return e->link.nroFrame;
+
+        tp = e->link.sgteTP;        /* bajar un nivel                       */
+    }
+    return -1;                      /* no debería llegar aquí               */
+}
+
+/*---------------------------------------------------*
+ * AUX – copia la instrucción PC-ésima en un malloc() *
+ *---------------------------------------------------*/
+static char *buscar_instruccion(TABLA_PAGINAS *raiz,
+                                uint32_t          pc,
+                                size_t            page_size)
+{
+    uint32_t pagina  = 0;
+    size_t   offset  = 0;
+    uint32_t actual  = 0;           /* contador de ‘líneas’ encontradas     */
+
+    size_t   cap     = 128;         /* buffer dinámico para la instrucción  */
+    size_t   len     = 0;
+    char    *inst    = malloc(cap);
+    if (!inst) return NULL;
+
+    while (true) {
+        int frame = frame_de_pagina(raiz, pagina);
+        if (frame < 0) {            /* page-fault o fin del programa        */
+            free(inst);
+            return NULL;
+        }
+
+        char c = *((char *)MEMORIA_USUARIO + frame * page_size + offset);
+
+        if (actual == pc) {         /* estamos copiando la instrucción PC   */
+            if (c == '\n' || c == '\0') {
+                inst[len] = '\0';
+                return inst;        /* instrucción completa                 */
+            }
+            if (len + 1 >= cap) {   /* crecer buffer si hace falta          */
+                cap *= 2;
+                inst = realloc(inst, cap);
+                if (!inst) return NULL;
+            }
+            inst[len++] = c;
+        }
+
+        if (c == '\n')              /* pasamos a la siguiente instrucción   */
+            actual++;
+
+        /* avanzar un byte en la RAM ‘virtual’ del proceso */
+        offset++;
+        if (offset == page_size) {
+            offset = 0;
+            pagina++;
+        }
+
+        /* si llegamos a fin de archivo sin hallar PC      */
+        if (c == '\0')
+            break;
+    }
+
+    free(inst);
+    return NULL;
+}
+
+
+
+// REVISAR SEGFAULT
+void handle_solicitar_instruccion(int socket_cpu)
+{
+    t_buffer *buffer = recibir_buffer(socket_cpu);
+    int pc  = extraer_int_del_buffer(buffer);
+    int pid = extraer_int_del_buffer(buffer);
+
+    /* 1. Obtener tabla raíz del proceso */
+    char pid_str[16];
+    snprintf(pid_str, sizeof pid_str, "%d", pid);
+    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, pid_str);
+
+    if (!raiz) {
+        log_error(memoria_logger,
+                  "PID %d desconocido – no hay tabla de páginas", pid);
+        eliminar_buffer(buffer);
+        return;
+    }
+
+    /* 2. Buscar la instrucción directamente en la Memoria de Usuario */
+    size_t page_size = tam_pagina();
+    char  *instruccion = buscar_instruccion(raiz, pc, page_size);
+
+    if (!instruccion) {
+        log_error(memoria_logger,
+                  "PC %d fuera de rango o page-fault en PID %d", pc, pid);
+        eliminar_buffer(buffer);
+        return;
+    }
+
+    /* 3. Serializar y enviar al CPU */
+    t_buffer *buf_inst = crear_buffer();
+    serializar_instruccion(instruccion, buf_inst); 
+
+    t_paquete *paq = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buf_inst);
+    enviar_paquete(paq, socket_cpu);
+
+    /* 4. Limpieza */
+    free(instruccion);
+    eliminar_buffer(buffer);
+}
+
+
+
+/* OLD 
 void handle_solicitar_instruccion(int socket_cpu){
     t_buffer* buffer = recibir_buffer(socket_cpu); //buffer tiene pid y pc
     
@@ -97,6 +227,8 @@ void handle_solicitar_instruccion(int socket_cpu){
     
     // free(lista_instrucciones);
 }
+ */
+
 
 void handle_acceso_tabla_paginas(int socket){
     // ...

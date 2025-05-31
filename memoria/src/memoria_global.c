@@ -68,9 +68,80 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
 }
 
 
-// PENDIENTE revisar
-// PENDIENTE tiene que actualizar tabla de páginas
-// PENDIENTE tiene que actualizar bitmap
+
+// leer_instrucciones_desde_archivo NEW
+bool leer_instrucciones_desde_archivo(char *nombre_archivo, int pid){
+    char* path = string_new();
+    string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
+    
+    /* 1. Abrir archivo */
+    FILE* f = fopen(path, "r");
+    if (!f) {
+        perror("fopen programa");
+        return false;
+    }
+
+    /* 2. Obtener (o crear) la tabla raíz del proceso */
+    char pid_str[16];
+    snprintf(pid_str, sizeof pid_str, "%d", pid);
+    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, pid_str);
+    if (!raiz) {
+        raiz = crear_tabla_paginas(1);
+        registrarProceso(pid, raiz);
+    }
+
+    const size_t PAGE_SIZE = tam_pagina();
+    /* Buffer de línea para getline */
+    char    *line = NULL;
+    size_t   len  = 0;
+
+    /* Estado actual de llenado de página */
+    int     frame_actual   = -1;
+    size_t  offset_en_pag  = 0;
+    uint32_t nro_pag       = 0;
+
+    /* 3. Leer archivo línea por línea */
+    while (getline(&line, &len, f) != -1) {
+        char   *p       = line;
+        size_t  quedan  = strlen(line);
+
+        while (quedan > 0) {
+            /* ¿Necesito una página nueva? */
+            if (frame_actual == -1 || offset_en_pag == PAGE_SIZE) {
+                frame_actual = reservar_frame_libre();
+                if (frame_actual == -1) {
+                    fprintf(stderr, "Memoria de usuario agotada.\n");
+                    free(line); fclose(f);
+                    return false;
+                }
+                offset_en_pag = 0;
+                mapear_pagina(raiz, nro_pag++, frame_actual, 1);
+            }
+
+            size_t espacio = PAGE_SIZE - offset_en_pag;
+            size_t a_copiar = quedan < espacio ? quedan : espacio;
+
+            memcpy((uint8_t *)MEMORIA_USUARIO
+                     + (frame_actual * PAGE_SIZE) + offset_en_pag,
+                   p, a_copiar);
+
+            p              += a_copiar;
+            quedan         -= a_copiar;
+            offset_en_pag  += a_copiar;
+
+            /* Si colmé la página, fuerzo siguiente iteración a pedir otra */
+            if (offset_en_pag == PAGE_SIZE)
+                frame_actual = -1;
+        }
+    }
+
+    free(line);
+    fclose(f);
+    return true;
+}
+
+
+/* 
 void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
     char* path = string_new();
     string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
@@ -145,6 +216,7 @@ void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
     free(linea);
     free(path);
 }
+ */
 
 
 t_operacion obtener_operacion_cpu(const char *operacion) {
