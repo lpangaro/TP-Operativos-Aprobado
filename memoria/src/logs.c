@@ -2,20 +2,9 @@
 #include "../include/memoria.h"
 
 
-typedef struct {
-    char* accesoTP;
-    char* instruccionSolicitada;
-    char* SWAP;
-    char* memoriaPrincipal;
-    char* lecturaMemoria;
-    char* escrituraMemoria;
-} t_metricas;
-
-
-
 //Conexión de Kernel
 void log_conexion_kernel(int fd_socket){
-    log_info(memoria_logger, "## Kernel Conectado - FD del socket: %s", fd_socket);
+    log_info(memoria_logger, "## Kernel Conectado - FD del socket: %d", fd_socket);
 }
 
 

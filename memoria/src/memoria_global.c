@@ -68,6 +68,9 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
 }
 
 
+// PENDIENTE revisar
+// PENDIENTE tiene que actualizar tabla de páginas
+// PENDIENTE tiene que actualizar bitmap
 void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
     char* path = string_new();
     string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
@@ -142,6 +145,7 @@ void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
     free(linea);
     free(path);
 }
+
 
 t_operacion obtener_operacion_cpu(const char *operacion) {
     if (strcmp(operacion, "NOOP") == 0) {

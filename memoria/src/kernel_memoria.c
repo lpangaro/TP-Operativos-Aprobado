@@ -3,7 +3,9 @@
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
+    log_debug(memoria_logger, "antes de log conexion kernel");
     log_conexion_kernel(socket);
+    log_debug(memoria_logger, "after log conexion kernel");
 
     switch (operacion) {
         case K_M_INIT_PROCESO:
@@ -94,6 +96,22 @@ void handle_init_proceso(int socket)
     char*  rta_txt;
     op_code rta_code;
 
+    // Si el pedido de memoria fue exitoso
+    if (rta_code == M_K_INIT_PROCESO_OK) {
+        
+        log_debug(memoria_logger, "Antes de crear tabla de paginas");
+
+        // 1 - Crea tabla de páginas para proceso PID
+        TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
+        
+        // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
+        registrarProceso(pid, raiz);
+
+        // 2 - Carga instrucciones a memoria
+        leer_instrucciones_desde_archivo(nombre_archivo, pid);
+        free(nombre_archivo);
+    }
+
     // Armo respuesta para Kernel
     if (bytes_pedidos <= memoria_disponible()) {
         rta_txt  = "OK";
@@ -108,19 +126,6 @@ void handle_init_proceso(int socket)
 
     t_paquete* paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
-
-    if (rta_code == M_K_INIT_PROCESO_OK) {
-        // Si el pedido de memoria fue exitoso
-        // 1 - Crea tabla de páginas para proceso PID
-        // 2 - Carga instrucciones a memoria (reserva marcos libres)
-        // 3 - Actualiza tabla de páginas
-        // 4 - Actualiza bitmap
-        
-        
-        leer_instrucciones_desde_archivo(nombre_archivo, pid);
-    }
-
-    free(nombre_archivo);
 }
 
 

@@ -11,6 +11,8 @@
 #include "kernel_memoria.h"
 #include "cpu_memoria.h"
 #include "paginacion.h"
+#include "logs.h"
+
 
 /* VARIABLES GLOBALES */
 extern t_log* memoria_logger;

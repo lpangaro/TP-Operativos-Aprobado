@@ -115,8 +115,6 @@ void destruir_tabla_paginas(void *tabla)
  * Crea un registro de pid y su tabla de páginas raíz
  * En caso de existir, la actualiza.
 */
-
-
 bool registrarProceso(int pid, TABLA_PAGINAS *raiz)
 {
     // Convertir PID a string
@@ -175,21 +173,41 @@ int memoria_disponible(void){
 }
 
 
+void registrar_uso_memoria(int memoria_usada){
+    MEMORIA_USUARIO_EN_USO += memoria_usada;
+
+    log_debug(memoria_logger, "Se usó %d memoria, y ahora quedan %d disponibles en Memoria", memoria_usada, MEMORIA_USUARIO_EN_USO);
+}
+
+
 
 // --------------------------------------- FUNCIONES DE TABLA DE PAGINAS  ---------------------------------------
 
-/* 
-TABLA_PAGINAS *crear_tabla_paginas(uint8_t nivel)
-{
+
+TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
+    log_debug(memoria_logger, "dentro de crear tabla de paginas");
     TABLA_PAGINAS *tp = calloc(1, sizeof(TABLA_PAGINAS));
-    if (!tp) { perror("calloc TABLA_PAGINAS"); exit(EXIT_FAILURE); }
+    if (!tp) {
+        perror("calloc TABLA_PAGINAS");
+        exit(EXIT_FAILURE);
+    }
+
+    log_debug(memoria_logger, "antes de calloc entradas");
 
     tp->entradas = calloc(entradas_por_tabla(), sizeof(ENTRADA_TP));
-    if (!tp->entradas) { perror("calloc entradas"); exit(EXIT_FAILURE); }
+    if (!tp->entradas) {
+        perror("calloc entradas");
+        exit(EXIT_FAILURE);
+    }
 
+    log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
+
+    // Registro memoria en uso
     registrar_uso_memoria(sizeof(TABLA_PAGINAS) + entradas_por_tabla() * sizeof(ENTRADA_TP));
 
-    bool es_hoja = (nivel == cantidad_niveles();
+    bool es_hoja = (nivel == cantidad_niveles());
+
+    log_debug(memoria_logger, "antes del for loop");
 
     for (uint32_t i = 0; i < entradas_por_tabla(); i++) {
         tp->entradas[i].nroPag = -1;
@@ -204,7 +222,6 @@ TABLA_PAGINAS *crear_tabla_paginas(uint8_t nivel)
 
     return tp;
 }
-*/
 
 
 /** mapear_pagina_a_marco
