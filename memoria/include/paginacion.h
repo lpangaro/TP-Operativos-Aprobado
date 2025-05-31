@@ -54,16 +54,24 @@ void inicializar_MEMORIA_USUARIO();
 void inicializar_BITMAP_MARCOS();
 void inicializar_PROCESO_TABLAS();
 
-
-int memoria_disponible(void);
-
 // FUNCIONES DE PROCESO_TABLAS
 
 TABLA_PAGINAS *obtenerTablaRaiz(int pid);
+void destruir_tabla_paginas_recursiva(TABLA_PAGINAS *tabla, int nivel_actual);
+void destruir_tabla_paginas(void *tabla);
 bool registrarProceso(int pid, TABLA_PAGINAS *raiz);
 bool borrarProceso(int pid);
-void destruir_tabla_paginas(void *tabla);
 void destruir_PROCESO_TABLAS();
 
+// FUNCIONES DE MEMORIA
 
-// --------------------------------------- FUNCIONES DE MEMORIA ---------------------------------------
+int memoria_usada(void);
+int memoria_disponible(void);
+
+// FUNCIONES DE TABLA DE PAGINAS
+
+TABLA_PAGINAS *crear_tabla_paginas(uint8_t nivel);
+bool mapear_pagina_a_marco(int pid, uint32_t nroPagina, uint32_t nroFrame);
+
+// FINALIZACION
+void liberarMemoriaPaginacion();

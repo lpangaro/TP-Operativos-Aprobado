@@ -7,7 +7,10 @@ int main(int argc, char* argv[]) {
     inicializar_config();
     inicializar_logger();
     t_list *cpu_conectados = list_create();
-    inicializar_memoria_usuario();
+    
+    inicializar_MEMORIA_USUARIO();
+    inicializar_BITMAP_MARCOS();
+    inicializar_PROCESO_TABLAS();
 
 
     // ---------------------------------------- OPEN SERVER  ----------------------------------------
