@@ -289,25 +289,24 @@ bool leer_instrucciones_desde_archivo(char *nombre_archivo, int pid){
 
     /* 3. Leer archivo línea por línea */
     while (getline(&line, &len, f) != -1) {
-        char   *p       = line;
+        if (line == NULL || strlen(line) == 0 || strcmp(line, "\n") == 0)
+            continue;
 
+        line[strcspn(line, "\n")] = 0; 
         log_debug(memoria_logger, "Linea: %s", line);
-        
-        size_t  quedan  = strlen(line);
+
+        char *p = line;
+        size_t quedan = strlen(p);
 
         while (quedan > 0) {
-            /* ¿Necesito una página nueva? */
             if (frame_actual == -1 || offset_en_pag == PAGE_SIZE) {
-                
                 frame_actual = reservar_frame_libre();
-                
                 if (frame_actual == -1) {
                     log_error(memoria_logger, "Memoria de Usuario agotada.\n");
                     free(line);
                     fclose(f);
                     return false;
                 }
-
                 offset_en_pag = 0;
                 mapear_pagina(raiz, nro_pag++, frame_actual, 1);
             }
@@ -315,15 +314,13 @@ bool leer_instrucciones_desde_archivo(char *nombre_archivo, int pid){
             size_t espacio = PAGE_SIZE - offset_en_pag;
             size_t a_copiar = quedan < espacio ? quedan : espacio;
 
-            memcpy((uint8_t *)MEMORIA_USUARIO
-                     + (frame_actual * PAGE_SIZE) + offset_en_pag,
-                   p, a_copiar);
+            memcpy((uint8_t *)MEMORIA_USUARIO + (frame_actual * PAGE_SIZE) + offset_en_pag,
+                p, a_copiar);
 
-            p              += a_copiar;
-            quedan         -= a_copiar;
-            offset_en_pag  += a_copiar;
+            p += a_copiar;
+            quedan -= a_copiar;
+            offset_en_pag += a_copiar;
 
-            /* Si colmé la página, fuerzo siguiente iteración a pedir otra */
             if (offset_en_pag == PAGE_SIZE)
                 frame_actual = -1;
         }

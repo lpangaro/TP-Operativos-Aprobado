@@ -174,6 +174,9 @@ void handle_solicitar_instruccion(int socket_cpu)
 
     /* 2. Buscar la instrucción directamente en la Memoria de Usuario */
     size_t page_size = tam_pagina();
+
+    //instruccion = "INIT_PROC proceso1 128NOOPNOOPWRITE 0 HolaUTNREAD 0 7IO DISCO 10000NOOPDUMP_MEMORYEXIT"
+    //lo que genera segfault, TODO: buscar la instruccion correctamente
     char  *instruccion = buscar_instruccion(raiz, pc, page_size);
 
     if (!instruccion) {
