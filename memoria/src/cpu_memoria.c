@@ -93,14 +93,16 @@ void handle_solicitar_instruccion(int socket_cpu) {
             log_info(memoria_logger, "Error al obtener la lista de instrucciones o se acabaron las instrucciones");
             return;
         }
-        
+    
+    // PENDING tiene que poder mandar un error a CPU por PC fuera de rango
     if(pc < 0 || pc >= list_size(lista_instrucciones)){
         log_error(memoria_logger, "Error: program_counter fuera de rango.");
         return;
     }
-        
+    
     t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc); //Obtiene la instruccion de la psosicion pc
-        
+    
+    // 3. Enviar respuesta a CPU
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); 
     
@@ -125,37 +127,42 @@ void handle_solicitar_instruccion(int socket_cpu) {
 void handle_acceso_tabla_paginas(int socket){
     // 1. Deserializar buffer para recibir PID, número de página, y camino de tabla de páginas
     // 1.1. Recibir PID y número de página
-    t_buffer *buffer = recibir_buffer(socket);
-    int pid = extraer_int_del_buffer(buffer);
-    int nroPag = extraer_int_del_buffer(buffer);
+    t_buffer *buffer_recibido = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_recibido);
+    int nroPag = extraer_int_del_buffer(buffer_recibido);
 
     // 1.2. Reservar memoria para camino de tabla de páginas (tantos int como niveles)
     int *camino_tabla_paginas = malloc(sizeof(int) * cantidad_niveles());
 
     // 1.3. Recibir camino de tabla de páginas
     for (int i = 0; i < cantidad_niveles(); i++){
-        camino_tabla_paginas[i] = extraer_int_del_buffer(buffer);
+        camino_tabla_paginas[i] = extraer_int_del_buffer(buffer_recibido);
     }
 
     // 2. Buscar el número de marco
     int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
 
     // 3. Armar respuesta para CPU
-    t_buffer* buffer_rta = crear_buffer();
-    cargar_int_al_buffer(buffer_rta, nroMarco);
+    char* rta_txt;
+    op_code_t rta_code;
+    
+    if (nroMarco == -1) {
+        snprintf(rta_txt, sizeof(rta_txt), "%d", nroMarco); 
+        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA; 
+    } else {
+        rta_txt  = "ERROR";
+        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA;
+    }
 
-    // 4. Enviar respuesta
-    t_paquete* paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer_rta);
+    // 4. Enviar respuesta a CPU
+    t_buffer* buffer = crear_buffer();
+    cargar_string_al_buffer(buffer, (char*) rta_txt);
+    t_paquete *paquete = crear_paquete(rta_code, buffer); 
     enviar_paquete(paquete, socket);
-
-    free(camino_tabla_paginas);
-    eliminar_buffer(buffer);
-
-    log_info(memoria_logger, "CPU solicitó acceso a tabla de páginas. Marco: %d", nroMarco);
 }
 
 
-
+// PENDING LEER MEMORIA int pid int número de marco int offset int cantidad de bytes a leer
 void handle_leer_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer);
