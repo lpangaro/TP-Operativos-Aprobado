@@ -93,14 +93,16 @@ void handle_solicitar_instruccion(int socket_cpu) {
             log_info(memoria_logger, "Error al obtener la lista de instrucciones o se acabaron las instrucciones");
             return;
         }
-        
+    
+    // PENDING tiene que poder mandar un error a CPU por PC fuera de rango
     if(pc < 0 || pc >= list_size(lista_instrucciones)){
         log_error(memoria_logger, "Error: program_counter fuera de rango.");
         return;
     }
-        
+    
     t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc); //Obtiene la instruccion de la psosicion pc
-        
+    
+    // 3. Enviar respuesta a CPU
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); 
     
@@ -141,17 +143,26 @@ void handle_acceso_tabla_paginas(int socket){
     int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
 
     // 3. Armar respuesta para CPU
-    // if nroMarco -1
+    char* rta_txt[16];
+    op_code_t rta_code;
+    
+    if (nroMarco == -1) {
+        snprintf(rta_txt, sizeof(rta_txt), "%d", nroMarco); // PENDING mejor manera de pasar int a string?
+        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA; // PENDING definir code_op
+    } else {
+        rta_txt  = "ERROR";
+        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA // PENDING definir code_op
+    }
 
-    // 4. Enviar respuesta
-
-
-
-    log_info(memoria_logger, "CPU solicitó acceso a tabla de páginas");
+    // 4. Enviar respuesta a CPU
+    t_buffer* buffer = crear_buffer();
+    cargar_string_al_buffer(buffer, (char*) rta_txt);
+    t_paquete *paquete = crear_paquete(rta_code, buffer); 
+    enviar_paquete(paquete, socket);
 }
 
 
-
+// PENDING LEER MEMORIA int pid int número de marco int offset int cantidad de bytes a leer
 void handle_leer_memoria(int socket){
 
     // Recibo mensaje de CPU 
@@ -161,7 +172,6 @@ void handle_leer_memoria(int socket){
 
     eliminar_buffer(buffer);
 
-    // PENDIENTE LEER
 
     // Devuelvo lo que leí
     t_buffer* buffer_rta = crear_buffer();
@@ -172,7 +182,7 @@ void handle_leer_memoria(int socket){
 }
 
 
-
+// PENDING ESCRIBIR MEMORIA int pid int número de marco int offset int cantidad de bytes a escribir char* lo que hay que escribir
 void handle_escribir_memoria(int socket){
 
     // Recibo mensaje de CPU 
@@ -194,13 +204,13 @@ void handle_escribir_memoria(int socket){
 }
 
 
-
+// PENDING LEER PAGINA COMPLETA int pid int número de marco
 void handle_leer_pagina_completa(int socket){
     // ...
 }
 
 
-
+// PENDING ESCRIBIR PAGINA COMPLETA int pid int número de marco int cantidad de bytes a escribr char* lo que hay que escribir
 void handle_escribir_pagina_completa(int socket){
     // ...
 }
