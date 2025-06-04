@@ -12,7 +12,6 @@ int main(int argc, char* argv[]) {
     inicializar_BITMAP_MARCOS();
     inicializar_PROCESO_TABLAS();
 
-
     // ---------------------------------------- OPEN SERVER  ----------------------------------------
 
     socket_server = iniciar_servidor(puerto_escucha(), memoria_logger, "MEMORIA INICIADA COMO SERVIDOR");
