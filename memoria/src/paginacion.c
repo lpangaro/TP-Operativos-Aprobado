@@ -4,6 +4,7 @@
 // --------------------------------------- INICIALIZACION ---------------------------------------
 
 // INICIALIZACION DE VARIABLES GLOBALES
+
 void *MEMORIA_USUARIO = NULL;
 int MEMORIA_USUARIO_EN_USO = 0;
 uint8_t *BITMAP_MARCOS = NULL;
@@ -85,6 +86,8 @@ bool registrarProceso(int pid, TABLA_PAGINAS *raiz)
 
 
 
+
+
 // --------------------------------------- FUNCIONES DE MEMORIA ---------------------------------------
 
 
@@ -155,26 +158,22 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
 
 
 
-
-/* Calcula el índice a usar en “nivel_actual” para la página global “nro_pag” */
-static uint32_t indice_nivel(uint32_t nro_pag,
-                             uint8_t  nivel_actual,
-                             uint8_t  niveles_tot) {
-    uint32_t base = 1;
-    for (uint8_t n = 0; n < niveles_tot - nivel_actual; ++n)
+// Calcula el índice a usar en nivel_actual para la página global nro_pag
+static int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot) {
+    int base = 1;
+    for (int n = 0; n < niveles_tot - nivel_actual; ++n)
         base *= entradas_por_tabla();
+    
     return (nro_pag / base) % entradas_por_tabla();
 }
 
+
 /* Crea recursivamente las sub-tablas que hagan falta y
    deja apuntada la entrada hoja al frame indicado.          */
-void mapear_pagina(TABLA_PAGINAS *tabla,
-                   uint32_t       nro_pag,
-                   int            nro_frame,
-                   uint8_t        nivel_actual)
-{
-    uint8_t niveles_tot = cantidad_niveles();
-    uint32_t idx = indice_nivel(nro_pag, nivel_actual, niveles_tot);
+void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_actual) {
+
+    int niveles_tot = cantidad_niveles();
+    int idx = indice_nivel(nro_pag, nivel_actual, niveles_tot);
     ENTRADA_TP *e = &tabla->entradas[idx];
 
     /* ¿Estás en último nivel? ⇒ hoja                          */
@@ -196,6 +195,87 @@ void mapear_pagina(TABLA_PAGINAS *tabla,
 
     /* Bajar un nivel */
     mapear_pagina(e->link.sgteTP, nro_pag, nro_frame, nivel_actual + 1);
+}
+
+
+
+/**
+ * Busca el número de marco asociado al número de página,
+ * siguiendo el camino correspondiente en las tablas de páginas.
+ *
+ * @param pid Process ID
+ * @param nro_pagina Número de página calculado por la CPU.
+ * @param camino_tabla_paginas   Array con las entradas a consultar en cada nivel
+ *                   (tamaño fijo: CANTIDAD_NIVELES).
+ *                   Se debe alocar memoria antes de llamar a la función.
+ * @return nroFrame  Si la página está presente.
+ *         -1       Si no está la página en el camino correspondiente.
+ */
+int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
+{
+    // 1. Obtener tabla raíz del proceso
+    char pid_str[16];
+    snprintf(pid_str, sizeof pid_str, "%d", pid);
+    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, pid_str);
+
+    if (raiz == NULL){
+        log_error(memoria_logger, "No existe tabla de páginas raíz asociada al PID %d", pid);  
+        return -1;
+    }
+
+    TABLA_PAGINAS *tabla_actual = &raiz;
+
+    for (int nivel = 1; nivel <= cantidad_niveles(); ++nivel) {
+
+        int indice = camino_tabla_paginas[nivel];
+
+        // Busca entrada especificada entre todas las entradas de la tabla
+        ENTRADA_TP *entrada = &tabla_actual->entradas[indice];
+
+        // Si la entrada es hoja, devuelve el número de frame asociado al número de página presente en la entrada
+        if (&entrada->es_hoja) {
+            return (nivel == cantidad_niveles() - 1)
+                        ? entrada->link.nroFrame
+                        : -1;   // Inconsistencia (hoja prematura)
+
+        // Si la entrada no es hoja, sobreescribe tabla_actual a la próxima tabla
+        } else {
+            if (&entrada->link.sgteTP == NULL) {
+                // Si la entrada no es hoja pero no tiene una referencia a la próxima tabla de páginas, error
+                return -1;
+            } else {
+                tabla_actual = entrada->link.sgteTP;
+            }
+        }
+    }
+
+    // Si el bucle termina sin devolver, la jerarquía es inconsistente
+    return -1;
+}
+
+
+
+
+// traduce nº de página ➜ nº de frame
+static int frame_de_pagina(TABLA_PAGINAS *raiz, uint32_t nro_pag)
+{
+    int niveles   = cantidad_niveles();          /* p.e. 2 o 3    */
+    int entradas  = entradas_por_tabla();        /* p.e. 4, 8 …   */
+    TABLA_PAGINAS *tp = raiz;
+
+    for (int lvl = 1; lvl <= niveles; lvl++) {
+        int idx = (nro_pag / (int)pow(entradas, niveles - lvl)) % entradas;
+
+        ENTRADA_TP *e = &tp->entradas[idx];
+        if (!e->presente)           /* página aún no cargada → page-fault   */
+            return -1;
+
+        if (e->es_hoja)
+            return e->link.nroFrame;
+
+        tp = e->link.sgteTP;        /* bajar un nivel                       */
+    }
+    return -1;                      /* no debería llegar aquí               */
 }
 
 
@@ -226,186 +306,74 @@ void liberarMemoriaPaginacion(){
 }
 
 
+// --------------------------------------- TESTING  ---------------------------------------
 
-
-
-
-
-
-
-
-
-// --------------------------------- no estoy segura de donde meter esto
-
-
-
-
-//____________________________para memoria__________________________________//
-void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
-{    
-/////////Quizas podriamos pensar en poner un pc /ṕid...
-    cargar_int_al_buffer(buffer, instruccion->operacion); 
-    cargar_int_al_buffer(buffer, instruccion->cantidad_parametros); 
-    
-    char** parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros); // para el caso de INIT_PROC o IO que tienn dos parametros
-    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
-        cargar_string_al_buffer(buffer, instruccion->parametros[i]);
-    }
-
-    free(parametros); 
-}
-
-
-
-// leer_instrucciones_desde_archivo NEW
-bool leer_instrucciones_desde_archivo(char *nombre_archivo, int pid){
-    char* path = string_new();
-    string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
-    
-    /* 1. Abrir archivo */
-    FILE* f = fopen(path, "r");
-    if (!f) {
-        log_error(memoria_logger, "No se pudo abrir el archivo %s", nombre_archivo);
-        return false;
-    }
-
-    log_debug(memoria_logger, "Abrí el archivo");
-
-    /* 2. Crear la tabla raíz del proceso */
-    TABLA_PAGINAS* raiz = crear_tabla_paginas(1);
-    registrarProceso(pid, raiz);
-    
-    log_debug(memoria_logger, "Creó tabla raíz del archivo que acaba de abrir");
-
-    const size_t PAGE_SIZE = tam_pagina();
-    /* Buffer de línea para getline */
-    char    *line = NULL;
-    size_t   len  = 0;
-
-    /* Estado actual de llenado de página */
-    int     frame_actual   = -1;
-    size_t  offset_en_pag  = 0;
-    uint32_t nro_pag       = 0;
-
-    /* 3. Leer archivo línea por línea */
-    while (getline(&line, &len, f) != -1) {
-        if (line == NULL || strlen(line) == 0 || strcmp(line, "\n") == 0)
-            continue;
-
-        line[strcspn(line, "\n")] = 0; 
-        log_debug(memoria_logger, "Linea: %s", line);
-
-        char *p = line;
-        size_t quedan = strlen(p);
-
-        while (quedan > 0) {
-            if (frame_actual == -1 || offset_en_pag == PAGE_SIZE) {
-                frame_actual = reservar_frame_libre();
-                if (frame_actual == -1) {
-                    log_error(memoria_logger, "Memoria de Usuario agotada.\n");
-                    free(line);
-                    fclose(f);
-                    return false;
-                }
-                offset_en_pag = 0;
-                mapear_pagina(raiz, nro_pag++, frame_actual, 1);
-            }
-
-            size_t espacio = PAGE_SIZE - offset_en_pag;
-            size_t a_copiar = quedan < espacio ? quedan : espacio;
-
-            memcpy((uint8_t *)MEMORIA_USUARIO + (frame_actual * PAGE_SIZE) + offset_en_pag,
-                p, a_copiar);
-
-            p += a_copiar;
-            quedan -= a_copiar;
-            offset_en_pag += a_copiar;
-
-            if (offset_en_pag == PAGE_SIZE)
-                frame_actual = -1;
-        }
-    }
-
-    free(line);
-    fclose(f);
-    return true;
-}
-
-
-/* 
-void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
-    char* path = string_new();
-    string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
-    FILE* nuevo_archivo = fopen(path, "r");
-
-    if (nuevo_archivo == NULL) {
-        log_error(memoria_logger, "Error al abrir el archivo");
-        free(path);
-        return;
-    }
-
-    t_instrucciones_proceso* instrucciones_pid = malloc(sizeof(t_instrucciones_proceso));
-    instrucciones_pid->lista_instrucciones = list_create();
-    instrucciones_pid->pid = pid_asociado;
-
-    char *linea = malloc(100);
-
-    while (fgets(linea, 100, nuevo_archivo) != NULL) {
-        size_t len = strlen(linea);
-
-        // Saltear líneas vacías o con solo espacios
-        if (len == 0 || strspn(linea, " \t\r\n") == len) {
-            continue;
-        }
-
-        if (linea[len - 1] == '\n') {
-            linea[len - 1] = '\0';
-        }
-
-        log_debug(memoria_logger, "Línea original: %s", linea);
-
-        char* contenido = strtok(linea, " ");
-        if (contenido == NULL) {
-            log_error(memoria_logger, "Línea vacía o sin tokens. Se ignora.");
-            continue;
-        }
-
-        t_instruccion* instruccion = malloc(sizeof(t_instruccion));
-        instruccion->operacion = obtener_operacion_cpu(contenido);
-        instruccion->cantidad_parametros = get_cant_parametros(instruccion->operacion);
-
-        if (instruccion->cantidad_parametros < 0) {
-            log_error(memoria_logger, "Error: operación no reconocida. Se descarta la instrucción.");
-            free(instruccion);
-            continue;
-        }
-
-        instruccion->parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros);
-
-        for (int i = 0; i < instruccion->cantidad_parametros; i++) {
-            contenido = strtok(NULL, " ");
-            if (contenido == NULL) {
-                log_error(memoria_logger, "Error: faltan parámetros para la instrucción. Se descarta.");
-                for (int j = 0; j < i; j++) {
-                    free(instruccion->parametros[j]);
-                }
-                free(instruccion->parametros);
-                free(instruccion);
-                goto continuar;
-            }
-            instruccion->parametros[i] = strdup(contenido);
-        }
-
-        list_add(instrucciones_pid->lista_instrucciones, instruccion);
-
-    continuar:
-        continue;
-    }
-
-    fclose(nuevo_archivo);
-    list_add(lista_instrucciones_globales, instrucciones_pid);
-    free(linea);
-    free(path);
-}
+/**
+ * Carga páginas dummy 1..cant para el proceso pid.
+ * Devuelve 0 si todo OK, -1 en caso de error (sin frames, sin memoria).
  */
+int cargar_pagina_dummy(char* char_pid, int int_pid, int cant)
+{
+    if (cant <= 0) return 0;
 
+    /* 1. Obtener o crear raíz de tablas para el proceso  */
+    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, char_pid);
+
+    if (raiz == NULL) {
+        raiz = crear_tabla_paginas(1);
+        if (!raiz) return -1;
+        registrarProceso(int_pid, raiz);
+    }
+
+    // 2. Para cada página lógica 1..cant asignar tablas y frame
+    for (int pag = 1; pag <= cant; ++pag) {
+
+        // -------- Calcular índices de los 3 niveles -------- //
+        // nivel 1: floor(pag / 4^2) % 4  (4^2 = 16) //
+        int idx1 = (pag / 16) % entradas_por_tabla();
+
+        // nivel 2: floor(pag / 4^1) % 4 //
+        int idx2 = (pag / 4)  % entradas_por_tabla();
+
+        // nivel 3: pag % 4 */
+        int idx3 =  pag        % entradas_por_tabla();
+
+        // -------- Navegar / crear nivel-1 -------- //
+        ENTRADA_TP *e1 = &raiz->entradas[idx1];
+        if (!e1->presente) {
+            e1->nroPag   = -1;             // valor simbólico
+            e1->presente = true;
+            e1->es_hoja  = false;
+            e1->link.sgteTP = crear_tabla_paginas(2);
+            if (!e1->link.sgteTP) return -1;
+        }
+        TABLA_PAGINAS *lvl2 = e1->link.sgteTP;
+
+        // -------- Navegar / crear nivel-2 -------- //
+        ENTRADA_TP *e2 = &lvl2->entradas[idx2];
+        if (!e2->presente) {
+            e2->nroPag   = -1;
+            e2->presente = true;
+            e2->es_hoja  = false;
+            e2->link.sgteTP = crear_tabla_paginas(3);
+            if (!e2->link.sgteTP) return -1;
+        }
+        TABLA_PAGINAS *lvl3 = e2->link.sgteTP;
+
+        // -------- Nivel-3 (hoja): asignar frame si falta -------- //
+        ENTRADA_TP *e3 = &lvl3->entradas[idx3];
+        if (!e3->presente) {
+            int frame = reservar_frame_libre();
+            if (frame < 0) {
+                fprintf(stderr, "Sin marcos libres\n");
+                return -1;
+            }
+            e3->nroPag    = pag;
+            e3->presente  = true;
+            e3->es_hoja   = true;
+            e3->link.nroFrame = frame;
+        }
+    }
+
+    return 0;
+}
