@@ -1,21 +1,6 @@
 #include <memoria.h>
 
 
-// LOGICA PENDIENTE
-
-// Si un proceso pide escribir en memoria, hay que verificar que haya lugar disponible total en la última tabla.
-// En caso de que haya, escribirá todas las páginas necesarias.
-// En caso de que no haya, hay que validar que se pueda crear otra tabla de páginas.
-// En caso negativo, significa que ya está creado el último nivel de tabla de páginas posible (CANTIDAD_NIVELES)
-    // Devolver error de escritura por falta de espacio?
-// En caso afirmativo, crear nueva tabla de páginas y escribir lo necesario (validar antes que lo que se pide escribir entre en una tabla de página nueva entera)
-
-// En INIT_PROC, cuando determino que hay memoria suficiente, inicializo tabla de página del proceso
-// Reservo espacio para las entradas de la tabla
-// tabla->entradas = malloc(ENTRADAS_POR_TABLA * sizeof(ENTRADA_TP));
-
-
-
 // --------------------------------------- ESTRUCTURAS ---------------------------------------
 
 typedef struct ENTRADA_TP ENTRADA_TP;
@@ -35,8 +20,11 @@ struct ENTRADA_TP {
 };
 
 
+
+
 // --------------------------------------- VARIABLES GLOBALES ---------------------------------------
 
+extern int CANTIDAD_NIVELES; // Viene de archivo de configuración
 extern void* MEMORIA_USUARIO; // Espacio de memoria reservado para procesos
 extern int MEMORIA_USUARIO_EN_USO; // Bytes en uso de la memoria de usuario
 extern uint8_t* BITMAP_MARCOS; // Bitmap para control de marcos libres y en uso
@@ -79,7 +67,8 @@ int reservar_frame_libre(void);
 // FUNCIONES DE TABLA DE PAGINAS
 
 TABLA_PAGINAS *crear_tabla_paginas(int);
-//bool mapear_pagina_a_marco(int pid, int nroPagina, int nroFrame);
+int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas);
+
 
 // FINALIZACION
 void liberarMemoriaPaginacion();
