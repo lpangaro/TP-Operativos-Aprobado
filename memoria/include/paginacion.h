@@ -48,7 +48,6 @@ TABLA_PAGINAS *obtenerTablaRaiz(int);
 void destruir_tabla_paginas_recursiva(TABLA_PAGINAS*, int);
 void destruir_tabla_paginas(void*);
 bool registrarProceso(int, TABLA_PAGINAS*);
-bool borrarProceso(int);
 void destruir_PROCESO_TABLAS();
 
 // FUNCIONES DE MEMORIA

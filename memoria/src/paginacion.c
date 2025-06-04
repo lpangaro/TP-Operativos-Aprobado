@@ -213,6 +213,7 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
  */
 int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
 {
+    //TODO: nro_pagina no se usa, se puede eliminar
     // 1. Obtener tabla raíz del proceso
     char pid_str[16];
     snprintf(pid_str, sizeof pid_str, "%d", pid);
@@ -225,7 +226,7 @@ int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
 
     TABLA_PAGINAS *tabla_actual = &raiz;
 
-    for (int nivel = 1; nivel <= cantidad_niveles(); ++nivel) {
+    for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
 
         int indice = camino_tabla_paginas[nivel];
 

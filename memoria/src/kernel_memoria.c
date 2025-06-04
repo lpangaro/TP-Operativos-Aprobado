@@ -141,20 +141,102 @@ void handle_reanudar_proceso(int socket){
 
 
 void handle_finalizar_proceso(int socket){
-
     // Recibir PID de proceso a finalizar
-    
-    // Destruir todas sus estructuras en memoria
-    
-    // Liberar los marcos
-    
-    // Registrar disponibilidad de memoria
-    int memoria = 128; // hardcodeado
-    void registrar_disponibilidad_memoria(memoria);
-}
+    t_buffer* buffer_in = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_in);
+    eliminar_buffer(buffer_in);
 
+    // Obtener la tabla raíz del proceso
+    TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
+    if (raiz != NULL) {
+        // Liberar marcos y estructuras de tablas de páginas recursivamente
+        destruir_tabla_paginas_recursiva(raiz, 1);
+        borrarProceso(pid); // Elimina del diccionario PROCESO_TABLAS
+        // Registrar disponibilidad de memoria (opcional: sumar marcos liberados)
+        // registrar_disponibilidad_memoria(bytes_liberados); // Si llevás la cuenta
+        log_info(memoria_logger, "Proceso PID %d finalizado y memoria liberada.", pid);
+    } else {
+        log_warning(memoria_logger, "Intento de finalizar proceso inexistente PID %d.", pid);
+    }
+
+    // Enviar confirmación a Kernel
+    t_buffer* buffer_out = crear_buffer();
+    cargar_string_al_buffer(buffer_out, "OK");
+    t_paquete* paquete = crear_paquete(M_K_PROCESO_FINALIZADO, buffer_out);
+    enviar_paquete(paquete, socket);
+}
 
 void handle_memory_dump(int socket){
-    // ...
+    // Recibir PID del proceso a dumpear (opcional, según tu protocolo)
+    t_buffer* buffer_in = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_in);
+    eliminar_buffer(buffer_in);
+
+    // Loguear el pedido de dump
+    log_memory_dump(pid);
+
+    // Buscar la tabla raíz del proceso
+    TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
+    if (raiz == NULL) {
+        log_warning(memoria_logger, "No existe el proceso PID %d para memory dump.", pid);
+        // Enviar respuesta de error
+        t_buffer* buffer_out = crear_buffer();
+        cargar_string_al_buffer(buffer_out, "ERROR");
+        t_paquete* paquete = crear_paquete(M_K_RESPUESTA_ERROR, buffer_out);
+        enviar_paquete(paquete, socket);
+        return;
+    }
+
+    // Recorrer todas las páginas del proceso y volcar su contenido
+    int paginas = PAGINAS_TOTALES_PROCESO; // O la cantidad real del proceso
+    int tam_pagina_bytes = tam_pagina();
+    for (int nro_pagina = 0; nro_pagina < paginas; nro_pagina++) {
+        int camino_tabla[cantidad_niveles()];
+        calcular_camino_tabla(nro_pagina, camino_tabla);
+        int nro_frame = obtener_numero_marco(pid, nro_pagina, camino_tabla);
+        if (nro_frame >= 0) {
+            void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
+            // Aquí podrías escribir a un archivo, loggear, o enviar por red
+            log_info(memoria_logger, "PID %d - Página %d - Frame %d - Contenido (primeros 16 bytes):", pid, nro_pagina, nro_frame);
+            char hex[48] = {0};
+            for (int i = 0; i < 16 && i < tam_pagina_bytes; i++)
+                sprintf(hex + i*3, "%02X ", ((unsigned char*)base_memoria)[i]);
+            log_info(memoria_logger, "%s", hex);
+        }
+    }
+
+    // Enviar confirmación a Kernel
+    t_buffer* buffer_out = crear_buffer();
+    cargar_string_al_buffer(buffer_out, "DUMP_OK");
+    t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
+    enviar_paquete(paquete, socket);
 }
 
+TABLA_PAGINAS* obtenerTablaRaiz(int pid) {
+    char key[16];
+    snprintf(key, sizeof(key), "%d", pid);
+    return (TABLA_PAGINAS*) dictionary_get(PROCESO_TABLAS, key);
+}
+
+
+// Libera recursivamente la tabla de páginas y sus subniveles
+void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
+    if (!tabla) return;
+    int entradas = entradas_por_tabla();
+    for (int i = 0; i < entradas; i++) {
+        ENTRADA_TP* entrada = &tabla->entradas[i];
+        if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP) {
+            destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
+        }
+        // Si es hoja y tiene un frame asignado, podrías liberar el frame aquí si llevas un bitmap
+        // Ejemplo: liberar_frame(entrada->link.nroFrame);
+    }
+    free(tabla);
+}
+
+
+void borrarProceso(int pid) {
+    char key[16];
+    snprintf(key, sizeof(key), "%d", pid);
+    dictionary_remove(PROCESO_TABLAS, key);
+}

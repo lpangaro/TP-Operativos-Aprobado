@@ -133,7 +133,7 @@ void handle_acceso_tabla_paginas(int socket){
     int *camino_tabla_paginas = malloc(sizeof(int) * cantidad_niveles());
 
     // 1.3. Recibir camino de tabla de páginas
-    for (int i = 1; i <= cantidad_niveles(); i++){
+    for (int i = 0; i < cantidad_niveles(); i++){
         camino_tabla_paginas[i] = extraer_int_del_buffer(buffer);
     }
 
@@ -141,67 +141,146 @@ void handle_acceso_tabla_paginas(int socket){
     int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
 
     // 3. Armar respuesta para CPU
-    // if nroMarco -1
+    t_buffer* buffer_rta = crear_buffer();
+    cargar_int_al_buffer(buffer_rta, nroMarco);
 
     // 4. Enviar respuesta
+    t_paquete* paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer_rta);
+    enviar_paquete(paquete, socket);
 
+    free(camino_tabla_paginas);
+    eliminar_buffer(buffer);
 
-
-    log_info(memoria_logger, "CPU solicitó acceso a tabla de páginas");
+    log_info(memoria_logger, "CPU solicitó acceso a tabla de páginas. Marco: %d", nroMarco);
 }
 
 
 
 void handle_leer_memoria(int socket){
-
-    // Recibo mensaje de CPU 
     t_buffer* buffer = recibir_buffer(socket);
-    char* direccion = extraer_string_del_buffer(buffer);
-    char* size = extraer_string_del_buffer(buffer);
-
+    int pid = extraer_int_del_buffer(buffer);
+    uint32_t direccion_logica = (uint32_t)extraer_int_del_buffer(buffer);
+    int size = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
-    // PENDIENTE LEER
+    int nro_pagina = direccion_logica / tam_pagina();
+    int offset = direccion_logica % tam_pagina();
 
-    // Devuelvo lo que leí
+    int camino_tabla[cantidad_niveles()];
+    calcular_camino_tabla(nro_pagina, camino_tabla);
+    int nro_frame = obtener_numero_marco(pid, nro_pagina, camino_tabla);
+
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer(buffer_rta, "Te devuelvo lo leido");
+    if (nro_frame < 0) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    } else {
+        char* valor_leido = malloc(size + 1);
+        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
+        memcpy(valor_leido, base_memoria, size);
+        valor_leido[size] = '\0';
+        cargar_string_al_buffer(buffer_rta, valor_leido);
+        free(valor_leido);
+    }
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
     enviar_paquete(paquete, socket);
-
 }
-
-
 
 void handle_escribir_memoria(int socket){
-
-    // Recibo mensaje de CPU 
     t_buffer* buffer = recibir_buffer(socket);
-    char* direccion = extraer_string_del_buffer(buffer);
+    int pid = extraer_int_del_buffer(buffer);
+    uint32_t direccion_logica = (uint32_t)extraer_int_del_buffer(buffer);
+    int size = extraer_int_del_buffer(buffer);
     char* datos = extraer_string_del_buffer(buffer);
-
     eliminar_buffer(buffer);
-    
-    // PENDIENTE ESCRIBIR
 
-    // Envio confirmación a CPU de que escribí
+    int nro_pagina = direccion_logica / tam_pagina();
+    int offset = direccion_logica % tam_pagina();
+
+    int camino_tabla[cantidad_niveles()];
+    calcular_camino_tabla(nro_pagina, camino_tabla);
+    int nro_frame = obtener_numero_marco(pid, nro_pagina, camino_tabla);
+
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
+    if (nro_frame < 0) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    } else {
+        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
+        memcpy(base_memoria, datos, size);
+        cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
+    }
     t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
     enviar_paquete(paquete, socket);
-
-            
+    free(datos);
 }
-
-
 
 void handle_leer_pagina_completa(int socket){
-    // ...
+    t_buffer* buffer = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer);
+    int nro_pagina = extraer_int_del_buffer(buffer);
+    eliminar_buffer(buffer);
+
+    int camino_tabla[cantidad_niveles()];
+    calcular_camino_tabla(nro_pagina, camino_tabla);
+    int nro_frame = obtener_numero_marco(pid, nro_pagina, camino_tabla);
+
+    t_buffer* buffer_rta = crear_buffer();
+    if (nro_frame < 0) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    } else {
+        int tam_pagina_bytes = tam_pagina();
+        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
+        cargar_bytes_al_buffer(buffer_rta, base_memoria, tam_pagina_bytes);
+    }
+    t_paquete* paquete = crear_paquete(M_CPU_PAGINA_COMPLETA, buffer_rta);
+    enviar_paquete(paquete, socket);
 }
-
-
 
 void handle_escribir_pagina_completa(int socket){
-    // ...
+    t_buffer* buffer = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer);
+    int nro_pagina = extraer_int_del_buffer(buffer);
+
+    int tam_pagina_bytes = tam_pagina();
+    void* datos_pagina = malloc(tam_pagina_bytes);
+    extraer_bytes_del_buffer(buffer, datos_pagina, tam_pagina_bytes);
+    eliminar_buffer(buffer);
+
+    int camino_tabla[cantidad_niveles()];
+    calcular_camino_tabla(nro_pagina, camino_tabla);
+    int nro_frame = obtener_numero_marco(pid, nro_pagina, camino_tabla);
+
+    t_buffer* buffer_rta = crear_buffer();
+    if (nro_frame < 0) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    } else {
+        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
+        memcpy(base_memoria, datos_pagina, tam_pagina_bytes);
+        cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
+    }
+    t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
+    enviar_paquete(paquete, socket);
+    free(datos_pagina);
 }
 
+void calcular_camino_tabla(int nro_pagina, int* camino_tabla) {
+    int niveles = cantidad_niveles();
+    int entradas_por_nivel = entradas_por_tabla(); // Debes tener esta función o macro
+
+    for (int nivel = niveles - 1; nivel >= 0; nivel--) {
+        camino_tabla[nivel] = nro_pagina % entradas_por_nivel;
+        nro_pagina /= entradas_por_nivel;
+    }
+}
+
+void cargar_bytes_al_buffer(t_buffer* buffer, void* origen, int cantidad) {
+    // Aumentar el tamaño del stream del buffer para los nuevos datos
+    buffer->stream = realloc(buffer->stream, buffer->size + cantidad);
+    memcpy(buffer->stream + buffer->size, origen, cantidad);
+    buffer->size += cantidad;
+}
+
+void extraer_bytes_del_buffer(t_buffer* buffer, void* destino, int cantidad) {
+    static int desplazamiento = 0; // Si usas desplazamiento global, sino pásalo como parámetro
+    memcpy(destino, buffer->stream + desplazamiento, cantidad);
+    desplazamiento += cantidad;
+}
