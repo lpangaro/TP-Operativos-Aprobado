@@ -113,11 +113,7 @@ void handle_init_proceso(int socket)
         registrarProceso(pid, raiz);
 
         // 3 - Carga instrucciones a memoria
-        bool success = leer_instrucciones_desde_archivo(nombre_archivo, pid);
-        if(!success){
-            rta_txt  = "No se pudo leer el archivo o se agotó la memoria luego de haber chequeado que había.";
-            rta_code = M_K_RESPUESTA_ERROR;
-        }
+        leer_instrucciones_desde_archivo(nombre_archivo, pid);
     }
 
     // Envío respuesta a Kernel
