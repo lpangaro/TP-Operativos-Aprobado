@@ -66,7 +66,7 @@ void handle_handshake_cpu(int socket) {
         cargar_int_al_buffer(bufferEntrega, entradas_por_tabla()); // Envio las entradas por tabla
         cargar_int_al_buffer(bufferEntrega, cantidad_niveles()); // Envio la cantidad de niveles
         t_paquete* paquete = crear_paquete(M_CPU_HANDSHAKE, bufferEntrega);   
-        enviar_paquete(socket_cpu);
+        enviar_paquete(paquete,socket);
     }
     
 

@@ -1,4 +1,7 @@
 #include "mmu.h"
+void iniciar_Cache(void) {
+    
+}
 
 void iniciar_TLB(void){
 
@@ -23,35 +26,44 @@ t_entrada_TLB* buscar_en_TLB(int numero_pagina){
     return NULL; // No se encontro la pagina en la t_entrada_TLB
 }
 
-void traducir_dir_logica(int direccion_logica, t_log* logger) {
+int traducir_dir_logica(int direccion_logica, t_log* logger) {
 	//TODO FALTA CACHE
+
+    int direccion_fisica;
     int nro_pagina = direccion_logica / tam_pagina;
     int desplazamiento = direccion_logica % tam_pagina;
 
 	int vec[cantidad_niveles];
     for (int X = 1; X <= cantidad_niveles; X++) {
-        int divisor = (int)pow(entradas_tabla, cantidad_niveles - X);
+        int divisor = (int)pow(entradas_tabla, cantidad_niveles - X); //indices de tabla de paginas
         vec[X-1] = (nro_pagina / divisor) % entradas_tabla;
     }
 
     log_info(logger, "Direccion logica: %d", direccion_logica);
     log_info(logger, "Numero de pagina: %d | Desplazamiento: %d", nro_pagina, desplazamiento);
 
-    t_entrada_TLB* verifiTLB = buscar_en_TLB(tam_pagina);
+    t_entrada_TLB* verifiTLB = buscar_en_TLB(nro_pagina);
     if(verifiTLB != NULL){ //Existe la pagina en t_entrada_TLB
         verifiTLB->tstamp_ultima_vez_usado = time(NULL);
-        // actualizar_tstamp_pagina(verifiTLB);
-    }
-    else{ //No esta en la t_entrada_TLB
-        verifiTLB = malloc(sizeof(t_entrada_TLB));
-        int result_frame = solicitar_direcciones_memoria(vec, cantidad_niveles, cpu_logger, nro_pagina);
 
-        verifiTLB->marco = result_frame;
+        int marco = verifiTLB->marco;
+        direccion_fisica = marco * tam_pagina + desplazamiento;
+        log_info(logger, "TLB HIT - Dirección física: %d", direccion_fisica);
+    }
+    else { //No esta en la t_entrada_TLB
+        verifiTLB = malloc(sizeof(t_entrada_TLB));
+        int marco = solicitar_direcciones_memoria(vec, cantidad_niveles, cpu_logger, nro_pagina);
+
+        verifiTLB->marco = marco;
         verifiTLB->numero_pagina = nro_pagina;
         verifiTLB->tstamp_creado = time(NULL);
         verifiTLB->tstamp_ultima_vez_usado =time(NULL);
-        actualizar_TLB(verifiTLB);
+        actualizar_TLB(verifiTLB);    
+
+        direccion_fisica = marco * tam_pagina + desplazamiento;
+        log_info(logger, "TLB MISS - Dirección física: %d", direccion_fisica);
     }
+    return direccion_fisica;
 }
     
 void actualizar_TLB(t_entrada_TLB* registro_tlb_nuevo){
@@ -142,13 +154,13 @@ int existe_entrada_con_marco(t_entrada_TLB* registro_tlb_nuevo){
 	return -1;
 }
 
-int solicitar_direcciones_memoria(int vec[], int cantidad_niveles, t_log* cpu_logger, int nro_pagina) {
+int solicitar_direcciones_memoria(int vec[], int cantidad_niveles, t_log* cpu_logger, int nro_pagina) { //MMU
 	t_buffer* buffer_peticion = crear_buffer();
 	cargar_int_al_buffer(buffer_peticion, pid);
 	cargar_int_al_buffer(buffer_peticion, nro_pagina);
 
 	for(int j=0 ; j<cantidad_niveles ; j++){
-		cargar_int_al_buffer(buffer_peticion, vec[j]);
+		cargar_int_al_buffer(buffer_peticion, vec[j]); //indices de tabla de paginas
 	}
 
 	t_paquete* paquete = crear_paquete(CPU_M_ACCESO_TABLA_PAGINAS, buffer_peticion);

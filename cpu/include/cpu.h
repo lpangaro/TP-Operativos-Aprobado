@@ -62,10 +62,6 @@ bool es_syscall(t_instruccion* instruccion);
 int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger);
 bool hay_alguna_interrupcion(void);
 
-
-
-
-
 extern bool interrupt;
 extern int pid;
 extern int pc;

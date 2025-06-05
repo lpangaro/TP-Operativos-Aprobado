@@ -25,8 +25,3 @@ int main(int argc, char* argv[]) {
 	return EXIT_SUCCESS;
 }
 
-int cantidad_de_traducciones=0;//CONTADOR PARA VER Q TURNO DE REEMPLAZO ASIGNAR A LA TRADUCCION INICIALMENTE (FIFOS)
-int pagina_a_buscar;
-
-
-

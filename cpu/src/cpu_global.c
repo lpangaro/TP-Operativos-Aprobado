@@ -1,4 +1,5 @@
 #include "cpu.h"
+#include "mmu.h"
 
 t_log* cpu_logger = NULL;
 t_config* cpu_config = NULL;

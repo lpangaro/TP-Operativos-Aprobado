@@ -16,7 +16,7 @@ typedef struct {
 
 void iniciar_TLB(void);
 t_entrada_TLB* buscar_en_TLB(int numero_pagina);
-void traducir_dir_logica(int direccion_logica, t_log* logger);
+int traducir_dir_logica(int direccion_logica, t_log* logger);
 void actualizar_TLB(t_entrada_TLB* registro_tlb_nuevo);
 void reemplazar_TLB_LRU(t_entrada_TLB* registro_tlb_nuevo);
 int verificar_reemplazo_TLB(void);
