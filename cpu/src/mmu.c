@@ -4,6 +4,7 @@ void iniciar_Cache(void) {
 }
 
 void iniciar_TLB(void){
+    lista_tlb = list_create();
 
     for(int i = 0; i < entradas_tlb(); i++){
         t_entrada_TLB* registro_tlb = malloc(sizeof(t_entrada_TLB));
@@ -31,7 +32,7 @@ int traducir_dir_logica(int direccion_logica, t_log* logger) {
 
     int direccion_fisica;
     int nro_pagina = direccion_logica / tam_pagina;
-    int desplazamiento = direccion_logica % tam_pagina;
+    desplazamiento = direccion_logica % tam_pagina;
 
 	int vec[cantidad_niveles];
     for (int X = 1; X <= cantidad_niveles; X++) {
@@ -168,9 +169,8 @@ int solicitar_direcciones_memoria(int vec[], int cantidad_niveles, t_log* cpu_lo
 
 	if(recibir_operacion(socket_memoria) == M_CPU_RESPUESTA_DIRECCION_FISICA) {
 		t_buffer* buffer = recibir_buffer(socket_memoria);
-		int frame = extraer_int_del_buffer(buffer);    
+		frame = extraer_int_del_buffer(buffer);    
 		eliminar_buffer(buffer);
-		return frame;
 	} 
 	else {
 		log_debug(cpu_logger, "Memoria me contestó otra cosa");

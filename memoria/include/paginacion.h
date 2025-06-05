@@ -55,6 +55,12 @@ void destruir_PROCESO_TABLAS();
 int memoria_usada(void);
 int memoria_disponible(void);
 void registrar_uso_memoria(int);
+void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_actual);
+int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas);
+int tam_pagina(void);
+int entradas_por_tabla(void);
+int tam_memoria(void);
+void calcular_camino_tabla(int nro_pagina, int* camino_tabla);
 
 // FUNCIONES DE BITMAP
 

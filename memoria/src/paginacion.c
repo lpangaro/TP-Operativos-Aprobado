@@ -234,15 +234,14 @@ int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
         ENTRADA_TP *entrada = &tabla_actual->entradas[indice];
 
         // Si la entrada es hoja, devuelve el número de frame asociado al número de página presente en la entrada
-        if (&entrada->es_hoja) {
+        if (entrada->es_hoja) {
             return (nivel == cantidad_niveles() - 1)
                         ? entrada->link.nroFrame
                         : -1;   // Inconsistencia (hoja prematura)
 
         // Si la entrada no es hoja, sobreescribe tabla_actual a la próxima tabla
         } else {
-            if (&entrada->link.sgteTP == NULL) {
-                // Si la entrada no es hoja pero no tiene una referencia a la próxima tabla de páginas, error
+            if (entrada->link.sgteTP == NULL) {
                 return -1;
             } else {
                 tabla_actual = entrada->link.sgteTP;

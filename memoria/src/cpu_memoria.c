@@ -132,44 +132,27 @@ void handle_solicitar_instruccion(int socket_cpu) {
  * 
 */
 void handle_acceso_tabla_paginas(int socket){
-    // 1. Deserializar buffer para recibir PID, número de página, y camino de tabla de páginas
-    // 1.1. Recibir PID y número de página
     t_buffer *buffer_recibido = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_recibido);
     int nroPag = extraer_int_del_buffer(buffer_recibido);
 
-    // 1.2. Reservar memoria para camino de tabla de páginas (tantos int como niveles)
     int *camino_tabla_paginas = malloc(sizeof(int) * cantidad_niveles());
-
-    // 1.3. Recibir camino de tabla de páginas
     for (int i = 0; i < cantidad_niveles(); i++){
         camino_tabla_paginas[i] = extraer_int_del_buffer(buffer_recibido);
     }
+    eliminar_buffer(buffer_recibido);
 
-    // 2. Buscar el número de marco
     int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
-
-    // 3. Armar respuesta para CPU
-    char rta_txt[16];
-    op_code_t rta_code;
-
-    if (nroMarco != -1) {
-        snprintf(rta_txt, sizeof(rta_txt), "%d", nroMarco); 
-        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA; 
-    } else {
-        strcpy(rta_txt, "ERROR");
-        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA;
-    }
-
-    // 4. Enviar respuesta a CPU
+    
     t_buffer* buffer = crear_buffer();
-    cargar_string_al_buffer(buffer, (char*) rta_txt);
-    t_paquete *paquete = crear_paquete(rta_code, buffer); 
+    cargar_int_al_buffer(buffer, nroMarco); // Enviar SIEMPRE como int
+    t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer); 
     enviar_paquete(paquete, socket);
+
+    free(camino_tabla_paginas);
 }
 
 
-// PENDING LEER MEMORIA int pid int número de marco int offset int cantidad de bytes a leer
 void handle_leer_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
     int nro_frame = extraer_int_del_buffer(buffer);   // <--- número de marco físico
@@ -178,7 +161,6 @@ void handle_leer_memoria(int socket){
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
-
     if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
@@ -197,9 +179,10 @@ void handle_escribir_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
     int nro_frame = extraer_int_del_buffer(buffer);   // <--- número de marco físico
     int offset = extraer_int_del_buffer(buffer);
-    int size = extraer_int_del_buffer(buffer);
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
+
+    int size = strlen(datos);
 
     t_buffer* buffer_rta = crear_buffer();
 

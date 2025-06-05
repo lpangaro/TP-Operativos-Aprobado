@@ -1,5 +1,6 @@
 #include "../include/kernel_memoria.h"
 #include "../include/memoria.h"
+#include <math.h>
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
@@ -105,15 +106,21 @@ void handle_init_proceso(int socket)
 
     // Si el pedido de memoria fue exitoso
     if (rta_code == M_K_INIT_PROCESO_OK) {
-        
         // 1 - Crea tabla de páginas para proceso PID
         TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
-        
+
         // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
         registrarProceso(pid, raiz);
 
         // 3 - Carga instrucciones a memoria
         leer_instrucciones_desde_archivo(nombre_archivo, pid);
+
+        // 4 - Mapea y asigna frames a las páginas del proceso
+        int paginas = (int)ceil((double)bytes_pedidos / tam_pagina());
+        for (int i = 0; i < paginas; i++) {
+            int frame = reservar_frame_libre(); // Implementá esta función para buscar un frame libre en el bitmap
+            mapear_pagina(raiz, i, frame, 1);  // Implementá esta función para recorrer la tabla y asignar el frame a la página i
+        }
     }
 
     // Envío respuesta a Kernel
