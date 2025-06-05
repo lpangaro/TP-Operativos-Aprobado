@@ -4,6 +4,7 @@ void iniciar_Cache(void) {
 }
 
 void iniciar_TLB(void){
+    lista_tlb = list_create();
 
     for(int i = 0; i < entradas_tlb(); i++){
         t_entrada_TLB* registro_tlb = malloc(sizeof(t_entrada_TLB));
