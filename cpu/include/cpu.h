@@ -71,5 +71,8 @@ extern int tam_memoria;
 extern int entradas_tabla;
 extern int cantidad_niveles;
 
+extern int frame;
+extern int desplazamiento;
+
 extern t_list* lista_tlb;
 #endif
