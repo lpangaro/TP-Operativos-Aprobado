@@ -92,7 +92,7 @@ void handle_init_proceso(int socket)
 
     // Verifico espacio disponible
     char*  rta_txt;
-    op_code rta_code;
+    op_code_t rta_code;
 
     // Armo respuesta para Kernel
     if (bytes_pedidos <= memoria_disponible()) {
@@ -239,4 +239,14 @@ void borrarProceso(int pid) {
     char key[16];
     snprintf(key, sizeof(key), "%d", pid);
     dictionary_remove(PROCESO_TABLAS, key);
+}
+
+void calcular_camino_tabla(int nro_pagina, int* camino_tabla) {
+    int niveles = cantidad_niveles();
+    int entradas_por_nivel = entradas_por_tabla(); // Debes tener esta función o macro
+
+    for (int nivel = niveles - 1; nivel >= 0; nivel--) {
+        camino_tabla[nivel] = nro_pagina % entradas_por_nivel;
+        nro_pagina /= entradas_por_nivel;
+    }
 }

@@ -1,5 +1,5 @@
 #include "../include/memoria.h"
-
+#include <math.h> // <-- Agregado para pow
 
 // --------------------------------------- INICIALIZACION ---------------------------------------
 
@@ -224,7 +224,7 @@ int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
         return -1;
     }
 
-    TABLA_PAGINAS *tabla_actual = &raiz;
+    TABLA_PAGINAS *tabla_actual = raiz; // <-- Corregido, sin &
 
     for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
 
@@ -255,31 +255,6 @@ int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
 }
 
 
-
-
-// traduce nº de página ➜ nº de frame
-static int frame_de_pagina(TABLA_PAGINAS *raiz, uint32_t nro_pag)
-{
-    int niveles   = cantidad_niveles();          /* p.e. 2 o 3    */
-    int entradas  = entradas_por_tabla();        /* p.e. 4, 8 …   */
-    TABLA_PAGINAS *tp = raiz;
-
-    for (int lvl = 1; lvl <= niveles; lvl++) {
-        int idx = (nro_pag / (int)pow(entradas, niveles - lvl)) % entradas;
-
-        ENTRADA_TP *e = &tp->entradas[idx];
-        if (!e->presente)           /* página aún no cargada → page-fault   */
-            return -1;
-
-        if (e->es_hoja)
-            return e->link.nroFrame;
-
-        tp = e->link.sgteTP;        /* bajar un nivel                       */
-    }
-    return -1;                      /* no debería llegar aquí               */
-}
-
-
 // --------------------------------------- FUNCIONES DE BITMAP  ---------------------------------------
 
 
@@ -304,77 +279,4 @@ void liberarMemoriaPaginacion(){
     free(MEMORIA_USUARIO);
     free(BITMAP_MARCOS);
     free(PROCESO_TABLAS);
-}
-
-
-// --------------------------------------- TESTING  ---------------------------------------
-
-/**
- * Carga páginas dummy 1..cant para el proceso pid.
- * Devuelve 0 si todo OK, -1 en caso de error (sin frames, sin memoria).
- */
-int cargar_pagina_dummy(char* char_pid, int int_pid, int cant)
-{
-    if (cant <= 0) return 0;
-
-    /* 1. Obtener o crear raíz de tablas para el proceso  */
-    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, char_pid);
-
-    if (raiz == NULL) {
-        raiz = crear_tabla_paginas(1);
-        if (!raiz) return -1;
-        registrarProceso(int_pid, raiz);
-    }
-
-    // 2. Para cada página lógica 1..cant asignar tablas y frame
-    for (int pag = 1; pag <= cant; ++pag) {
-
-        // -------- Calcular índices de los 3 niveles -------- //
-        // nivel 1: floor(pag / 4^2) % 4  (4^2 = 16) //
-        int idx1 = (pag / 16) % entradas_por_tabla();
-
-        // nivel 2: floor(pag / 4^1) % 4 //
-        int idx2 = (pag / 4)  % entradas_por_tabla();
-
-        // nivel 3: pag % 4 */
-        int idx3 =  pag        % entradas_por_tabla();
-
-        // -------- Navegar / crear nivel-1 -------- //
-        ENTRADA_TP *e1 = &raiz->entradas[idx1];
-        if (!e1->presente) {
-            e1->nroPag   = -1;             // valor simbólico
-            e1->presente = true;
-            e1->es_hoja  = false;
-            e1->link.sgteTP = crear_tabla_paginas(2);
-            if (!e1->link.sgteTP) return -1;
-        }
-        TABLA_PAGINAS *lvl2 = e1->link.sgteTP;
-
-        // -------- Navegar / crear nivel-2 -------- //
-        ENTRADA_TP *e2 = &lvl2->entradas[idx2];
-        if (!e2->presente) {
-            e2->nroPag   = -1;
-            e2->presente = true;
-            e2->es_hoja  = false;
-            e2->link.sgteTP = crear_tabla_paginas(3);
-            if (!e2->link.sgteTP) return -1;
-        }
-        TABLA_PAGINAS *lvl3 = e2->link.sgteTP;
-
-        // -------- Nivel-3 (hoja): asignar frame si falta -------- //
-        ENTRADA_TP *e3 = &lvl3->entradas[idx3];
-        if (!e3->presente) {
-            int frame = reservar_frame_libre();
-            if (frame < 0) {
-                fprintf(stderr, "Sin marcos libres\n");
-                return -1;
-            }
-            e3->nroPag    = pag;
-            e3->presente  = true;
-            e3->es_hoja   = true;
-            e3->link.nroFrame = frame;
-        }
-    }
-
-    return 0;
 }
