@@ -6,8 +6,10 @@ int main(int argc, char* argv[]) {
 
     inicializar_config();
     inicializar_logger();
-    t_list *cpu_conectados = list_create();
-
+    
+    inicializar_MEMORIA_USUARIO();
+    inicializar_BITMAP_MARCOS();
+    inicializar_PROCESO_TABLAS();
 
     // ---------------------------------------- OPEN SERVER  ----------------------------------------
 
@@ -51,12 +53,9 @@ int main(int argc, char* argv[]) {
     liberar_conexion(socket_server);
     config_destroy(memoria_config);
     log_destroy(memoria_logger);
+
     free(lista_instrucciones_globales);
+    liberarMemoriaPaginacion();
 
     return EXIT_SUCCESS;
 }
-
-
-//-------------------Cosas Para Agregar-------------------//
-
-//recibir

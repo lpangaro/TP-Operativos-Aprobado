@@ -5,8 +5,7 @@
 #include <stdlib.h>
 #include <utils/utils.h>
 
-void* atender_cpu_memoria(void* arg);
-void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo);
-void simular_peticion_cpu(char* dispositivo);
+void cargar_bytes_al_buffer(t_buffer* buffer, void* origen, int cantidad);
+void extraer_bytes_del_buffer(t_buffer* buffer, void* destino, int cantidad);
 
 #endif

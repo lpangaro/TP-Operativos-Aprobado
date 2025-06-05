@@ -16,6 +16,11 @@ void handle_suspender_proceso(int socket);
 void handle_reanudar_proceso(int socket);
 void handle_finalizar_proceso(int socket);
 void handle_memory_dump(int socket);
+void borrarProceso(int pid);
+void calcular_camino_tabla(int nro_pagina, int* camino_tabla);
+void borrarProceso(int pid);
+void calcular_camino_tabla(int nro_pagina, int* camino_tabla);
+
 
 
 #endif

@@ -1,5 +1,6 @@
 #include "../include/cpu_memoria.h"
 #include "../include/memoria.h"
+#include <math.h>
 
 
 int manejar_operacion_cpu(op_code_t operacion, int socket) {
@@ -67,199 +68,199 @@ void handle_handshake_cpu(int socket) {
 }
 
 
-void handle_solicitar_instruccion(int socket_cpu){
-    t_buffer* buffer = recibir_buffer(socket_cpu); //buffer tiene pid y pc
-    
-    int pc = extraer_int_del_buffer(buffer);
+
+/** Solicitar siguiente instrucción
+ * CPU le solicita a Memoria la próxima instrucción a ejecutar.
+ * Los parámetros se acceden desde el buffer recibido.
+ * 
+ * @param pc Program Counter
+ * @param pid Process ID
+ * 
+ * @return Envía a CPU una t_instruccion serializada
+*/
+void handle_solicitar_instruccion(int socket_cpu) {
+
+    // 1. Recibir mensaje de CPU
+    t_buffer *buffer = recibir_buffer(socket_cpu);
+    int pc  = extraer_int_del_buffer(buffer);
     int pid = extraer_int_del_buffer(buffer);
-    
+
+    // 2. Buscar la instrucción en la Memoria de Sistema
     t_list* lista_instrucciones = obtener_instrucciones_proceso(pid);
-    
+
     if(lista_instrucciones == NULL)
-    {
-        log_info(memoria_logger,"Error al obtener la lista de instrucciones o se acabaron las instrucciones");
-        return;
-    }
+        {
+            log_info(memoria_logger, "Error al obtener la lista de instrucciones o se acabaron las instrucciones");
+            return;
+        }
     
+    // PENDING tiene que poder mandar un error a CPU por PC fuera de rango
     if(pc < 0 || pc >= list_size(lista_instrucciones)){
         log_error(memoria_logger, "Error: program_counter fuera de rango.");
         return;
     }
     
     t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc); //Obtiene la instruccion de la psosicion pc
-        
+    
+    // 3. Enviar respuesta a CPU
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); 
     
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, socket_cpu);
     eliminar_buffer(buffer);
-    
-    // free(lista_instrucciones);
 }
 
+
+/** Acceso a tabla de páginas
+ * El módulo deberá responder con el número de marco correspondiente.
+ * En este evento se deberá tener en cuenta la cantidad de niveles de tablas de páginas accedido,
+ * debiendo considerar un acceso (con su respectivo conteo de métricas
+ * y retardo de acceso) por cada nivel de tabla de páginas accedido.
+ * Los parámetros se acceden desde el buffer recibido.
+ * 
+ * @param pid Process ID
+ * @param nroPag Número de página a buscar
+ * @param path_TP el camino a seguir en las tablas de página del proceso
+ * 
+*/
 void handle_acceso_tabla_paginas(int socket){
-    // ...
+    // 1. Deserializar buffer para recibir PID, número de página, y camino de tabla de páginas
+    // 1.1. Recibir PID y número de página
+    t_buffer *buffer_recibido = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_recibido);
+    int nroPag = extraer_int_del_buffer(buffer_recibido);
+
+    // 1.2. Reservar memoria para camino de tabla de páginas (tantos int como niveles)
+    int *camino_tabla_paginas = malloc(sizeof(int) * cantidad_niveles());
+
+    // 1.3. Recibir camino de tabla de páginas
+    for (int i = 0; i < cantidad_niveles(); i++){
+        camino_tabla_paginas[i] = extraer_int_del_buffer(buffer_recibido);
+    }
+
+    // 2. Buscar el número de marco
+    int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
+
+    // 3. Armar respuesta para CPU
+    char rta_txt[16];
+    op_code_t rta_code;
+
+    if (nroMarco != -1) {
+        snprintf(rta_txt, sizeof(rta_txt), "%d", nroMarco); 
+        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA; 
+    } else {
+        strcpy(rta_txt, "ERROR");
+        rta_code = M_CPU_RESPUESTA_DIRECCION_FISICA;
+    }
+
+    // 4. Enviar respuesta a CPU
+    t_buffer* buffer = crear_buffer();
+    cargar_string_al_buffer(buffer, (char*) rta_txt);
+    t_paquete *paquete = crear_paquete(rta_code, buffer); 
+    enviar_paquete(paquete, socket);
 }
 
-// UPDATE 15-05
+
+// PENDING LEER MEMORIA int pid int número de marco int offset int cantidad de bytes a leer
 void handle_leer_memoria(int socket){
-
-    // Recibo mensaje de CPU 
     t_buffer* buffer = recibir_buffer(socket);
-    char* direccion = extraer_string_del_buffer(buffer);
-    char* size = extraer_string_del_buffer(buffer);
-
+    int nro_frame = extraer_int_del_buffer(buffer);   // <--- número de marco físico
+    int offset = extraer_int_del_buffer(buffer);
+    int size = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
-    // PENDIENTE LEER
-
-    // Devuelvo lo que leí
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer(buffer_rta, "Te devuelvo lo leido");
+
+    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+    } else {
+        char* valor_leido = malloc(size + 1);
+        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
+        memcpy(valor_leido, base_memoria, size);
+        valor_leido[size] = '\0';
+        cargar_string_al_buffer(buffer_rta, valor_leido);
+        free(valor_leido);
+    }
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
     enviar_paquete(paquete, socket);
-
 }
 
-// UPDATE 15-05
 void handle_escribir_memoria(int socket){
-
-    // Recibo mensaje de CPU 
     t_buffer* buffer = recibir_buffer(socket);
-    char* direccion = extraer_string_del_buffer(buffer);
+    int nro_frame = extraer_int_del_buffer(buffer);   // <--- número de marco físico
+    int offset = extraer_int_del_buffer(buffer);
+    int size = extraer_int_del_buffer(buffer);
     char* datos = extraer_string_del_buffer(buffer);
-
     eliminar_buffer(buffer);
-    
-    // PENDIENTE ESCRIBIR
 
-    // Envio confirmación a CPU de que escribí
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
+
+    // Validar frame y offset
+    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+    } else {
+        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
+        memcpy(base_memoria, datos, size);
+        cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
+    }
+
     t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
     enviar_paquete(paquete, socket);
-
-            
+    free(datos);
 }
 
 void handle_leer_pagina_completa(int socket){
-    // ...
+    t_buffer* buffer = recibir_buffer(socket);
+    int nro_frame = extraer_int_del_buffer(buffer); // Ahora recibes el número de marco físico
+    eliminar_buffer(buffer);
+
+    t_buffer* buffer_rta = crear_buffer();
+
+    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    } else {
+        int tam_pagina_bytes = tam_pagina();
+        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
+        cargar_bytes_al_buffer(buffer_rta, base_memoria, tam_pagina_bytes);
+    }
+    t_paquete* paquete = crear_paquete(M_CPU_PAGINA_COMPLETA, buffer_rta);
+    enviar_paquete(paquete, socket);
 }
 
 void handle_escribir_pagina_completa(int socket){
-    // ...
-}
+    t_buffer* buffer = recibir_buffer(socket);
+    int nro_frame = extraer_int_del_buffer(buffer); // Ahora recibes el número de marco físico
 
+    int tam_pagina_bytes = tam_pagina();
+    void* datos_pagina = malloc(tam_pagina_bytes);
+    extraer_bytes_del_buffer(buffer, datos_pagina, tam_pagina_bytes);
+    eliminar_buffer(buffer);
 
+    t_buffer* buffer_rta = crear_buffer();
 
-
-/* 
-void* escuchar_cpu_memoria() {
-    dispositivos_cpu_conectados = dictionary_create();
-
-    while (1) {
-        int socket_cpu_nuevo = esperar_cliente(socket_memoria, memoria_logger, "Nuevo CPU conectado a MEMORIA");
-
-        if (socket_cpu_nuevo == -1) {
-            log_error(memoria_logger, "Fallo al aceptar una conexión CPU.");
-            continue;
-        }
-
-        int* socket_ptr = malloc(sizeof(int));
-        *socket_ptr = socket_cpu_nuevo;
-
-        pthread_t hilo_cpu;
-        pthread_create(&hilo_cpu, NULL, atender_cpu_memoria, socket_ptr);
-        pthread_detach(hilo_cpu);
-
+    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    } else {
+        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
+        memcpy(base_memoria, datos_pagina, tam_pagina_bytes);
+        cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
     }
-    return NULL;
+    t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
+    enviar_paquete(paquete, socket);
+    free(datos_pagina);
 }
- */
 
 
-// void enviar_peticion_cpu(int socket_cpu_cliente, int pid, int tiempo) {
-
-//     t_buffer* buffer = crear_buffer();
-
-//     cargar_int_al_buffer(buffer, pid);
-//     cargar_int_al_buffer(buffer, tiempo);
-
-//     t_paquete* paquete = crear_paquete(PAQUETE, buffer);
-
-//     enviar_paquete(paquete, socket_cpu_cliente);
-
-// }
-
-// void simular_peticion_cpu(char* dispositivo) {
-//     if (dictionary_has_key(dispositivos_cpu_conectados, dispositivo)) {
-
-//         int socket_cpu_cliente = (intptr_t)dictionary_get(dispositivos_cpu_conectados, dispositivo);
-
-//         enviar_peticion_cpu(socket_cpu_cliente, 100, 2000);
-
-//     } else {
-//         log_error(memoria_logger, "Intento de I/O en dispositivo inexistente: %s", dispositivo);
-//     }
-// }
-
-
-
-/* 
-
-void* atender_cpu_memoria(void* arg){
-	bool control_key = 1;
-	while (control_key) {
-			int socket_cpu = *((int*)arg);
-
-			int cod_op = recibir_operacion(socket_cpu);
-
-			switch (cod_op) {
-
-			case HANDSHAKE:
-				// Recibo nombre interfaz mediante handshake       
-				t_buffer* buffer = recibir_buffer(socket_cpu);
-				char* nombre_dispositivo = extraer_string_del_buffer(buffer);
-
-				log_info(memoria_logger, "Dispositivo CPU conectado: %s", nombre_dispositivo);
-
-				// Lo guardo en el diccionario de interfaces CPU
-				dictionary_put(dispositivos_cpu_conectados, nombre_dispositivo, (void*)(intptr_t)socket_cpu);
-
-				eliminar_buffer(buffer);
-				free(nombre_dispositivo);
-
-				break;
-			case PEDIR_INSTRUCCION:
-				buffer = recibir_buffer(socket_cpu);
-				//buffer contiene pc y pid
-				enviar_instruccion(&socket_cpu, buffer); // Deserializa y envia la instruccion
-
-			case PAQUETE: // TODO: creo que no se usa
-
-				t_buffer* respuesta_buffer = recibir_buffer(socket_memoria);
-				int pid = extraer_int_del_buffer(respuesta_buffer);
-				char* nombre_interfaz = extraer_string_del_buffer(respuesta_buffer);
-
-				if(dictionary_has_key(dispositivos_cpu_conectados, nombre_interfaz)){
-					
-					log_info(memoria_logger, "## (%d) finalizó CPU en %s y pasa a READY", pid, nombre_interfaz);
-
-					eliminar_buffer(respuesta_buffer); 
-				}
-			
-				break;
-			case -1:
-				log_error(memoria_logger, "El CPU se desconecto. Terminando servidor");
-				control_key = 0;
-				break;
-			default:
-				log_warning(memoria_logger,"Operacion desconocida de CPU.");
-				break;
-		}
-	}
-
-    return NULL;	
+void cargar_bytes_al_buffer(t_buffer* buffer, void* origen, int cantidad) {
+    // Aumentar el tamaño del stream del buffer para los nuevos datos
+    buffer->stream = realloc(buffer->stream, buffer->size + cantidad);
+    memcpy(buffer->stream + buffer->size, origen, cantidad);
+    buffer->size += cantidad;
 }
- */
+
+void extraer_bytes_del_buffer(t_buffer* buffer, void* destino, int cantidad) {
+    static int desplazamiento = 0; // Si usas desplazamiento global, sino pásalo como parámetro
+    memcpy(destino, buffer->stream + desplazamiento, cantidad);
+    desplazamiento += cantidad;
+}

@@ -69,6 +69,7 @@ typedef enum {
     M_CPU_RESPUESTA_DIRECCION_FISICA,// marco o dirección física
     M_CPU_VALOR_LEIDO,               // valor leído (payload)
     M_CPU_CONFIRMACION_ESCRITURA,    // confirmación de escritura OK
+    M_CPU_PAGINA_COMPLETA,          // página completa (bytes)
 
     // ─── Kernel → CPU ───────────────────────────────────────────
     K_CPU_EXEC_PROCESO,           // enviar PID + PC para ejecutar
