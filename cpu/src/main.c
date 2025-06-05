@@ -17,7 +17,11 @@ int main(int argc, char* argv[]) {
     
     inicializar_configCPU();
     t_log* logger = inicializar_logger(cpu_id);
+	iniciar_TLB();
     conexiones(cpu_id, logger);
     cerrar_cpu(logger);
-    log_debug(cpu_logger, "Recursos liberados y CPU cerrada.\n");return EXIT_SUCCESS;
+    log_debug(cpu_logger, "Recursos liberados y CPU cerrada.\n");
+	
+	return EXIT_SUCCESS;
 }
+

@@ -69,7 +69,25 @@ void conectar_memoria(t_log* cpu_logger) {
         log_error(cpu_logger, "ERROR al conectarse con memoria");
         exit(-1);
     }
-    else log_info(cpu_logger, "Conectado a MEMORIA");
+    else {
+        log_info(cpu_logger, "Conectado a MEMORIA");
+        //Pedirle a memoria que nos envie los datos
+        t_buffer* pedir_datos = crear_buffer();
+        cargar_int_al_buffer(pedir_datos, RESULT_OK);
+        t_paquete *paquete = crear_paquete(CPU_M_HANDSHAKE, pedir_datos); 
+        enviar_paquete(paquete, socket_memoria);
+
+        // op code que se recibe M_CPU_HANDSHAKE
+        int op_code = recibir_operacion(socket_memoria);
+        if (op_code ==  M_CPU_HANDSHAKE){
+            t_buffer* buffer = recibir_buffer(socket_memoria);
+
+            tam_pagina = extraer_int_del_buffer(buffer); // recibo el tamaño de página
+            tam_memoria = extraer_int_del_buffer(buffer); // recibo el tamaño de memoria
+            entradas_tabla = extraer_int_del_buffer(buffer); // recibo las entradas por tabla
+            cantidad_niveles = extraer_int_del_buffer(buffer); // recibo la cantidad de niveles
+        }
+    }
 }
 
 /**

@@ -18,8 +18,8 @@ char* ip_kernel() {
 }
 
 // Para otras cositas 
-char* entradas_tlb() {
-    return config_get_string_value(cpu_config, "ENTRADAS_TLB");
+int entradas_tlb() {
+    return config_get_int_value(cpu_config, "ENTRADAS_TLB");
 }
 char* reemplazo_tlb() {
     return config_get_string_value(cpu_config, "REEMPLAZO_TLB");

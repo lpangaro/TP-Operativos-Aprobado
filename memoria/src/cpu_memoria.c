@@ -6,7 +6,7 @@
 int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
     switch (operacion) {
-        case CPU_M_HANDSHAKE:
+        case CPU_M_HANDSHAKE: // -> tam_pagina, tam_memoria, entradas_por_tabla, cant_nivele
             handle_handshake_cpu(socket);
             break;
 
@@ -55,16 +55,23 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
 
 void handle_handshake_cpu(int socket) {
-    // Recibo petición de Kernel
-    int desplazamiento = 0;                        
-    t_buffer* buffer = recibir_buffer(socket);
-    char* msg_handshake = extraer_contenido_del_buffer2(buffer, &desplazamiento);
-    
-    log_debug(memoria_logger, "Mensaje de Handshake de CPU: %s", msg_handshake);
 
-    // Libero buffers y paquetes
-    free(buffer->stream);
-    free(buffer);
+    
+    t_buffer* b_hand = recibir_buffer(socket);
+    int hand = extraer_int_del_buffer(b_hand);
+    if (hand == RESULT_OK) {
+
+        t_buffer* bufferEntrega = crear_buffer();
+        cargar_int_al_buffer(bufferEntrega, tam_pagina()); // Envio el tamaño de página
+        cargar_int_al_buffer(bufferEntrega, tam_memoria()); // Envio el tamaño de memoria
+        cargar_int_al_buffer(bufferEntrega, entradas_por_tabla()); // Envio las entradas por tabla
+        cargar_int_al_buffer(bufferEntrega, cantidad_niveles()); // Envio la cantidad de niveles
+        t_paquete* paquete = crear_paquete(M_CPU_HANDSHAKE, bufferEntrega);   
+        enviar_paquete(paquete,socket);
+    }
+    
+
+
 }
 
 

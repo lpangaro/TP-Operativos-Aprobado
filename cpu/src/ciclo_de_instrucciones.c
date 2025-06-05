@@ -70,7 +70,7 @@ bool es_syscall(t_instruccion* instruccion) {
 
 
 void execute (t_instruccion* instruccion, t_log* cpu_logger){
-
+    int direccion_fisica;
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
@@ -78,16 +78,18 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
 
         case READ:
         {
-            char* direccion = instruccion->parametros[0];
+            char* direccion_logica = instruccion->parametros[0];
             int tamanio = atoi(instruccion->parametros[1]); //atoi convierte un string a int
 
             // Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-            log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion, tamanio);
-            // UPDATE 15-05
-            // Envio a Memoria lo que necesito leer
+            log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion_logica, tamanio);
+
+            direccion_fisica = traducir_dir_logica(atoi(direccion_logica), cpu_logger); //Traduce dirección lógica a física
             
+            log_info(cpu_logger, "Dir logica: %s, Dir fisica: %d", direccion_logica, direccion_fisica);
+
             t_buffer* buffer_rta = crear_buffer();
-            cargar_string_al_buffer(buffer_rta, direccion); // Agrego dirección a leer al buffer
+            cargar_int_al_buffer(buffer_rta, direccion_fisica); // Agrego dirección a leer al buffer
             cargar_string_al_buffer(buffer_rta, instruccion->parametros[1]); // Agrego tamaño a leer al buffer
             t_paquete* paquete = crear_paquete(CPU_M_LEER_MEMORIA, buffer_rta);
             enviar_paquete(paquete, socket_memoria);
@@ -109,16 +111,14 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
         case WRITE:
             {
             // Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-
             char* direccion = instruccion->parametros[0];
             char* datos = instruccion->parametros[1];
-
+            
             log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
-
-            // UPDATE 15-05
+            direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger); // Traduzco la dirección lógica a física
             // Envio a Memoria lo que necesito escribir
             t_buffer* buffer_rta = crear_buffer();
-            cargar_string_al_buffer(buffer_rta, direccion); // Agrego dirección a escribir al buffer
+            cargar_int_al_buffer(buffer_rta, direccion_fisica); // Agrego dirección a escribir al buffer
             cargar_string_al_buffer(buffer_rta, datos); // Agrego datos a escribir al buffer
             t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
             enviar_paquete(paquete, socket_memoria);
