@@ -32,16 +32,8 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
  * @param pid_asociado PID del proceso
  * 
 */
-void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
-    char* path = string_new();
-    string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
-    FILE* nuevo_archivo = fopen(path, "r");
+void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado) {
 
-    if (nuevo_archivo == NULL) {
-        log_error(memoria_logger, "Error al abrir el archivo");
-        free(path);
-        return;
-    }
 
     t_instrucciones_proceso* instrucciones_pid = malloc(sizeof(t_instrucciones_proceso));
     instrucciones_pid->lista_instrucciones = list_create();
@@ -104,7 +96,6 @@ void leer_instrucciones_desde_archivo(char *nombre_archivo, int pid_asociado) {
     fclose(nuevo_archivo);
     list_add(lista_instrucciones_globales, instrucciones_pid);
     free(linea);
-    free(path);
 }
 
 

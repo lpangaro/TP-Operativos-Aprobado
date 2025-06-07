@@ -1,9 +1,46 @@
 #include "../include/kernel.h"
-#include "syscalls.h"
+#include "../include/syscalls.h"
 
+void syscall_init_proc(int pid, char* archivo, int tamanio){
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
+    
+    if (socket_memoria == -1) {
+        log_error(kernel_logger, "Fallo al conectar con Memoria");
+    }
 
+    t_buffer* buffer = crear_buffer();
+    cargar_string_al_buffer(buffer, archivo);
+    cargar_int_al_buffer(buffer, tamanio);
+    cargar_int_al_buffer(buffer, pid);
+
+    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
+    enviar_paquete(paquete, socket_memoria);
+
+    int cod_op = recibir_operacion(socket_memoria);
+
+    if (cod_op == M_K_INIT_PROCESO_OK) {
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        log_info(kernel_logger, "Memoria aceptó la creación del proceso");
+        mover_a_ready();
+        despachar_a_cpu();
+        eliminar_buffer(buffer_resp);
+    } else if (cod_op == M_K_RESPUESTA_ERROR) {
+        queue_pop(cola_new); // Eliminar el PCB de la cola NEW
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        char* mensaje_error = extraer_string_del_buffer(buffer_resp);
+        log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
+        free(mensaje_error);
+        eliminar_buffer(buffer_resp);
+    } else {
+        log_error(kernel_logger, "Operación desconocida recibida de Memoria");
+    }
+}
 
 void syscall_exit(int pid){
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    
     log_info(kernel_logger, "## PID: %d - Solicitó syscall: EXIT", pid);
 
     t_cpu* cpu_encontrada = NULL;
@@ -29,21 +66,16 @@ void syscall_exit(int pid){
     cargar_int_al_buffer(buffer, pid);
     t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
-}
-
-
-void syscall_init_proc(int pid, char* archivo, int tamanio){
     
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
-    
-    t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, pid);
-    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    int cod_op = recibir_operacion(socket_memoria);
+    if (cod_op == M_K_PROCESO_FINALIZADO) {
+        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+    } 
 }
 
 
 void syscall_dump_memory(int pid){
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
     log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
     
@@ -51,8 +83,13 @@ void syscall_dump_memory(int pid){
     cargar_int_al_buffer(buffer, pid);
     t_paquete* paquete = crear_paquete(K_M_MEMORY_DUMP, buffer);
     enviar_paquete(paquete, socket_memoria);
-}
 
+    int cod_op = recibir_operacion(socket_memoria);
+    if (cod_op == M_K_DUMP_FINALIZADO) {
+        log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
+    } 
+
+}
 void syscall_error(int pid){
     
     log_error(kernel_logger, "Proceso %d generó error de syscall. Se enviará a EXIT.", pid);
@@ -72,12 +109,19 @@ void syscall_error(int pid){
         log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
         return;
     }
-
-    t_pcb* pcb = cpu_encontrada->pcb;
     
     cpu_encontrada->pcb = NULL;
     cpu_encontrada->pcb->estado_actual = EXIT;
 
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, pid);
+    t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
+    enviar_paquete(paquete, socket_memoria);
+
+    int cod_op = recibir_operacion(socket_memoria);
+    if (cod_op == M_K_PROCESO_FINALIZADO) {
+        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+    } 
 }
 
 

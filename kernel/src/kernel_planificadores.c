@@ -18,51 +18,22 @@ static time_t obtener_timestamp_actual() {
     return t;
 }
 
-void init_primer_proceso(char* nombre_archivo, char* size) {
+void primer_proceso(char* nombre_archivo, char* size) {
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
 
-    int pid = 1;
     int tamanio = atoi(size);
-    t_pcb* pcb = crear_pcb(pid, nombre_archivo, tamanio);
+    t_pcb* pcb = crear_pcb(nombre_archivo, tamanio);
+    
     agregar_a_new(pcb);
-
-    int response = init_proceso_memoria(pid, nombre_archivo, size);
-    if (response < 0) {
-        log_error(kernel_logger, "No se puede inicializar primer proceso");
-        abort();
-    }
+    syscall_init_proc(pcb->PID, pcb->archivo, tamanio);
+    
 }
 
-int init_proceso_memoria(int pid, char* nombre_archivo, char* size) {
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-    if (socket_memoria == -1) {
-        log_error(kernel_logger, "Fallo al conectar con Memoria");
-        return -1;
-    }
-
-    t_buffer* buffer = crear_buffer();
-    cargar_string_al_buffer(buffer, nombre_archivo);
-    cargar_string_al_buffer(buffer, size);
-    cargar_int_al_buffer(buffer, pid);
-
-    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
-
-    pthread_t hilo_memoria;
-    pthread_create(&hilo_memoria, NULL, (void*) atender_memoria_kernel, NULL);
-
-    return 1;
-}
-
-t_pcb* crear_pcb(int pid, char* archivo, int tamanio) {
+t_pcb* crear_pcb(char* archivo, int tamanio) {
     t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
-    if (!nuevo_pcb) {
-        log_error(kernel_logger, "No se pudo asignar memoria para el PCB del proceso %d", pid);
-        return NULL;
-    }
 
-    nuevo_pcb->PID = pid;
+    nuevo_pcb->PID = proximo_pid++;
     nuevo_pcb->PC = 0;
     nuevo_pcb->archivo = strdup(archivo);
     nuevo_pcb->estado_actual = NEW;
@@ -76,7 +47,7 @@ t_pcb* crear_pcb(int pid, char* archivo, int tamanio) {
     nuevo_pcb->ME[NEW] = 1;
     nuevo_pcb->MT[NEW] = obtener_timestamp_actual();
 
-    log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
+    log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->PID);
     return nuevo_pcb;
 }
 
@@ -225,29 +196,6 @@ void actualizar_estimacion(t_pcb* pcb, int tiempo_real) {
     double anterior = pcb->estimacion_actual;
     pcb->estimacion_actual = ALFA * tiempo_real + (1 - ALFA) * anterior;
     log_info(kernel_logger, "PID %d - Estimación actualizada: %.2f → %.2f", pcb->PID, anterior, pcb->estimacion_actual);
-}
-
-void manejar_syscall_init_proc(int pid, char* archivo, int tamanio) {
-    t_pcb* nuevo_pcb = crear_pcb(pid, archivo, tamanio);
-    agregar_a_new(nuevo_pcb);
-}
-
-void finalizar_proceso(t_pcb* pcb) {
-    t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, pcb->PID);
-
-    t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
-
-    int cod_op = recibir_operacion(socket_memoria);
-    if (cod_op == M_K_RESPUESTA_OK) {
-        pcb->estado_actual = EXIT_P;
-        log_info(kernel_logger, "## (%d) - Finaliza el proceso", pcb->PID);
-        free(pcb->archivo);
-        free(pcb);
-    } else {
-        log_error(kernel_logger, "## (%d) Fallo al finalizar proceso", pcb->PID);
-    }
 }
 
 void cargar_double_al_buffer(t_buffer* un_buffer, double valor) {

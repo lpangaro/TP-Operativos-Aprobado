@@ -80,6 +80,8 @@ extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_cpus;
 
+extern int proximo_pid; // PID del próximo proceso a crear
+
 // CPU
 extern t_dictionary * cpus_libres; // Lista de sockets de CPU dispatch libres
 extern t_dictionary * cpus_ocupadas; // Lista de PCBs ejecutándose en CPUs
@@ -120,7 +122,7 @@ extern t_dictionary* dispositivos_cpu_dispatch_conectados;
 extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 
 
-void init_primer_proceso(char* nombre_archivo, char* size);
+void primer_proceso(char* nombre_archivo, char* size);
 
 
 #include "cpu_kernel_dispatch.h"

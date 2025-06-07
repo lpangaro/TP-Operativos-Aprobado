@@ -38,7 +38,6 @@ t_dictionary * cpus_libres = NULL;
 t_dictionary * cpus_ocupadas = NULL;
 t_dictionary* cpus = NULL;
 
-
 int proximo_pid = 0;
 
 // Diccionario de IOS

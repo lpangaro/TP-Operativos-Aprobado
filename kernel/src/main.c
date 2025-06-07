@@ -73,7 +73,7 @@ int main(int argc, char* argv[]) {
 
     // ------------------------- PLANIFICAR PRIMER PROCESO  -------------------------
 
-    init_primer_proceso(nombre_archivo, size);
+    primer_proceso(nombre_archivo, size);
 
     // ------------------------- FINALIZAR  -------------------------
 
