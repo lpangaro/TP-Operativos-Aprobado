@@ -15,9 +15,6 @@
 #include "io_kernel.h"
 #include "kernel.h"
 
-// Inicialización del primer proceso
-void init_primer_proceso(char* nombre_archivo, char* size);
-
 // Creación y gestión de PCB
 t_pcb* crear_pcb(char* archivo, int tamanio);
 void agregar_a_new(t_pcb* pcb);

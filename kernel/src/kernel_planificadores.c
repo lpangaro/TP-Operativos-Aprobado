@@ -18,18 +18,6 @@ static time_t obtener_timestamp_actual() {
     return t;
 }
 
-void primer_proceso(char* nombre_archivo, char* size) {
-    printf("Presione ENTER para crear y planificar el primer proceso...\n");
-    getchar();
-
-    int tamanio = atoi(size);
-    t_pcb* pcb = crear_pcb(nombre_archivo, tamanio);
-    
-    agregar_a_new(pcb);
-    syscall_init_proc(pcb->PID, pcb->archivo, tamanio);
-    
-}
-
 t_pcb* crear_pcb(char* archivo, int tamanio) {
     t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
 

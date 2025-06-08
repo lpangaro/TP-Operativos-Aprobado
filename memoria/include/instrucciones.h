@@ -1,15 +1,4 @@
 
-extern t_list * lista_instrucciones_globales;
-
-typedef struct {
-    t_list* lista_instrucciones;
-    int pid;
-}t_instrucciones_proceso;
-
-
-
-
-
 t_operacion obtener_operacion_cpu(const char *);
 void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado);
 t_list *obtener_instrucciones_proceso(int pid);

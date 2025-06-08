@@ -70,8 +70,6 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int tamanio = atoi(extraer_string_del_buffer(buffer));
 
                 syscall_init_proc(pid, archivo, tamanio);
-
-                despachar_a_cpu();
                 
                 eliminar_buffer(buffer);
                 free(archivo);
@@ -95,12 +93,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
             case CPU_K_DUMP_MEMORY: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-
                 int pid = extraer_int_del_buffer(buffer);
-
                 syscall_dump_memory(pid);
-
-                
                 break;
             }
 

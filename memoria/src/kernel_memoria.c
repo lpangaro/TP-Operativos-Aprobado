@@ -49,34 +49,6 @@ char* operacion_to_string(t_operacion op) {
     }
 }
 
-
-void imprimir_instrucciones() {
-    for (int i = 0; i < list_size(lista_instrucciones_globales); i++) {
-        t_instrucciones_proceso* proceso = list_get(lista_instrucciones_globales, i);
-        printf("PID: %d\n", proceso->pid);
-
-        for (int j = 0; j < list_size(proceso->lista_instrucciones); j++) {
-            t_instruccion* instruccion = list_get(proceso->lista_instrucciones, j);
-
-            // Imprimir operación
-            char* nombre_operacion = operacion_to_string(instruccion->operacion); // función auxiliar opcional
-            printf("  Operación: %s", nombre_operacion);
-
-            // Imprimir parámetros
-            if (instruccion->cantidad_parametros > 0) {
-                printf(" | Parámetros: ");
-                for (int k = 0; k < instruccion->cantidad_parametros; k++) {
-                    printf("%s ", instruccion->parametros[k]);
-                }
-            }
-            printf("\n");
-            free(nombre_operacion); // Solo si usás strdup en operacion_to_string
-        }
-        printf("\n");
-    }
-}
-
-
 void handle_init_proceso(int socket)
 {
     // Recibo mensaje de Kernel

@@ -15,6 +15,8 @@ int main(int argc, char* argv[]) {
 
     socket_server = iniciar_servidor(puerto_escucha(), memoria_logger, "MEMORIA INICIADA COMO SERVIDOR");
 
+    instrucciones = dictionary_create();
+
     // ------------------------------------ ACCEPT CONNECTIONS  -------------------------------------
 
     int client_socket;
@@ -36,7 +38,7 @@ int main(int argc, char* argv[]) {
 
         *p_socket = client_socket;
 
-        lista_instrucciones_globales = list_create();
+        
 
         if (pthread_create(&thread, NULL, handle_connection, p_socket) != 0) {
             log_error(memoria_logger, "No se pudo crear hilo para nueva conexión.");
@@ -53,8 +55,6 @@ int main(int argc, char* argv[]) {
     liberar_conexion(socket_server);
     config_destroy(memoria_config);
     log_destroy(memoria_logger);
-
-    free(lista_instrucciones_globales);
     liberarMemoriaPaginacion();
 
     return EXIT_SUCCESS;

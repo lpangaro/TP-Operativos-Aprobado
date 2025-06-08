@@ -54,5 +54,7 @@ void handle_escribir_memoria(int socket);
 void handle_leer_pagina_completa(int socket);
 void handle_escribir_pagina_completa(int socket);
 
+extern t_dictionary* instrucciones; 
+
 
 #endif

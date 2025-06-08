@@ -93,11 +93,12 @@ void handle_solicitar_instruccion(int socket_cpu) {
     int pid = extraer_int_del_buffer(buffer);
 
     // 2. Buscar la instrucción en la Memoria de Sistema
-    t_list* lista_instrucciones = obtener_instrucciones_proceso(pid);
+    t_list* lista_instrucciones = dictionary_get(instrucciones, string_itoa(pid)); // Obtiene la lista de instrucciones del PID
 
     if(lista_instrucciones == NULL)
         {
             log_info(memoria_logger, "Error al obtener la lista de instrucciones o se acabaron las instrucciones");
+            log_info(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
             return;
         }
     

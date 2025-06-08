@@ -48,15 +48,10 @@ void fetch(t_log* cpu_logger) {
         }
 
         else { // es una SYSCALL
-            int fin_del_archivo = enviar_instruccion_a_kernel(instruccion, cpu_logger);
+            enviar_instruccion_a_kernel(instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
-            destruir_instruccion(instruccion);
-            if(!fin_del_archivo) { //si la instruccion envaida no es EXIT
-                fetch(cpu_logger);
-            }
-            else {
-                log_debug(cpu_logger, "Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
-            }
+            destruir_instruccion(instruccion);       
+            fetch(cpu_logger);
         }
 
     }
@@ -229,7 +224,7 @@ t_instruccion* decode(t_buffer* buffer) {
     return instruccion_deserializada;
 }
 
-int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
+void enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
 
     t_buffer* buffer = crear_buffer();
     
@@ -237,26 +232,19 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
 
     switch (instruccion -> operacion){
         case INIT_PROC:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //archivo de instrucciones
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //tamaño
 
             t_paquete* paquete_init_proc = crear_paquete(CPU_K_INIT_PROC, buffer);
-            enviar_paquete(paquete_init_proc, socket_kernel_dispatch);
-            return 0;
-            
+            enviar_paquete(paquete_init_proc, socket_kernel_dispatch);  
         break;
             
-        case DUMP_MEMORY:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);
-            
+        case DUMP_MEMORY:    
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
             enviar_paquete(paquete_dump_memory, socket_kernel_dispatch);
-            return 0;
         break;
             
         case IO:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //Dispositivo
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //Tiempo
             cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
@@ -266,19 +254,18 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             
             // Dejar de ejecutar ese proceso y empezar a ejecutar otro
             atender_kernel_cpu_dispatch(cpu_logger);
-            return 0;
         break;
             
-        case EXIT:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);    
+        case EXIT: 
             t_paquete* paquete_exit = crear_paquete(CPU_K_EXIT, buffer);
             enviar_paquete(paquete_exit, socket_kernel_dispatch);
-            return 1;
+
+            // Dejar de ejecutar ese proceso y empezar a ejecutar otro
+            atender_kernel_cpu_dispatch(cpu_logger);
         break;
 
         default:
             eliminar_buffer(buffer);
-            return (-1);
     }
 }
 

@@ -48,7 +48,7 @@ int main(int argc, char* argv[]) {
         exit(EXIT_FAILURE);
     } else{
         nombre_archivo = argv[1];
-        size = argv[2];
+        size = atoi(argv[2]);
     }
 
     // ---------------------------------------- CONNECTIONS -----------------------------------------
@@ -73,7 +73,10 @@ int main(int argc, char* argv[]) {
 
     // ------------------------- PLANIFICAR PRIMER PROCESO  -------------------------
 
-    primer_proceso(nombre_archivo, size);
+    printf("Presione ENTER para crear y planificar el primer proceso...\n");
+    getchar();
+    
+    syscall_init_proc(0, nombre_archivo, size);
 
     // ------------------------- FINALIZAR  -------------------------
 

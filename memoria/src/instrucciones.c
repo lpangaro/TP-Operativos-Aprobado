@@ -1,9 +1,9 @@
 #include "../include/memoria.h"
-
-
-//Lista de instrucciones
-t_list* lista_instrucciones_globales = NULL;
-
+#include <commons/collections/dictionary.h>
+#include <commons/collections/list.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
 void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
 {    
@@ -19,8 +19,6 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
     free(parametros); 
 }
 
-
-
 /**
  * Leer instrucciones desde archivo
  * Abre el archivo de instrucciones y las carga en un list de instrucciones.
@@ -33,11 +31,8 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
  * 
 */
 void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado) {
-
-
-    t_instrucciones_proceso* instrucciones_pid = malloc(sizeof(t_instrucciones_proceso));
-    instrucciones_pid->lista_instrucciones = list_create();
-    instrucciones_pid->pid = pid_asociado;
+    // Crear la lista de instrucciones para este proceso
+    t_list* lista_instrucciones = list_create();
 
     char *linea = malloc(100);
 
@@ -87,15 +82,16 @@ void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado) {
             instruccion->parametros[i] = strdup(contenido);
         }
 
-        list_add(instrucciones_pid->lista_instrucciones, instruccion);
+        list_add(lista_instrucciones, instruccion);
 
     continuar:
         continue;
     }
 
     fclose(nuevo_archivo);
-    list_add(lista_instrucciones_globales, instrucciones_pid);
     free(linea);
+
+    dictionary_put(instrucciones, string_itoa(pid_asociado), lista_instrucciones);
 }
 
 
@@ -122,23 +118,6 @@ int get_cant_parametros(t_operacion identificador)
             break;
     }
 }
-
-
-
-t_list* obtener_instrucciones_proceso(int pid_enviado) {
-    for(int i = 0; i < list_size(lista_instrucciones_globales); i++)
-    {
-        t_instrucciones_proceso* instrucciones_proceso = list_get(lista_instrucciones_globales, i);
-        if(instrucciones_proceso->pid == pid_enviado)
-        {
-            return instrucciones_proceso->lista_instrucciones;
-        }
-    }
-    return NULL;
-}
-
-
-
 
 t_operacion obtener_operacion_cpu(const char *operacion) {
     if (strcmp(operacion, "NOOP") == 0) {

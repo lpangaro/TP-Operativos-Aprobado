@@ -3,6 +3,8 @@
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+
+    t_pcb* pcb = crear_pcb(archivo, tamanio);
     
     log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
     
@@ -13,7 +15,7 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, archivo);
     cargar_int_al_buffer(buffer, tamanio);
-    cargar_int_al_buffer(buffer, pid);
+    cargar_int_al_buffer(buffer, pcb->PID);
 
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
@@ -23,11 +25,11 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
     if (cod_op == M_K_INIT_PROCESO_OK) {
         t_buffer* buffer_resp = recibir_buffer(socket_memoria);
         log_info(kernel_logger, "Memoria aceptó la creación del proceso");
+        agregar_a_new(pcb);
         mover_a_ready();
         despachar_a_cpu();
         eliminar_buffer(buffer_resp);
     } else if (cod_op == M_K_RESPUESTA_ERROR) {
-        queue_pop(cola_new); // Eliminar el PCB de la cola NEW
         t_buffer* buffer_resp = recibir_buffer(socket_memoria);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
@@ -70,6 +72,7 @@ void syscall_exit(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        despachar_a_cpu();
     } 
 }
 
@@ -121,6 +124,7 @@ void syscall_error(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        despachar_a_cpu();
     } 
 }
 
