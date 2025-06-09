@@ -1,5 +1,4 @@
 #include "../include/memoria.h"
-#include <math.h> // <-- Agregado para pow
 
 // --------------------------------------- INICIALIZACION ---------------------------------------
 
@@ -213,6 +212,9 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
  */
 int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
 {
+    // 0. Retardo de memoria
+    sleep(retardo_memoria());
+
     //TODO: nro_pagina no se usa, se puede eliminar
     // 1. Obtener tabla raíz del proceso
     char pid_str[16];

@@ -107,6 +107,9 @@ void handle_solicitar_instruccion(int socket_cpu) {
         log_error(memoria_logger, "Error: program_counter fuera de rango.");
         return;
     }
+
+    // PENDING Corresponde retardo de memoria acá cuando va a leer la instrucción?
+    //sleep(retardo_memoria());
     
     t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc); //Obtiene la instruccion de la psosicion pc
     

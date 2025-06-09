@@ -1,5 +1,6 @@
 #include <memoria.h>
-
+#include <windows.h>
+#include <math.h>
 
 // --------------------------------------- ESTRUCTURAS ---------------------------------------
 

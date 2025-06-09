@@ -87,6 +87,8 @@ void handle_init_proceso(int socket)
 
         // 3 - Carga instrucciones a memoria
         leer_instrucciones_desde_archivo(nuevo_archivo, pid);
+        // PENDING Corresponde retardo de memoria acá cuando lee las instrucciones?
+        //sleep(retardo_memoria());
 
         // 4 - Mapea y asigna frames a las páginas del proceso
         int paginas = tamanio / tam_pagina();
@@ -105,6 +107,16 @@ void handle_init_proceso(int socket)
     enviar_paquete(paquete, socket);
 }
 
+
+
+/** Finalización de proceso
+ * Al ser finalizado un proceso:
+ * - Se libera su espacio de memoria.
+ * - Se marcan como libres sus entradas en SWAP.
+ * - Se genera el log obligatorio con las métricas del proceso.
+ * 
+ * @param pid Process ID
+*/
 void handle_finalizar_proceso(int socket){
     // Recibir PID de proceso a finalizar
     t_buffer* buffer_in = recibir_buffer(socket);
@@ -130,6 +142,7 @@ void handle_finalizar_proceso(int socket){
     t_paquete* paquete = crear_paquete(M_K_PROCESO_FINALIZADO, buffer_out);
     enviar_paquete(paquete, socket);
 }
+
 
 void handle_memory_dump(int socket){
     // Recibir PID del proceso a dumpear
@@ -176,10 +189,12 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
         if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP) {
             destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
-        }
-        // Si es hoja y tiene un frame asignado, podrías liberar el frame aquí si llevas un bitmap
-        // Ejemplo: liberar_frame(entrada->link.nroFrame);
+            free(entrada);
+        }    
+        // Si es hoja y tiene un frame asignado, se libera el frame
+        liberar_frame(entrada->link.nroFrame);
     }
+
     free(tabla);
 }
 
