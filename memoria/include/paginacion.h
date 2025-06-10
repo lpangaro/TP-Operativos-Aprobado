@@ -55,7 +55,6 @@ int memoria_usada(void);
 int memoria_disponible(void);
 void registrar_uso_memoria(int);
 void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_actual);
-int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas);
 int tam_pagina(void);
 int entradas_por_tabla(void);
 int tam_memoria(void);
@@ -71,7 +70,7 @@ int reservar_frame_libre(void);
 // FUNCIONES DE TABLA DE PAGINAS
 
 TABLA_PAGINAS *crear_tabla_paginas(int);
-int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas);
+int obtener_numero_marco(int pid, int *camino_tabla_paginas);
 int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot);
 
 

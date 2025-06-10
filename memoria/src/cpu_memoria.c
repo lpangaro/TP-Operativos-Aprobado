@@ -136,7 +136,6 @@ void handle_solicitar_instruccion(int socket_cpu) {
 void handle_acceso_tabla_paginas(int socket){
     t_buffer *buffer_recibido = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_recibido);
-    int nroPag = extraer_int_del_buffer(buffer_recibido);
 
     int *camino_tabla_paginas = malloc(sizeof(int) * cantidad_niveles());
     for (int i = 0; i < cantidad_niveles(); i++){
@@ -144,7 +143,7 @@ void handle_acceso_tabla_paginas(int socket){
     }
     eliminar_buffer(buffer_recibido);
 
-    int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
+    int nroMarco = obtener_numero_marco(pid, camino_tabla_paginas);
     
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, nroMarco);

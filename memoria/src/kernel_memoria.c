@@ -84,7 +84,7 @@ void handle_init_proceso(int socket)
         TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
 
         // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
-        registrarProceso(pid, raiz);
+        dictionary_put(PROCESO_TABLAS, string_itoa(pid), raiz);
 
         // 3 - Carga instrucciones a memoria
         leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
@@ -158,28 +158,6 @@ void handle_memory_dump(int socket){
     t_info_p* info = dictionary_get(procesos, pid_key);
     free(pid_key);
 
-    if (!info) {
-        log_warning(memoria_logger, "No existe el proceso %d para memory dump", pid);
-        t_buffer* buffer_out = crear_buffer();
-        cargar_string_al_buffer(buffer_out, "ERROR: Proceso no encontrado");
-        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
-        enviar_paquete(paquete, socket);
-        return;
-    }
-
-    int tamanio = info->tamanio;
-
-    // Obtener tabla de páginas raíz
-    TABLA_PAGINAS* tabla = obtenerTablaRaiz(pid);
-    if (!tabla) {
-        log_warning(memoria_logger, "No existe la tabla de páginas para el proceso %d", pid);
-        t_buffer* buffer_out = crear_buffer();
-        cargar_string_al_buffer(buffer_out, "ERROR: Proceso no encontrado");
-        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
-        enviar_paquete(paquete, socket);
-        return;
-    }
-
     // Crear archivo dump con timestamp legible
     char* timestamp = temporal_get_string_time("%H:%M:%S:%MS");
     char* filename = string_from_format("%s%d-%s.dmp", dump_path(), pid, timestamp);
@@ -187,27 +165,17 @@ void handle_memory_dump(int socket){
     FILE* dump = fopen(filename, "wb");
     free(filename);
     free(timestamp);
-    if (!dump) {
-        log_error(memoria_logger, "No se pudo crear el archivo dump para PID %d", pid);
-        t_buffer* buffer_out = crear_buffer();
-        cargar_string_al_buffer(buffer_out, "ERROR: No se pudo crear archivo");
-        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
-        enviar_paquete(paquete, socket);
-        return;
-    }
 
-    int paginas = tamanio / tam_pagina();
-    if (tamanio % tam_pagina() != 0) paginas++; 
 
-    int niveles = cantidad_niveles();
-    int* camino = malloc(sizeof(int) * niveles);
+    int paginas = info->tamanio / tam_pagina();
+    int* camino = malloc(sizeof(int) * cantidad_niveles());
 
     for (int i = 0; i < paginas; i++) {
         // Calcula el camino para la página i
-        for (int nivel = 0; nivel < niveles; nivel++) {
-            camino[nivel] = indice_nivel(i, nivel + 1, niveles);
+        for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
+            camino[nivel] = indice_nivel(i, nivel + 1, cantidad_niveles());
         }
-        int frame = obtener_numero_marco(pid, i, camino);
+        int frame = obtener_numero_marco(pid, camino);
         if (frame >= 0 && frame < CANTIDAD_MARCOS) {
             void* base = MEMORIA_USUARIO + frame * tam_pagina();
             fwrite(base, 1, tam_pagina(), dump);
