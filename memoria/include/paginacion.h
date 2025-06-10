@@ -1,6 +1,4 @@
 #include <memoria.h>
-#include <windows.h>
-#include <math.h>
 
 // --------------------------------------- ESTRUCTURAS ---------------------------------------
 
@@ -74,6 +72,7 @@ int reservar_frame_libre(void);
 
 TABLA_PAGINAS *crear_tabla_paginas(int);
 int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas);
+int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot);
 
 
 // FINALIZACION

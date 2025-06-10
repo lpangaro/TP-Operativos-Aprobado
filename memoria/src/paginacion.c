@@ -158,7 +158,7 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
 
 
 // Calcula el índice a usar en nivel_actual para la página global nro_pag
-static int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot) {
+int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot) {
     int base = 1;
     for (int n = 0; n < niveles_tot - nivel_actual; ++n)
         base *= entradas_por_tabla();
@@ -213,7 +213,7 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
 int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
 {
     // 0. Retardo de memoria
-    sleep(retardo_memoria());
+    usleep(retardo_memoria());
 
     //TODO: nro_pagina no se usa, se puede eliminar
     // 1. Obtener tabla raíz del proceso

@@ -1,6 +1,6 @@
 #include "../include/cpu_memoria.h"
 #include "../include/memoria.h"
-#include <math.h>
+
 
 
 int manejar_operacion_cpu(op_code_t operacion, int socket) {
@@ -86,34 +86,32 @@ void handle_handshake_cpu(int socket) {
  * @return Envía a CPU una t_instruccion serializada
 */
 void handle_solicitar_instruccion(int socket_cpu) {
-
     // 1. Recibir mensaje de CPU
     t_buffer *buffer = recibir_buffer(socket_cpu);
     int pc  = extraer_int_del_buffer(buffer);
     int pid = extraer_int_del_buffer(buffer);
 
-    // 2. Buscar la instrucción en la Memoria de Sistema
-    t_list* lista_instrucciones = dictionary_get(instrucciones, string_itoa(pid)); // Obtiene la lista de instrucciones del PID
+    // 2. Buscar la info del proceso en el diccionario
+    char* pid_key = string_itoa(pid);
+    t_info_p* info = dictionary_get(procesos, pid_key);
+    free(pid_key);
 
-    if(lista_instrucciones == NULL)
-        {
-            log_info(memoria_logger, "Error al obtener la lista de instrucciones o se acabaron las instrucciones");
-            log_info(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
-            return;
-        }
-    
-    // PENDING tiene que poder mandar un error a CPU por PC fuera de rango
-    if(pc < 0 || pc >= list_size(lista_instrucciones)){
-        log_error(memoria_logger, "Error: program_counter fuera de rango.");
+    if(info == NULL || info->lista_instrucciones == NULL) {
+        log_info(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
+        eliminar_buffer(buffer);
         return;
     }
 
-    // PENDING Corresponde retardo de memoria acá cuando va a leer la instrucción?
-    //sleep(retardo_memoria());
-    
-    t_instruccion* instruccion_enviar = list_get(lista_instrucciones, pc); //Obtiene la instruccion de la psosicion pc
-    
-    // 3. Enviar respuesta a CPU
+    // Chequear rango de PC
+    if(pc < 0 || pc >= list_size(info->lista_instrucciones)){
+        log_error(memoria_logger, "Error: program_counter fuera de rango para PID %d.", pid);
+        eliminar_buffer(buffer);
+        return;
+    }
+
+    // 3. Obtener la instrucción y enviarla a CPU
+    t_instruccion* instruccion_enviar = list_get(info->lista_instrucciones, pc);
+
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); 
     
@@ -149,17 +147,16 @@ void handle_acceso_tabla_paginas(int socket){
     int nroMarco = obtener_numero_marco(pid, nroPag, camino_tabla_paginas);
     
     t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, nroMarco); // Enviar SIEMPRE como int
+    cargar_int_al_buffer(buffer, nroMarco);
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer); 
     enviar_paquete(paquete, socket);
 
     free(camino_tabla_paginas);
 }
 
-
 void handle_leer_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);   // <--- número de marco físico
+    int nro_frame = extraer_int_del_buffer(buffer);   
     int offset = extraer_int_del_buffer(buffer);
     int size = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
@@ -168,12 +165,9 @@ void handle_leer_memoria(int socket){
     if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
-        char* valor_leido = malloc(size + 1);
         void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
-        memcpy(valor_leido, base_memoria, size);
-        valor_leido[size] = '\0';
-        cargar_string_al_buffer(buffer_rta, valor_leido);
-        free(valor_leido);
+
+        cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
     }
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
     enviar_paquete(paquete, socket);
@@ -181,21 +175,19 @@ void handle_leer_memoria(int socket){
 
 void handle_escribir_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);   // <--- número de marco físico
+    int nro_frame = extraer_int_del_buffer(buffer);   
     int offset = extraer_int_del_buffer(buffer);
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
 
-    int size = strlen(datos);
-
     t_buffer* buffer_rta = crear_buffer();
+    int size = strlen(datos) + 1; 
 
-    // Validar frame y offset
     if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
         void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
-        memcpy(base_memoria, datos, size);
+        memcpy(base_memoria, datos, size); 
         cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
     }
 
@@ -206,7 +198,7 @@ void handle_escribir_memoria(int socket){
 
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer); // Ahora recibes el número de marco físico
+    int nro_frame = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
@@ -214,47 +206,32 @@ void handle_leer_pagina_completa(int socket){
     if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
     } else {
-        int tam_pagina_bytes = tam_pagina();
-        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
-        cargar_bytes_al_buffer(buffer_rta, base_memoria, tam_pagina_bytes);
+        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
+        cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
     }
-    t_paquete* paquete = crear_paquete(M_CPU_PAGINA_COMPLETA, buffer_rta);
+    t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
 }
 
-void handle_escribir_pagina_completa(int socket){
+void handle_escribir_pagina_completa(int socket) {
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer); // Ahora recibes el número de marco físico
-
-    int tam_pagina_bytes = tam_pagina();
-    void* datos_pagina = malloc(tam_pagina_bytes);
-    extraer_bytes_del_buffer(buffer, datos_pagina, tam_pagina_bytes);
+    int nro_frame = extraer_int_del_buffer(buffer);
+    char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
+    int size = strlen(contenido) + 1;
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS) {
-        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
+    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || size > tam_pagina()) {
+        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente o tamaño inválido");
     } else {
-        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina_bytes;
-        memcpy(base_memoria, datos_pagina, tam_pagina_bytes);
+        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
+        memcpy(base_memoria, contenido, size);
         cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
     }
-    t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
+    t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
-    free(datos_pagina);
+    free(contenido);
+    eliminar_buffer(buffer);
 }
 
-
-void cargar_bytes_al_buffer(t_buffer* buffer, void* origen, int cantidad) {
-    // Aumentar el tamaño del stream del buffer para los nuevos datos
-    buffer->stream = realloc(buffer->stream, buffer->size + cantidad);
-    memcpy(buffer->stream + buffer->size, origen, cantidad);
-    buffer->size += cantidad;
-}
-
-void extraer_bytes_del_buffer(t_buffer* buffer, void* destino, int cantidad) {
-    static int desplazamiento = 0; // Si usas desplazamiento global, sino pásalo como parámetro
-    memcpy(destino, buffer->stream + desplazamiento, cantidad);
-    desplazamiento += cantidad;
-}

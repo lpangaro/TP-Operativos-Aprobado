@@ -3,6 +3,7 @@
 #include <math.h>
 #include <time.h>
 #include <stdio.h>
+#include <commons/temporal.h>
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
@@ -86,7 +87,7 @@ void handle_init_proceso(int socket)
         registrarProceso(pid, raiz);
 
         // 3 - Carga instrucciones a memoria
-        leer_instrucciones_desde_archivo(nuevo_archivo, pid);
+        leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
         // PENDING Corresponde retardo de memoria acá cuando lee las instrucciones?
         //sleep(retardo_memoria());
 
@@ -145,12 +146,80 @@ void handle_finalizar_proceso(int socket){
 
 
 void handle_memory_dump(int socket){
-    // Recibir PID del proceso a dumpear
+    // Recibir PID de proceso a dumpear
     t_buffer* buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
     log_info(memoria_logger, "Memory dump generado para PID %d ", pid);
+
+    // Buscar info del proceso en el diccionario global
+    char* pid_key = string_itoa(pid);
+    t_info_p* info = dictionary_get(procesos, pid_key);
+    free(pid_key);
+
+    if (!info) {
+        log_warning(memoria_logger, "No existe el proceso %d para memory dump", pid);
+        t_buffer* buffer_out = crear_buffer();
+        cargar_string_al_buffer(buffer_out, "ERROR: Proceso no encontrado");
+        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
+        enviar_paquete(paquete, socket);
+        return;
+    }
+
+    int tamanio = info->tamanio;
+
+    // Obtener tabla de páginas raíz
+    TABLA_PAGINAS* tabla = obtenerTablaRaiz(pid);
+    if (!tabla) {
+        log_warning(memoria_logger, "No existe la tabla de páginas para el proceso %d", pid);
+        t_buffer* buffer_out = crear_buffer();
+        cargar_string_al_buffer(buffer_out, "ERROR: Proceso no encontrado");
+        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
+        enviar_paquete(paquete, socket);
+        return;
+    }
+
+    // Crear archivo dump con timestamp legible
+    char* timestamp = temporal_get_string_time("%H:%M:%S:%MS");
+    char* filename = string_from_format("%s%d-%s.dmp", dump_path(), pid, timestamp);
+
+    FILE* dump = fopen(filename, "wb");
+    free(filename);
+    free(timestamp);
+    if (!dump) {
+        log_error(memoria_logger, "No se pudo crear el archivo dump para PID %d", pid);
+        t_buffer* buffer_out = crear_buffer();
+        cargar_string_al_buffer(buffer_out, "ERROR: No se pudo crear archivo");
+        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
+        enviar_paquete(paquete, socket);
+        return;
+    }
+
+    int paginas = tamanio / tam_pagina();
+    if (tamanio % tam_pagina() != 0) paginas++; 
+
+    int niveles = cantidad_niveles();
+    int* camino = malloc(sizeof(int) * niveles);
+
+    for (int i = 0; i < paginas; i++) {
+        // Calcula el camino para la página i
+        for (int nivel = 0; nivel < niveles; nivel++) {
+            camino[nivel] = indice_nivel(i, nivel + 1, niveles);
+        }
+        int frame = obtener_numero_marco(pid, i, camino);
+        if (frame >= 0 && frame < CANTIDAD_MARCOS) {
+            void* base = MEMORIA_USUARIO + frame * tam_pagina();
+            fwrite(base, 1, tam_pagina(), dump);
+        } else {
+            char vacio[tam_pagina()];
+            memset(vacio, 0, tam_pagina());
+            fwrite(vacio, 1, tam_pagina(), dump);
+        }
+    }
+
+    free(camino);
+    fclose(dump);
 
     // Enviar confirmación a Kernel
     t_buffer* buffer_out = crear_buffer();
@@ -192,7 +261,7 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
             free(entrada);
         }    
         // Si es hoja y tiene un frame asignado, se libera el frame
-        liberar_frame(entrada->link.nroFrame);
+        // liberar_frame(entrada->link.nroFrame); esta linea da segmentation fault 
     }
 
     free(tabla);

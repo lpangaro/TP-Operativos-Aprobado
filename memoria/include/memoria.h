@@ -14,6 +14,10 @@
 #include "logs.h"
 #include "instrucciones.h"
 
+typedef struct {
+    t_list* lista_instrucciones;
+    int tamanio;
+} t_info_p;
 
 /* VARIABLES GLOBALES */
 extern t_log* memoria_logger;
@@ -54,7 +58,9 @@ void handle_escribir_memoria(int socket);
 void handle_leer_pagina_completa(int socket);
 void handle_escribir_pagina_completa(int socket);
 
-extern t_dictionary* instrucciones; 
+extern t_dictionary* procesos; 
+
+
 
 
 #endif

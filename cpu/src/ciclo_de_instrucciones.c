@@ -71,71 +71,62 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
         break;
 
-        case READ:
-        {
+        case READ: {
             char* direccion_logica = instruccion->parametros[0];
-            int tamanio = atoi(instruccion->parametros[1]); //atoi convierte un string a int
+            int tamanio = atoi(instruccion->parametros[1]);
 
-            // Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
             log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion_logica, tamanio);
 
-            direccion_fisica = traducir_dir_logica(atoi(direccion_logica), cpu_logger); //Traduce dirección lógica a física
-            
+            direccion_fisica = traducir_dir_logica(atoi(direccion_logica), cpu_logger);
+
             log_info(cpu_logger, "Dir logica: %s, Dir fisica: %d", direccion_logica, direccion_fisica);
 
             t_buffer* buffer_rta = crear_buffer();
-            cargar_int_al_buffer(buffer_rta, frame);      // número de marco
-            cargar_int_al_buffer(buffer_rta, desplazamiento);     // offset dentro de la página
-            cargar_int_al_buffer(buffer_rta, tamanio);       // cantidad de bytes a leer
+            cargar_int_al_buffer(buffer_rta, frame);     
+            cargar_int_al_buffer(buffer_rta, desplazamiento);    
+            cargar_int_al_buffer(buffer_rta, tamanio);      
             t_paquete* paquete = crear_paquete(CPU_M_LEER_MEMORIA, buffer_rta);
             enviar_paquete(paquete, socket_memoria);
- 
-            // Recibo respuesta de Memoria
+
             if(recibir_operacion(socket_memoria) == M_CPU_VALOR_LEIDO){
-
-                t_buffer* buffer = recibir_buffer(socket_memoria);
-                char* valor_leido = extraer_string_del_buffer(buffer);
-                log_debug(cpu_logger, valor_leido);    
-                eliminar_buffer(buffer);
-
-            } else {
-                log_debug(cpu_logger, "Memoria me contestó otra cosa");
-            }
-    
-        }
-        break;
-
-        case WRITE:
-            {
-            // Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
-            char* direccion = instruccion->parametros[0];
-            char* datos = instruccion->parametros[1];
-
-            log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
-            direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger); // Traduzco la dirección lógica a física
-            // Envio a Memoria lo que necesito escribir
-            t_buffer* buffer_rta = crear_buffer();
-            cargar_int_al_buffer(buffer_rta, frame);      // número de marco
-            cargar_int_al_buffer(buffer_rta, desplazamiento);     // offset dentro de la página
-            cargar_string_al_buffer(buffer_rta, datos);   // datos a escribir
-            t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
-            enviar_paquete(paquete, socket_memoria);
-            
-            // Recibo respuesta de Memoria
-            if(recibir_operacion(socket_memoria) == M_CPU_CONFIRMACION_ESCRITURA){
-
                 t_buffer* buffer = recibir_buffer(socket_memoria);
                 char* valor_leido = extraer_string_del_buffer(buffer); 
-                log_debug(cpu_logger, valor_leido);     
+                log_debug(cpu_logger, "Leído de memoria: %s", valor_leido);
                 eliminar_buffer(buffer);
-
+                free(valor_leido);
             } else {
                 log_debug(cpu_logger, "Memoria me contestó otra cosa");
             }
-            
+            break;
         }
 
-        break;
+        case WRITE: {
+            char* direccion = instruccion->parametros[0];
+            char* datos = instruccion->parametros[1];
+            int tamanio = strlen(datos) + 1;
+
+            log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
+            direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger);
+
+            t_buffer* buffer_rta = crear_buffer();
+            cargar_int_al_buffer(buffer_rta, frame); 
+            cargar_int_al_buffer(buffer_rta, desplazamiento);    
+            cargar_string_al_buffer(buffer_rta, datos);   
+            t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
+            enviar_paquete(paquete, socket_memoria);
+
+
+            if(recibir_operacion(socket_memoria) == M_CPU_CONFIRMACION_ESCRITURA){
+                t_buffer* buffer = recibir_buffer(socket_memoria);
+                char* valor_leido = extraer_string_del_buffer(buffer); 
+                log_debug(cpu_logger, "Respuesta de memoria: %s", valor_leido);     
+                eliminar_buffer(buffer);
+                free(valor_leido);
+            } else {
+                log_debug(cpu_logger, "Memoria me contestó otra cosa");
+            }
+            break;
+        }
 
         case GOTO:{
             int valor = atoi(instruccion->parametros[0]);
