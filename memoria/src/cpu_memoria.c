@@ -203,8 +203,13 @@ void handle_leer_pagina_completa(int socket){
         cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
     } else {
         void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
-        cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
+        char* contenido = malloc(tam_pagina());
+        memcpy(contenido, base_memoria, tam_pagina());
+        cargar_string_al_buffer(buffer_rta, contenido);
+        log_info(memoria_logger, "No se encontraron instrucciones para el PID %s", (char*)base_memoria);
     }
+
+    
     t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
 }
@@ -227,4 +232,6 @@ void handle_escribir_pagina_completa(int socket) {
     }
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
+    free(contenido);
+    eliminar_buffer(buffer);
 }
