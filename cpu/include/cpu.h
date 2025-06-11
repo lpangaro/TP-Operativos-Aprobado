@@ -32,7 +32,7 @@ char* ip_kernel();
 
 int entradas_tlb();
 char* reemplazo_tlb();
-char* entradas_cache();
+int entradas_cache();
 char* reemplazo_cache();
 char* retardo_cache();
 char* log_level();
@@ -59,7 +59,7 @@ void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger);
 
 bool es_syscall(t_instruccion* instruccion);
 
-void enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger);
+int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger);
 bool hay_alguna_interrupcion(void);
 
 extern bool interrupt;
@@ -75,4 +75,5 @@ extern int frame;
 extern int desplazamiento;
 
 extern t_list* lista_tlb;
+extern t_list* lista_cache;
 #endif
