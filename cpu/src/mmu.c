@@ -118,13 +118,13 @@ void actualizar_TLB(t_entrada_TLB* registro_tlb_nuevo){
 
     int indice = existe_entrada_con_marco(registro_tlb_nuevo);
     if(indice != -1){
-        printf("Estare rompiendo yo? ya lo veremos: 1\n");
+
         list_replace_and_destroy_element(lista_tlb, indice, registro_tlb_nuevo, (void*)free);
-        printf("Pase 1\n");
+   
     }
     else{
         indice = verificar_reemplazo_TLB();
-        printf("Reemplazo verificado\n");
+
         if(indice == -1){ // No hay lugares vacios
             if(strcmp(reemplazo_tlb(), "FIFO") == 0){
                 reemplazar_TLB_FIFO(registro_tlb_nuevo);
@@ -394,7 +394,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
         entrada_cache -> bit_modificado = true;
         log_debug(cpu_logger, "origen: %s \n", origen);
         memcpy(entrada_cache -> contenido, origen , tam_pagina); 
-        log_debug(cpu_logger, "Contenido escrito en cache: %s \n", entrada_cache -> contenido);
+        //log_debug(cpu_logger, "Contenido escrito en cache: %s \n", entrada_cache -> contenido);
         
     }
     

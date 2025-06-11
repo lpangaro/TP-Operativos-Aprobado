@@ -155,17 +155,15 @@ void handle_acceso_tabla_paginas(int socket){
 
 void handle_leer_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);   
-    int offset = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     int size = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
+    if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
-        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
-
+        void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
         cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
     }
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
@@ -174,19 +172,18 @@ void handle_leer_memoria(int socket){
 
 void handle_escribir_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);   
-    int offset = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
-    int size = strlen(datos) + 1; 
+    int size = strlen(datos) + 1;
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
+    if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
-        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
-        memcpy(base_memoria, datos, size); 
+        void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+        memcpy(base_memoria, datos, size);
         cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
     }
 
@@ -231,4 +228,3 @@ void handle_escribir_pagina_completa(int socket) {
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
 }
-

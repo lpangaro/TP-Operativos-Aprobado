@@ -103,8 +103,8 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                 log_info(cpu_logger, "Dir logica: %s, Dir fisica: %d", direccion_logica, direccion_fisica);
 
                 t_buffer* buffer_rta = crear_buffer();
-                cargar_int_al_buffer(buffer_rta, frame);      // número de marco
-                cargar_int_al_buffer(buffer_rta, desplazamiento);     // offset dentro de la página
+                cargar_int_al_buffer(buffer_rta, direccion_fisica);      // número de marco
+            
                 cargar_int_al_buffer(buffer_rta, tamanio);       // cantidad de bytes a leer
                 t_paquete* paquete = crear_paquete(CPU_M_LEER_MEMORIA, buffer_rta);
                 enviar_paquete(paquete, socket_memoria);
@@ -144,8 +144,8 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                 direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger); // Traduzco la dirección lógica a física
                 // Envio a Memoria lo que necesito escribir
                 t_buffer* buffer_rta = crear_buffer();
-                cargar_int_al_buffer(buffer_rta, frame);      // número de marco
-                cargar_int_al_buffer(buffer_rta, desplazamiento);     // offset dentro de la página
+                cargar_int_al_buffer(buffer_rta, direccion_fisica);      // número de marco
+
                 cargar_string_al_buffer(buffer_rta, datos);   // datos a escribir
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
                 enviar_paquete(paquete, socket_memoria);
