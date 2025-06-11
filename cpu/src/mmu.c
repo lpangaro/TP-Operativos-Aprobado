@@ -308,21 +308,15 @@ bool cache_habilitada() {
 char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
     printf("OBTENIENDO CONTENIDO DESDE MEMORIA\n");
     t_buffer* buffer_peticion = crear_buffer();
-    //TODO Verificar que a memoria le sirva el nro_pagina
-    cargar_int_al_buffer(buffer_peticion, nro_pagina); //no se si necesito pasar el nro_pagina xq quiza 
+
     cargar_int_al_buffer(buffer_peticion, marco);
 
-    t_paquete* paquete = crear_paquete(CPU_M_SOLICITAR_PAGINA, buffer_peticion);
+    t_paquete* paquete = crear_paquete(CPU_M_LEER_PAGINA_COMPLETA, buffer_peticion);
     enviar_paquete(paquete, socket_memoria);
 
-    if (recibir_operacion(socket_memoria) == M_CPU_RECIBIR_CONTENIDO) {
+    if (recibir_operacion(socket_memoria) == M_CPU_LEER_PAGINA_COMPLETA) {
         t_buffer* buffer = recibir_buffer(socket_memoria);
-        int marco_recibido = extraer_int_del_buffer(buffer);
-        if(marco_recibido != marco) {
-            log_error(cpu_logger, "Error: El marco recibido no coincide con el solicitado");
-            eliminar_buffer(buffer); // Error al recibir el marco
-        }
-        //TODO Verificar que el char* este bien por que puede romper aca
+
         char* contenido = extraer_string_del_buffer(buffer); 
         printf("Contenido de la página %d recibido desde memoria: %s\n", nro_pagina, contenido);
         eliminar_buffer(buffer);
@@ -398,12 +392,13 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
     } 
     else if (operacion == WRITE) {
         entrada_cache -> bit_modificado = true;
+        log_debug(cpu_logger, "origen: %s \n", origen);
         memcpy(entrada_cache -> contenido, origen , tam_pagina); 
         log_debug(cpu_logger, "Contenido escrito en cache: %s \n", entrada_cache -> contenido);
         
     }
     
-    actualizar_entrada_cache(entrada_cache);
+    //actualizar_entrada_cache(entrada_cache);
 }
 
 /**
@@ -492,7 +487,7 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
                 t_buffer* buffer_escritura = crear_buffer();
                 cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
-                t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_escritura);
+                t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 enviar_paquete(paquete, socket_memoria);
             }
 
@@ -541,7 +536,7 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
                 t_buffer* buffer_escritura = crear_buffer();
                 cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
-                t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_escritura);
+                t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 enviar_paquete(paquete, socket_memoria);
 
                 list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void*)free);

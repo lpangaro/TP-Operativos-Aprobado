@@ -230,7 +230,5 @@ void handle_escribir_pagina_completa(int socket) {
     }
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
-    free(contenido);
-    eliminar_buffer(buffer);
 }
 

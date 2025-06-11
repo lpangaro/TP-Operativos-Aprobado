@@ -63,7 +63,6 @@ typedef enum {
     CPU_M_ESCRIBIR_PAGINA_MODIFICADA,// escribir página modificada al desalojar
     CPU_M_ELIMINAR_TLB_POR_PROCESO,  // limpiar TLB al desalojar proceso
     CPU_M_ELIMINAR_CACHE_POR_PROCESO,// limpiar caché al desalojar proceso
-    CPU_M_SOLICITAR_PAGINA,
 
     // ─── Memoria → CPU (respuestas) ────────────────────────────
     M_CPU_HANDSHAKE,              // Memoria → CPU (inicial)
