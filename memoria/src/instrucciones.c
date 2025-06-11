@@ -30,7 +30,7 @@ void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
  * @param pid_asociado PID del proceso
  * 
 */
-void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado) {
+void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado, int tamanio) {
     // Crear la lista de instrucciones para este proceso
     t_list* lista_instrucciones = list_create();
 
@@ -91,7 +91,14 @@ void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado) {
     fclose(nuevo_archivo);
     free(linea);
 
-    dictionary_put(instrucciones, string_itoa(pid_asociado), lista_instrucciones);
+    // Crear la estructura t_info_p y guardar en el diccionario global
+    t_info_p* info = malloc(sizeof(t_info_p));
+    info->lista_instrucciones = lista_instrucciones;
+    info->tamanio = tamanio;
+
+    char* pid_key = string_itoa(pid_asociado);
+    dictionary_put(procesos, pid_key, info);
+    free(pid_key);
 }
 
 

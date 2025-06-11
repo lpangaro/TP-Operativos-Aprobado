@@ -87,12 +87,10 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
         break;
 
-        case READ:
-        {
+        case READ: {
             char* direccion_logica = instruccion->parametros[0];
-            int tamanio = atoi(instruccion->parametros[1]); //atoi convierte un string a int
+            int tamanio = atoi(instruccion->parametros[1]);
 
-            // Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
             log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion_logica, tamanio);
 
             if(cache_habilitada()) {
@@ -166,7 +164,33 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             }
         }
 
-        break;
+        case WRITE: {
+            char* direccion = instruccion->parametros[0];
+            char* datos = instruccion->parametros[1];
+            int tamanio = strlen(datos) + 1;
+
+            log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
+            direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger);
+
+            t_buffer* buffer_rta = crear_buffer();
+            cargar_int_al_buffer(buffer_rta, frame); 
+            cargar_int_al_buffer(buffer_rta, desplazamiento);    
+            cargar_string_al_buffer(buffer_rta, datos);   
+            t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
+            enviar_paquete(paquete, socket_memoria);
+
+
+            if(recibir_operacion(socket_memoria) == M_CPU_CONFIRMACION_ESCRITURA){
+                t_buffer* buffer = recibir_buffer(socket_memoria);
+                char* valor_leido = extraer_string_del_buffer(buffer); 
+                log_debug(cpu_logger, "Respuesta de memoria: %s", valor_leido);     
+                eliminar_buffer(buffer);
+                free(valor_leido);
+            } else {
+                log_debug(cpu_logger, "Memoria me contestó otra cosa");
+            }
+            break;
+        }
 
         case GOTO:{
             int valor = atoi(instruccion->parametros[0]);

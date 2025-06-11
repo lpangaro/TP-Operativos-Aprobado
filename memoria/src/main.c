@@ -15,7 +15,7 @@ int main(int argc, char* argv[]) {
 
     socket_server = iniciar_servidor(puerto_escucha(), memoria_logger, "MEMORIA INICIADA COMO SERVIDOR");
 
-    instrucciones = dictionary_create();
+    procesos = dictionary_create();
 
     // ------------------------------------ ACCEPT CONNECTIONS  -------------------------------------
 

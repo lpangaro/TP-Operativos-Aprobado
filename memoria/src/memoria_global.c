@@ -3,7 +3,7 @@
 t_log* memoria_logger = NULL;
 t_config* memoria_config = NULL;
 int socket_server = -1;
-t_dictionary* instrucciones = NULL; // Diccionario de instrucciones por PID
+t_dictionary* procesos = NULL; // Diccionario de instrucciones por PID
 
 void* handle_connection(void* arg) {
     int client_socket = *((int*)arg);

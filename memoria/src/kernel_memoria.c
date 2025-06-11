@@ -3,6 +3,7 @@
 #include <math.h>
 #include <time.h>
 #include <stdio.h>
+#include <commons/temporal.h>
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
@@ -83,10 +84,12 @@ void handle_init_proceso(int socket)
         TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
 
         // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
-        registrarProceso(pid, raiz);
+        dictionary_put(PROCESO_TABLAS, string_itoa(pid), raiz);
 
         // 3 - Carga instrucciones a memoria
-        leer_instrucciones_desde_archivo(nuevo_archivo, pid);
+        leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
+        // PENDING Corresponde retardo de memoria acá cuando lee las instrucciones?
+        //sleep(retardo_memoria());
 
         // 4 - Mapea y asigna frames a las páginas del proceso
         int paginas = tamanio / tam_pagina();
@@ -105,6 +108,16 @@ void handle_init_proceso(int socket)
     enviar_paquete(paquete, socket);
 }
 
+
+
+/** Finalización de proceso
+ * Al ser finalizado un proceso:
+ * - Se libera su espacio de memoria.
+ * - Se marcan como libres sus entradas en SWAP.
+ * - Se genera el log obligatorio con las métricas del proceso.
+ * 
+ * @param pid Process ID
+*/
 void handle_finalizar_proceso(int socket){
     // Recibir PID de proceso a finalizar
     t_buffer* buffer_in = recibir_buffer(socket);
@@ -131,13 +144,50 @@ void handle_finalizar_proceso(int socket){
     enviar_paquete(paquete, socket);
 }
 
+
 void handle_memory_dump(int socket){
-    // Recibir PID del proceso a dumpear
+    // Recibir PID de proceso a dumpear
     t_buffer* buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
     log_info(memoria_logger, "Memory dump generado para PID %d ", pid);
+
+    // Buscar info del proceso en el diccionario global
+    char* pid_key = string_itoa(pid);
+    t_info_p* info = dictionary_get(procesos, pid_key);
+    free(pid_key);
+
+    // Crear archivo dump con timestamp legible
+    char* timestamp = temporal_get_string_time("%H:%M:%S:%MS");
+    char* filename = string_from_format("%s%d-%s.dmp", dump_path(), pid, timestamp);
+
+    FILE* dump = fopen(filename, "wb");
+    free(filename);
+    free(timestamp);
+
+
+    int paginas = info->tamanio / tam_pagina();
+    int* camino = malloc(sizeof(int) * cantidad_niveles());
+
+    for (int i = 0; i < paginas; i++) {
+        // Calcula el camino para la página i
+        for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
+            camino[nivel] = indice_nivel(i, nivel + 1, cantidad_niveles());
+        }
+        int frame = obtener_numero_marco(pid, camino);
+        if (frame >= 0 && frame < CANTIDAD_MARCOS) {
+            void* base = MEMORIA_USUARIO + frame * tam_pagina();
+            fwrite(base, 1, tam_pagina(), dump);
+        } else {
+            char vacio[tam_pagina()];
+            memset(vacio, 0, tam_pagina());
+            fwrite(vacio, 1, tam_pagina(), dump);
+        }
+    }
+
+    free(camino);
+    fclose(dump);
 
     // Enviar confirmación a Kernel
     t_buffer* buffer_out = crear_buffer();
@@ -176,10 +226,12 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
         if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP) {
             destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
-        }
-        // Si es hoja y tiene un frame asignado, podrías liberar el frame aquí si llevas un bitmap
-        // Ejemplo: liberar_frame(entrada->link.nroFrame);
+            free(entrada);
+        }    
+        // Si es hoja y tiene un frame asignado, se libera el frame
+        // liberar_frame(entrada->link.nroFrame); esta linea da segmentation fault 
     }
+
     free(tabla);
 }
 

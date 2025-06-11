@@ -1,5 +1,4 @@
 #include "../include/memoria.h"
-#include <math.h> // <-- Agregado para pow
 
 // --------------------------------------- INICIALIZACION ---------------------------------------
 
@@ -64,28 +63,6 @@ void inicializar_PROCESO_TABLAS()
 
     log_debug(memoria_logger, "Diccionario PROCESO_TABLAS creado");
 }
-
-
-// --------------------------------------- FUNCIONES DE PROCESO_TABLAS ---------------------------------------
-
-
-/* Crea un registro de pid y su tabla de páginas raíz */
-bool registrarProceso(int pid, TABLA_PAGINAS *raiz)
-{
-    // Convertir PID a string
-    char pid_str[16];
-    snprintf(pid_str, sizeof(pid_str), "%d", pid);
-
-    // Insertar en el diccionario
-    dictionary_put(PROCESO_TABLAS, pid_str, raiz);
-
-    log_debug(memoria_logger, "Se creó la tabla de páginas raíz para el proceso %d", pid);
-
-    return true;
-}
-
-
-
 
 
 // --------------------------------------- FUNCIONES DE MEMORIA ---------------------------------------
@@ -159,7 +136,7 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
 
 
 // Calcula el índice a usar en nivel_actual para la página global nro_pag
-static int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot) {
+int indice_nivel(int nro_pag, int nivel_actual, int niveles_tot) {
     int base = 1;
     for (int n = 0; n < niveles_tot - nivel_actual; ++n)
         base *= entradas_por_tabla();
@@ -211,20 +188,19 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
  * @return nroFrame  Si la página está presente.
  *         -1       Si no está la página en el camino correspondiente.
  */
-int obtener_numero_marco(int pid, int nro_pagina, int *camino_tabla_paginas)
+int obtener_numero_marco(int pid, int *camino_tabla_paginas)
 {
-    //TODO: nro_pagina no se usa, se puede eliminar
-    // 1. Obtener tabla raíz del proceso
-    char pid_str[16];
-    snprintf(pid_str, sizeof pid_str, "%d", pid);
-    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, pid_str);
+    // 0. Retardo de memoria
+    usleep(retardo_memoria());
+    
+    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, string_itoa(pid));
 
     if (raiz == NULL){
         log_error(memoria_logger, "No existe tabla de páginas raíz asociada al PID %d", pid);  
         return -1;
     }
 
-    TABLA_PAGINAS *tabla_actual = raiz; // <-- Corregido, sin &
+    TABLA_PAGINAS *tabla_actual = raiz; 
 
     for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
 
