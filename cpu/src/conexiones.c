@@ -1,23 +1,25 @@
 #include "../include/cpu.h"
 
 /**
-* @fn    conexiones
-* @brief Establece las conexiones con memoria y kernel, y comienza a atender sus mensajes.
-* @param cpu_id Identificador de la CPU que se enviará en el handshake con el kernel.
+* @fn     void conexiones(char* cpu_id, t_log* cpu_logger)
+* @brief  Establece las conexiones con memoria y kernel, y comienza a atender sus mensajes. Realiza el proceso de handshake con ambos módulos y deja la CPU lista para recibir instrucciones y atender interrupciones.
+* @param  cpu_id Identificador de la CPU que se enviará en el handshake con el kernel.
+* @param  cpu_logger Logger para imprimir información de control y errores.
+* @return Ninguno
 */
 void conexiones(char* cpu_id, t_log* cpu_logger) {
-//No estoy seguro si memomira lleva cpu_id  
     conectar_memoria(cpu_logger);
     conectar_kernel(cpu_id, cpu_logger);
-    
     atender_kernel(cpu_logger);
     //atender_memoria(cpu_logger);
 }
 
 /**
-* @fn    conectar_kernel
-* @brief Establece las conexiones con los sockets de kernel (dispatch e interrupt) y realiza el handshake.
-* @param cpu_id Identificador de la CPU que se enviará en el handshake.
+* @fn     void conectar_kernel(char* cpu_id, t_log* cpu_logger)
+* @brief  Establece las conexiones con los sockets de kernel (dispatch e interrupt) y realiza el handshake correspondiente con ambos canales. Si alguna conexión falla, termina la ejecución.
+* @param  cpu_id Identificador de la CPU que se enviará en el handshake.
+* @param  cpu_logger Logger para imprimir información de control y errores.
+* @return Ninguno
 */
 void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
     //DISPATCH
@@ -60,8 +62,10 @@ void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
 }
 
 /**
-* @fn    conectar_memoria
-* @brief Establece la conexión con el socket de memoria.
+* @fn     void conectar_memoria(t_log* cpu_logger)
+* @brief  Establece la conexión con el socket de memoria, realiza el handshake y recibe los parámetros de configuración de memoria (tamaño de página, tamaño de memoria, entradas por tabla y cantidad de niveles). Si la conexión falla, termina la ejecución.
+* @param  cpu_logger Logger para imprimir información de control y errores.
+* @return Ninguno
 */
 void conectar_memoria(t_log* cpu_logger) {
     socket_memoria = crear_conexion(ip_memoria(), puerto_memoria());
@@ -91,8 +95,10 @@ void conectar_memoria(t_log* cpu_logger) {
 }
 
 /**
-* @fn    atender_kernel
-* @brief Crea hilos para atender los mensajes de kernel dispatch e interrupt.
+* @fn     void atender_kernel(t_log* cpu_logger)
+* @brief  Crea hilos para atender los mensajes de kernel dispatch e interrupt. Se asegura de que ambos canales estén siendo escuchados y gestionados correctamente.
+* @param  cpu_logger Logger para imprimir información de control y errores.
+* @return Ninguno
 */
 void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPATCH (como cliente)
     pthread_t hilo_cpu_interrupt;
@@ -112,8 +118,10 @@ void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPAT
 
 
 /**
-* @fn    cerrar_cpu
-* @brief Libera las conexiones, destruye la configuración y los logs, y limpia recursos asociados a la CPU.
+* @fn     void cerrar_cpu(t_log* cpu_logger)
+* @brief  Libera las conexiones abiertas, destruye la configuración y los logs, y limpia recursos asociados a la CPU. Es llamada al finalizar la ejecución para evitar fugas de memoria y recursos.
+* @param  cpu_logger Logger para imprimir información de control y errores.
+* @return Ninguno
 */
 void cerrar_cpu(t_log* cpu_logger) {
     //Conexiones

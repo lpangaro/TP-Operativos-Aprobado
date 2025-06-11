@@ -18,7 +18,7 @@ int tam_memoria;
 int entradas_tabla;
 int cantidad_niveles;
 
+t_list* lista_tlb;
+t_list* lista_cache;
 int desplazamiento;
 int frame;
-
-t_list* lista_tlb;
