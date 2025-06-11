@@ -116,11 +116,11 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
 
                     t_buffer* buffer = recibir_buffer(socket_memoria);
                     char* valor_leido = extraer_string_del_buffer(buffer);
-                    log_debug(cpu_logger, "%s", valor_leido);    
+                    log_info(cpu_logger, "LEI: %s", valor_leido);    
                     eliminar_buffer(buffer);
 
                 } else {
-                    log_debug(cpu_logger, "Memoria me contestó otra cosa");
+                    log_info(cpu_logger, "Memoria me contestó otra cosa");
                 }
             }
         }
@@ -142,6 +142,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                 // Escribir en la cache
             }
             else {
+                
                 direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger); // Traduzco la dirección lógica a física
                 // Envio a Memoria lo que necesito escribir
                 t_buffer* buffer_rta = crear_buffer();
