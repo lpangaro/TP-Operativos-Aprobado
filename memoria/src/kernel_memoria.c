@@ -4,6 +4,8 @@
 #include <time.h>
 #include <stdio.h>
 #include <commons/temporal.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
@@ -166,9 +168,16 @@ void handle_memory_dump(int socket){
         return;
     }
 
+    // Crear directorio dump si no existe
+    struct stat st = {0};
+    char* dump_dir = dump_path();
+    if (stat(dump_dir, &st) == -1) {
+        mkdir(dump_dir, 0777); 
+    }
+
     // Crear archivo dump con timestamp legible
     char* timestamp = temporal_get_string_time("%H:%M:%S:%MS");
-    char* filename = string_from_format("%s%d-%s.dmp", dump_path(), pid, timestamp);
+    char* filename = string_from_format("%s%d-%s.dmp", dump_dir, pid, timestamp);
 
     FILE* dump = fopen(filename, "wb");
     if (!dump) {
