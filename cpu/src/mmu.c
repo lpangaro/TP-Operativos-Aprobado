@@ -1,5 +1,10 @@
 #include "mmu.h"
 
+void destruir_entrada_cache(t_entrada_cache* entrada) {
+    if (entrada->contenido != NULL) free(entrada->contenido);
+    free(entrada);
+}
+
 //-------------TLB------------------
 
 /**
@@ -345,7 +350,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
     printf("Despus de buscar en cache\n");
     if (entrada_cache != NULL) { // HIT en cache
         printf("HIT en CACHE\n");
-        entrada_cache -> bit_uso = true; // Para CLOCK/CLOCK-M
+        entrada_cache->bit_uso = true; // Para CLOCK/CLOCK-M
         log_info(cpu_logger,"Cache HIT: Leyendo contenido de la página %d desde la caché\n", nro_pagina);
         
     }
@@ -381,7 +386,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
             actualizar_entrada_cache(nueva_entrada);
         } 
         else {            
-            list_replace_and_destroy_element(lista_cache, indice_vacio, nueva_entrada, (void*)free);
+            list_replace_and_destroy_element(lista_cache, indice_vacio, nueva_entrada, destruir_entrada_cache);
         }
         entrada_cache = nueva_entrada;
     }
@@ -401,6 +406,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
     //actualizar_entrada_cache(entrada_cache);
 }
 
+
 /**
 * @fn     t_entrada_cache* buscar_en_cache(int nro_pagina)
 * @brief  Busca una entrada en la caché por número de página. Recorre la lista de entradas y retorna un puntero a la entrada si la encuentra y está presente, o NULL si no existe.
@@ -412,9 +418,12 @@ t_entrada_cache* buscar_en_cache(int nro_pagina) {
     for (int i = 0; i < list_size(lista_cache); i++) {
         t_entrada_cache* entrada = list_get(lista_cache, i);
         if (entrada->presente && entrada->numero_pagina == nro_pagina) {
+            printf("Encontré la pagina %d en cache\n", nro_pagina);
+            printf("Contenido: %s\n", entrada->contenido);
             return entrada;
         }
     }
+    printf("No encontre la pagina %d en cache\n", nro_pagina);
     return NULL;  // No encontrado
 }
 
@@ -436,7 +445,7 @@ void actualizar_entrada_cache(t_entrada_cache* entrada_cache_aux){
         }
     }
     else{ // Hay lugares vacios 
-        list_replace_and_destroy_element(lista_cache, indice_reemplazo_cache, entrada_cache_aux, (void*)free);
+        list_replace_and_destroy_element(lista_cache, indice_reemplazo_cache, entrada_cache_aux, destruir_entrada_cache);
     }
 }
 
@@ -491,7 +500,7 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
                 enviar_paquete(paquete, socket_memoria);
             }
 
-            list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void*)free);
+            list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, destruir_entrada_cache);
             avanzar_puntero();  // Mover a la próxima posición
             break;
         } 
@@ -518,7 +527,7 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
             t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
 
             if (!actual->bit_uso && !actual->bit_modificado) {
-                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void*)free);
+                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, destruir_entrada_cache);
                 avanzar_puntero();
                 reemplazo_realizado = true;
                 return;
@@ -539,7 +548,7 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 enviar_paquete(paquete, socket_memoria);
 
-                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void*)free);
+                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, destruir_entrada_cache);
                 avanzar_puntero();
                 reemplazo_realizado = true;
                 return;

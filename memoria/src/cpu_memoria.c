@@ -194,42 +194,32 @@ void handle_escribir_memoria(int socket){
 
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
+    void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+
     t_buffer* buffer_rta = crear_buffer();
+    cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS) {
-        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
-    } else {
-        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
-        char* contenido = malloc(tam_pagina());
-        memcpy(contenido, base_memoria, tam_pagina());
-        cargar_string_al_buffer(buffer_rta, contenido);
-        log_info(memoria_logger, "No se encontraron instrucciones para el PID %s", (char*)base_memoria);
-    }
-
-    
     t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
 }
 
 void handle_escribir_pagina_completa(int socket) {
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer);
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
     int size = strlen(contenido) + 1;
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || size > tam_pagina()) {
-        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente o tamaño inválido");
-    } else {
-        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
-        memcpy(base_memoria, contenido, size);
-        cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
-    }
+
+    void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+    memcpy(base_memoria, contenido, size);
+    cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
+    
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
     free(contenido);

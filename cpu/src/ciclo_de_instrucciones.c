@@ -134,7 +134,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
             if(cache_habilitada()) {
                 printf("antes de cargar contenido\n");
-                cargar_contenido_cache(cpu_logger, atoi(direccion), WRITE, direccion); // Carga el contenido de la cache   
+                cargar_contenido_cache(cpu_logger, atoi(direccion), WRITE, datos); // Carga el contenido de la cache   
                 printf("despues de cargar contenido\n");
 
                 // Escribir en la cache
