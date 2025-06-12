@@ -50,13 +50,16 @@ void* handle_connection(void* arg) {
 }
 
 
-
 void aplicar_retardo_memoria(operacion){
-    int retardo = retardo_memoria();
-
+    // Multiplico por 1000 para convertir milisegundos a microsegundos. usleep() recibe microsegundos.
+    int retardo = retardo_memoria() * 1000;
+    
     if(operacion == CPU_M_ACCESO_TABLA_PAGINAS){
-        retardo = retardo_memoria() * cantidad_niveles();
+        retardo = retardo_memoria() * cantidad_niveles() * 1000;
     }
 
     usleep(retardo);
+
+    float retardo_segundos = (float) retardo_memoria() / 1000;
+    log_debug(memoria_logger, "Se aplicó retardo de memoria de %d milisegundos, o %f segundos", retardo_memoria(), retardo_segundos);
 }
