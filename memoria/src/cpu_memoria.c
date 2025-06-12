@@ -143,8 +143,16 @@ void handle_acceso_tabla_paginas(int socket){
     }
     eliminar_buffer(buffer_recibido);
 
+    // Log del PID y camino recibido (en una sola línea)
     int nroMarco = obtener_numero_marco(pid, camino_tabla_paginas);
-    
+
+    // Log del resultado
+    if (nroMarco == -1) {
+        log_warning(memoria_logger, "[ACCESO TABLA] PID: %d, Marco NO encontrado para camino dado", pid);
+    } else {
+        log_info(memoria_logger, "[ACCESO TABLA] PID: %d, Marco encontrado: %d", pid, nroMarco);
+    }
+
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, nroMarco);
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer); 
@@ -155,17 +163,15 @@ void handle_acceso_tabla_paginas(int socket){
 
 void handle_leer_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);   
-    int offset = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     int size = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
+    if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
-        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
-
+        void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
         cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
     }
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
@@ -174,19 +180,18 @@ void handle_leer_memoria(int socket){
 
 void handle_escribir_memoria(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);   
-    int offset = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
-    int size = strlen(datos) + 1; 
+    int size = strlen(datos) + 1;
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || offset < 0 || offset + size > tam_pagina()) {
+    if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
     } else {
-        void* base_memoria = MEMORIA_USUARIO + (nro_frame * tam_pagina()) + offset;
-        memcpy(base_memoria, datos, size); 
+        void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+        memcpy(base_memoria, datos, size);
         cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
     }
 
@@ -197,40 +202,54 @@ void handle_escribir_memoria(int socket){
 
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
-    t_buffer* buffer_rta = crear_buffer();
+    void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS) {
-        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente");
-    } else {
-        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
-        cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
-    }
+    // Log: dirección física y contenido como string
+    log_info(memoria_logger, "[LEER PAGINA] Dirección física: %d", direccion_fisica);
+    log_info(memoria_logger, "[LEER PAGINA] Contenido (string): '%s'", (char*)base_memoria);
+
+    // Log: contenido como bytes hexadecimales
+    printf("[LEER PAGINA] Bytes: ");
+    for (int i = 0; i < tam_pagina(); i++)
+        printf("%02X ", ((unsigned char*)base_memoria)[i]);
+    printf("\n");
+
+    t_buffer* buffer_rta = crear_buffer();
+    cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
+
     t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
 }
 
 void handle_escribir_pagina_completa(int socket) {
     t_buffer* buffer = recibir_buffer(socket);
-    int nro_frame = extraer_int_del_buffer(buffer);
+    int direccion_fisica = extraer_int_del_buffer(buffer);
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
     int size = strlen(contenido) + 1;
 
-    if (nro_frame < 0 || nro_frame >= CANTIDAD_MARCOS || size > tam_pagina()) {
-        cargar_string_al_buffer(buffer_rta, "ERROR: Página no presente o tamaño inválido");
-    } else {
-        void* base_memoria = MEMORIA_USUARIO + nro_frame * tam_pagina();
-        memcpy(base_memoria, contenido, size);
-        cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
-    }
+    // Log: dirección física y contenido a escribir
+    log_info(memoria_logger, "[ESCRIBIR PAGINA] Dirección física: %d", direccion_fisica);
+    log_info(memoria_logger, "[ESCRIBIR PAGINA] Contenido a escribir: '%s'", contenido);
+
+    void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+    memcpy(base_memoria, contenido, size);
+
+    // Log: contenido escrito como bytes hexadecimales
+    printf("[ESCRIBIR PAGINA] Bytes escritos: ");
+    for (int i = 0; i < tam_pagina(); i++)
+        printf("%02X ", ((unsigned char*)base_memoria)[i]);
+    printf("\n");
+
+    cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
+    
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
     free(contenido);
     eliminar_buffer(buffer);
 }
-

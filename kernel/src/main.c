@@ -1,4 +1,5 @@
 #include "../include/kernel.h"
+#include "../include/syscalls.h"
 
 int main(int argc, char* argv[]) {
 
@@ -41,7 +42,7 @@ int main(int argc, char* argv[]) {
 
     // Validar que se haya iniciado Kernel con los parámetros iniciales
     char* nombre_archivo;
-    char* size;
+    int size;
 
     if (argc < 3) {
         fprintf(stderr, "Uso: %s [nombre_archivo] - %s [size]\n", argv[0], argv[1]);

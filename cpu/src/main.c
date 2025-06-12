@@ -14,9 +14,12 @@ int main(int argc, char* argv[]) {
     }
 
     char* cpu_id = argv[1];
-    
+     
     inicializar_configCPU();
     t_log* logger = inicializar_logger(cpu_id);
+    if(cache_habilitada()) {
+        inicializar_cache();
+    }
 	iniciar_TLB();
     conexiones(cpu_id, logger);
     cerrar_cpu(logger);

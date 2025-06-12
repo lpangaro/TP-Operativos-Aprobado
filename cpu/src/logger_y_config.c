@@ -24,8 +24,8 @@ int entradas_tlb() {
 char* reemplazo_tlb() {
     return config_get_string_value(cpu_config, "REEMPLAZO_TLB");
 }
-char* entradas_cache() {
-    return config_get_string_value(cpu_config, "ENTRADAS_CACHE");
+int entradas_cache() {
+    return config_get_int_value(cpu_config, "ENTRADAS_CACHE");
 }
 char* reemplazo_cache() {
     return config_get_string_value(cpu_config, "REEMPLAZO_CACHE");
