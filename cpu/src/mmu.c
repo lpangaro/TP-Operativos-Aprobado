@@ -405,7 +405,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
         
     }
     
-    actualizar_entrada_cache(entrada_cache);
+    //sactualizar_entrada_cache(entrada_cache);
 }
 
 

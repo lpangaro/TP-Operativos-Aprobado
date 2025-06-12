@@ -143,8 +143,16 @@ void handle_acceso_tabla_paginas(int socket){
     }
     eliminar_buffer(buffer_recibido);
 
+    // Log del PID y camino recibido (en una sola línea)
     int nroMarco = obtener_numero_marco(pid, camino_tabla_paginas);
-    
+
+    // Log del resultado
+    if (nroMarco == -1) {
+        log_warning(memoria_logger, "[ACCESO TABLA] PID: %d, Marco NO encontrado para camino dado", pid);
+    } else {
+        log_info(memoria_logger, "[ACCESO TABLA] PID: %d, Marco encontrado: %d", pid, nroMarco);
+    }
+
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, nroMarco);
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer); 

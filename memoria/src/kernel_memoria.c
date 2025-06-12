@@ -151,21 +151,40 @@ void handle_memory_dump(int socket){
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
-    log_info(memoria_logger, "Memory dump generado para PID %d ", pid);
+    log_info(memoria_logger, "Memory dump solicitado para PID %d", pid);
 
     // Buscar info del proceso en el diccionario global
     char* pid_key = string_itoa(pid);
     t_info_p* info = dictionary_get(procesos, pid_key);
     free(pid_key);
 
+    if (info == NULL) {
+        log_error(memoria_logger, "No se pudo hacer dump: Proceso PID %d no encontrado.", pid);
+        // Enviar respuesta de error al Kernel
+        t_buffer* buffer_out = crear_buffer();
+        cargar_string_al_buffer(buffer_out, "DUMP_ERROR");
+        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
+        enviar_paquete(paquete, socket);
+        return;
+    }
+
     // Crear archivo dump con timestamp legible
     char* timestamp = temporal_get_string_time("%H:%M:%S:%MS");
     char* filename = string_from_format("%s%d-%s.dmp", dump_path(), pid, timestamp);
 
     FILE* dump = fopen(filename, "wb");
+    if (!dump) {
+        log_error(memoria_logger, "No se pudo crear el archivo dump para PID %d.", pid);
+        free(filename);
+        free(timestamp);
+        t_buffer* buffer_out = crear_buffer();
+        cargar_string_al_buffer(buffer_out, "DUMP_ERROR");
+        t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
+        enviar_paquete(paquete, socket);
+        return;
+    }
     free(filename);
     free(timestamp);
-
 
     int paginas = info->tamanio / tam_pagina();
     int* camino = malloc(sizeof(int) * cantidad_niveles());
@@ -189,13 +208,14 @@ void handle_memory_dump(int socket){
     free(camino);
     fclose(dump);
 
+    log_info(memoria_logger, "Memory dump generado para PID %d", pid);
+
     // Enviar confirmación a Kernel
     t_buffer* buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, "DUMP_OK");
     t_paquete* paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
     enviar_paquete(paquete, socket);
 }
-
 
 // TODO planificador mediano plazo
 void handle_suspender_proceso(int socket){
