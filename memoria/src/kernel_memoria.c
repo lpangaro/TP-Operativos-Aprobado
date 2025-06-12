@@ -88,8 +88,6 @@ void handle_init_proceso(int socket)
 
         // 3 - Carga instrucciones a memoria
         leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
-        // PENDING Corresponde retardo de memoria acá cuando lee las instrucciones?
-        //sleep(retardo_memoria());
 
         // 4 - Mapea y asigna frames a las páginas del proceso
         int paginas = tamanio / tam_pagina();

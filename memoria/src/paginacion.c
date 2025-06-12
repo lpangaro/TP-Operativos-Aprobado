@@ -189,10 +189,7 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
  *         -1       Si no está la página en el camino correspondiente.
  */
 int obtener_numero_marco(int pid, int *camino_tabla_paginas)
-{
-    // 0. Retardo de memoria
-    usleep(retardo_memoria());
-    
+{    
     TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, string_itoa(pid));
 
     if (raiz == NULL){

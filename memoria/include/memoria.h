@@ -34,8 +34,9 @@ void inicializar_config();
 void inicializar_logger();
 
 void* handle_connection(void* arg);
-char* puerto_escucha();
+void aplicar_retardo_memoria(int operacion);
 
+char* puerto_escucha();
 int tam_memoria(void);
 int tam_pagina(void);
 int entradas_por_tabla(void);
@@ -46,6 +47,8 @@ int retardo_swap(void);
 char* log_level(void);           
 char* dump_path(void);
 char* path_instrucciones(void);
+
+
 
 // Gestión de CPU
 
@@ -59,7 +62,6 @@ void handle_leer_pagina_completa(int socket);
 void handle_escribir_pagina_completa(int socket);
 
 extern t_dictionary* procesos; 
-
 
 
 

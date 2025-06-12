@@ -8,4 +8,6 @@
 void cargar_bytes_al_buffer(t_buffer* buffer, void* origen, int cantidad);
 void extraer_bytes_del_buffer(t_buffer* buffer, void* destino, int cantidad);
 
+
+
 #endif

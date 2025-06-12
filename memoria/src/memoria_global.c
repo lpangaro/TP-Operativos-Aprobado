@@ -11,6 +11,9 @@ void* handle_connection(void* arg) {
 
     int operacion = recibir_operacion(client_socket);
 
+    // Según el código de operación, se aplica el retardo de memoria correspondiente
+    aplicar_retardo_memoria(operacion);
+
     // Si el que se conectó es Kernel --> Conexión efímera
     if (operacion >= K_M_HANDSHAKE && operacion <= K_M_MEMORY_DUMP) { 
 
@@ -44,4 +47,16 @@ void* handle_connection(void* arg) {
     }
 
     return NULL;
+}
+
+
+
+void aplicar_retardo_memoria(operacion){
+    int retardo = retardo_memoria();
+
+    if(operacion == CPU_M_ACCESO_TABLA_PAGINAS){
+        retardo = retardo_memoria() * cantidad_niveles();
+    }
+
+    usleep(retardo);
 }
