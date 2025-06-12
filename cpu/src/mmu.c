@@ -396,10 +396,12 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
         log_debug(cpu_logger, "Contenido leido desde cache %s", entrada_cache -> contenido); // Imprimir el contenido de la página
     } 
     else if (operacion == WRITE) {
-        entrada_cache -> bit_modificado = true;
-        log_debug(cpu_logger, "origen: %s \n", origen);
-        memcpy(entrada_cache -> contenido, origen , tam_pagina); 
-        //log_debug(cpu_logger, "Contenido escrito en cache: %s \n", entrada_cache -> contenido);
+        if (entrada_cache->contenido != NULL) {
+            free(entrada_cache->contenido);
+        }
+        entrada_cache->contenido = malloc(tam_pagina);
+        memset(entrada_cache->contenido, 0, tam_pagina); // Opcional, para limpiar
+        memcpy(entrada_cache->contenido, origen, strlen(origen) + 1); // Copia solo el string
         
     }
     
