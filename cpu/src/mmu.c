@@ -249,7 +249,6 @@ int buscar_marco_en_memoria(int vec[], t_log* cpu_logger, int nro_pagina) { //MM
     int marco;
     t_buffer* buffer_peticion = crear_buffer();
     cargar_int_al_buffer(buffer_peticion, pid);
-    cargar_int_al_buffer(buffer_peticion, nro_pagina);
 
     for(int j=0 ; j<cantidad_niveles ; j++){
         cargar_int_al_buffer(buffer_peticion, vec[j]); //indices de tabla de paginas
@@ -405,7 +404,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
         
     }
     
-    //sactualizar_entrada_cache(entrada_cache);
+    //actualizar_entrada_cache(entrada_cache);
 }
 
 
