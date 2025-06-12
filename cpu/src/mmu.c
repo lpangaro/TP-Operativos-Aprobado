@@ -405,7 +405,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
         
     }
     
-    //actualizar_entrada_cache(entrada_cache);
+    actualizar_entrada_cache(entrada_cache);
 }
 
 
@@ -438,17 +438,23 @@ t_entrada_cache* buscar_en_cache(int nro_pagina) {
 void actualizar_entrada_cache(t_entrada_cache* entrada_cache_aux){
 
     int indice_reemplazo_cache = encontrar_vacio(); // quizas no es necesario, probar de sacarlo, los algoritmos de clock y clock-m por como esta inicializada la lista funcionarian sin esto
+    printf("Indice de reemplazo cache: %d\n", indice_reemplazo_cache);
     if(indice_reemplazo_cache == ESTA_LLENA){ //Siendo -1 que no hay lugares vacios
         if(strcmp(reemplazo_cache(), "CLOCK") == 0){ // aca los llamamos SOLO si la lista esta llena 
+            printf("Estare rompiendo yo? ya lo veremos: 3\n");
             reemplazar_cache_CLOCK(entrada_cache_aux);
+            printf("Reemplazando con CLOCK\n");
         }
         else if(strcmp(reemplazo_cache(), "CLOCK-M") == 0){
             reemplazar_cache_CLOCK_M(entrada_cache_aux);
+            printf("Reemplazando con CLOCK-M\n");
         }
     }
     else{ // Hay lugares vacios 
+        printf("Estare rompiendo yo? ya lo veremos: 1\n");
         list_replace_and_destroy_element(lista_cache, indice_reemplazo_cache, entrada_cache_aux, destruir_entrada_cache);
     }
+    printf("Pase 1\n");
 }
 
 /**
@@ -491,14 +497,16 @@ void avanzar_puntero() {
 void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
     while (true) {
         t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
-
+        printf("abracadabra lady gaga la gordita\n");
         if (!actual->bit_uso) {
              if (actual->bit_modificado) {
+                printf("La pagina %d esta modificada, la escribo en memoria\n", actual->numero_pagina);
                 //TODO: mandar a memoria
                 t_buffer* buffer_escritura = crear_buffer();
                 cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
+                
                 enviar_paquete(paquete, socket_memoria);
             }
 
@@ -507,9 +515,11 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
             break;
         } 
         else {
+            printf("La pagina %d tiene bit de uso en 1, lo pongo en 0 y avanzo el puntero\n", actual->numero_pagina);
             actual->bit_uso = false;
             avanzar_puntero();
         }
+        printf("Avanzando puntero a la siguiente entrada de cache\n");
     }
 }
 
@@ -522,10 +532,13 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
 void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
     int entradas = entradas_cache();
     bool reemplazo_realizado = false;
+    printf("Reemplazando con CLOCK-M\n");
 
     while (!reemplazo_realizado) {
+        printf("Reemplazando con CLOCK-M\n");
         // (U=0, M=0)
         for (int i = 0; i < entradas; i++) {
+            printf("Revisando entrada %d\n", clock_pointer);
             t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
 
             if (!actual->bit_uso && !actual->bit_modificado) {

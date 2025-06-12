@@ -199,6 +199,16 @@ void handle_leer_pagina_completa(int socket){
 
     void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
 
+    // Log: dirección física y contenido como string
+    log_info(memoria_logger, "[LEER PAGINA] Dirección física: %d", direccion_fisica);
+    log_info(memoria_logger, "[LEER PAGINA] Contenido (string): '%s'", (char*)base_memoria);
+
+    // Log: contenido como bytes hexadecimales
+    printf("[LEER PAGINA] Bytes: ");
+    for (int i = 0; i < tam_pagina(); i++)
+        printf("%02X ", ((unsigned char*)base_memoria)[i]);
+    printf("\n");
+
     t_buffer* buffer_rta = crear_buffer();
     cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
 
@@ -215,9 +225,19 @@ void handle_escribir_pagina_completa(int socket) {
     t_buffer* buffer_rta = crear_buffer();
     int size = strlen(contenido) + 1;
 
+    // Log: dirección física y contenido a escribir
+    log_info(memoria_logger, "[ESCRIBIR PAGINA] Dirección física: %d", direccion_fisica);
+    log_info(memoria_logger, "[ESCRIBIR PAGINA] Contenido a escribir: '%s'", contenido);
 
     void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
     memcpy(base_memoria, contenido, size);
+
+    // Log: contenido escrito como bytes hexadecimales
+    printf("[ESCRIBIR PAGINA] Bytes escritos: ");
+    for (int i = 0; i < tam_pagina(); i++)
+        printf("%02X ", ((unsigned char*)base_memoria)[i]);
+    printf("\n");
+
     cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
     
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
