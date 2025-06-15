@@ -53,8 +53,8 @@ void actualizar_entrada_cache(t_entrada_cache* entrada_cache_aux, t_log* logger)
 int encontrar_vacio(void);
 
 void avanzar_puntero(void);
-void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada);
-void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada);
+void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada , t_log* logger);
+void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada , t_log* logger);
 
 #define ESTA_LLENA -1
 #endif

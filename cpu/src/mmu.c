@@ -308,7 +308,7 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
     t_buffer* buffer_peticion = crear_buffer();
 
     cargar_int_al_buffer(buffer_peticion, pid);
-    cargar_int_al_buffer(buffer_peticion, marco);
+    cargar_int_al_buffer(buffer_peticion, marco*tam_pagina); // Enviar dirección física
 
     t_paquete* paquete = crear_paquete(CPU_M_LEER_PAGINA_COMPLETA, buffer_peticion);
     enviar_paquete(paquete, socket_memoria);
@@ -445,14 +445,13 @@ t_entrada_cache* buscar_en_cache(int nro_pagina) {
 void actualizar_entrada_cache(t_entrada_cache* entrada_cache_aux, t_log* logger){
 
     int indice_reemplazo_cache = encontrar_vacio(); // quizas no es necesario, probar de sacarlo, los algoritmos de clock y clock-m por como esta inicializada la lista funcionarian sin esto
-    if(indice_reemplazo_cache == ESTA_LLENA){ //Siendo -1 que no hay lugares vacios
-        log_info(logger, "PID: %d - Memory Update - Pagina %d - Frame: %d", pid, entrada_cache_aux->numero_pagina, entrada_cache_aux->marco);
+    if(indice_reemplazo_cache == ESTA_LLENA){ //Siendo -1 que no hay lugares vacio
         
         if(strcmp(reemplazo_cache(), "CLOCK") == 0){ // aca los llamamos SOLO si la lista esta llena 
-            reemplazar_cache_CLOCK(entrada_cache_aux);
+            reemplazar_cache_CLOCK(entrada_cache_aux, logger);
         }
         else if(strcmp(reemplazo_cache(), "CLOCK-M") == 0){
-            reemplazar_cache_CLOCK_M(entrada_cache_aux);
+            reemplazar_cache_CLOCK_M(entrada_cache_aux, logger);
         }
     }
     else{ // Hay lugares vacios 
@@ -497,11 +496,15 @@ void avanzar_puntero() {
 * @param  nueva_entrada Nueva entrada de caché a insertar.
 * @return Ninguno
 */
-void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
+void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada , t_log* logger) {
     while (true) {
         t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
+
+
         if (!actual->bit_uso) {
              if (actual->bit_modificado) {
+                log_info(logger, "PID: %d - Memory Update - Pagina %d - Frame: %d", pid, actual->numero_pagina, actual->marco);
+                
                 t_buffer* buffer_escritura = crear_buffer();
                 int direccion_fisica = (actual->marco) * tam_pagina;
 
@@ -529,7 +532,7 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
 * @param  nueva_entrada Nueva entrada de caché a insertar.
 * @return Ninguno
 */
-void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
+void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada , t_log* logger) {
     int entradas = entradas_cache();
     bool reemplazo_realizado = false;
 
