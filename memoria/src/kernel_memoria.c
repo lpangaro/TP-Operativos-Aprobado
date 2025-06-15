@@ -228,11 +228,6 @@ void handle_memory_dump(int socket){
     free(camino);
     fclose(dump);
 
-    // Loguear métrica - PENDING CONSULTAR si esto corresponde aca
-
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE MEMORY DUMP");
-    actualizar_metrica(pid, bajadasSWAP, 1);
-
     // Log obligatorio
     log_memory_dump(pid);
 
