@@ -55,10 +55,9 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
 
 void handle_handshake_cpu(int socket) {
-
-    
     t_buffer* b_hand = recibir_buffer(socket);
     int hand = extraer_int_del_buffer(b_hand);
+
     if (hand == RESULT_OK) {
 
         t_buffer* bufferEntrega = crear_buffer();
@@ -69,9 +68,6 @@ void handle_handshake_cpu(int socket) {
         t_paquete* paquete = crear_paquete(M_CPU_HANDSHAKE, bufferEntrega);   
         enviar_paquete(paquete,socket);
     }
-    
-
-
 }
 
 
@@ -118,6 +114,10 @@ void handle_solicitar_instruccion(int socket_cpu) {
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, socket_cpu);
     eliminar_buffer(buffer);
+
+    // 4. Actualizar métricas
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SOLICITAR INSTRUCCION");
+    actualizar_metrica(pid, instrSolicitadas, 1);
 }
 
 
@@ -153,6 +153,10 @@ void handle_acceso_tabla_paginas(int socket){
         log_info(memoria_logger, "[ACCESO TABLA] PID: %d, Marco encontrado: %d", pid, nroMarco);
     }
 
+    // Actualizar métricas
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE ACCESO A TABLA DE PAGINAS");
+    actualizar_metrica(pid, accesoTP, cantidad_niveles());
+
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, nroMarco);
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer); 
@@ -161,10 +165,13 @@ void handle_acceso_tabla_paginas(int socket){
     free(camino_tabla_paginas);
 }
 
+
 void handle_leer_memoria(int socket){
+
     t_buffer* buffer = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer);
     int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
-    int size = extraer_int_del_buffer(buffer);
+    int size = extraer_int_del_buffer(buffer); // cantidad de bytes a leer
     eliminar_buffer(buffer);
 
     t_buffer* buffer_rta = crear_buffer();
@@ -174,11 +181,19 @@ void handle_leer_memoria(int socket){
         void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
         cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
     }
+
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
     enviar_paquete(paquete, socket);
+
+    // Actualizar métricas
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE LEER MEMORIA");
+    actualizar_metrica(pid, lecturas, 1);
 }
 
+
+
 void handle_escribir_memoria(int socket){
+
     t_buffer* buffer = recibir_buffer(socket);
     int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     char* datos = extraer_string_del_buffer(buffer);
@@ -198,10 +213,18 @@ void handle_escribir_memoria(int socket){
     t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
     enviar_paquete(paquete, socket);
     free(datos);
+
+    // Actualizar métricas
+    int pid = 0; // PENDING CPU tiene que enviar pid cuando quiere leer memoria
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE ESCRIBIR MEMORIA, falta que mande el pid");
+    actualizar_metrica(pid, escrituras, 1);
 }
+
+
 
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer);
     int direccion_fisica = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
@@ -222,6 +245,10 @@ void handle_leer_pagina_completa(int socket){
 
     t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
+
+    // Actualizar métricas
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE LEER PAGINA COMPLETA");
+    actualizar_metrica(pid, lecturas, 1);
 }
 
 void handle_escribir_pagina_completa(int socket) {
@@ -230,7 +257,6 @@ void handle_escribir_pagina_completa(int socket) {
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
-    // t_buffer* buffer_rta = crear_buffer();
     int size = strlen(contenido) + 1;
 
     // Log: dirección física y contenido a escribir
@@ -246,10 +272,4 @@ void handle_escribir_pagina_completa(int socket) {
         printf("%02X ", ((unsigned char*)base_memoria)[i]);
     printf("\n");
 
-    // cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
-    
-    // t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
-    // enviar_paquete(paquete, socket);
-    //free(contenido);
-    //eliminar_buffer(buffer);
 }

@@ -99,9 +99,10 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             else {
                 direccion_fisica = traducir_dir_logica(atoi(direccion_logica), cpu_logger); //Traduce dirección lógica a física
                 t_buffer* buffer_rta = crear_buffer();
+                cargar_int_al_buffer(buffer_rta, pid); // pid
                 cargar_int_al_buffer(buffer_rta, direccion_fisica);      // número de marco
-            
                 cargar_int_al_buffer(buffer_rta, tamanio);       // cantidad de bytes a leer
+
                 t_paquete* paquete = crear_paquete(CPU_M_LEER_MEMORIA, buffer_rta);
                 enviar_paquete(paquete, socket_memoria);
     

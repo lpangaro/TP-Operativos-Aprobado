@@ -14,11 +14,31 @@ void log_creacion_proceso(int size){
 }
 
 
-//Destrucción de Proceso
-void log_destruccion_proceso(t_metricas metricas){
-    log_info(memoria_logger, "## PID: <PID> - Proceso Destruido - Métricas - Acc.T.Pag: %s; Inst.Sol.: %s; SWAP: %s; Mem.Prin.: %s; Lec.Mem.: %s; Esc.Mem.: %s",
-    metricas.accesoTP, metricas.instruccionSolicitada, metricas.SWAP, metricas.memoriaPrincipal, metricas.lecturaMemoria, metricas.escrituraMemoria);
+
+/**
+ * El módulo memoria llevará un listado de métricas de cada proceso
+ * a fin de poder dar seguimiento a la cantidad de operaciones
+ * realizadas por cada proceso en la memoria. Se hace uso del struct t_metricas.
+ * 
+ * @param accesosTP Cantidad de accesos a Tablas de Páginas
+ * @param instrSolicitadas Cantidad de Instrucciones solicitadas
+ * @param bajadasSWAP Cantidad de bajadas a SWAP
+ * @param subidasMP Cantidad de subidas a Memoria Principal o al espacio contiguo de memoria
+ * @param lecturas Cantidad de Lecturas de memoria
+ * @param escrituras Cantidad de Escrituras de memoria
+*/
+void log_destruccion_proceso(int pid, t_metricas* metricas){
+    log_info(memoria_logger, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
+    pid,
+    metricas->accesosTP,
+    metricas->instrSolicitadas,
+    metricas->bajadasSWAP,
+    metricas->subidasMP,
+    metricas->lecturas,
+    metricas->escrituras);
 }
+
+
 
 
 //Obtener instrucción

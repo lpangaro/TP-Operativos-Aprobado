@@ -307,6 +307,7 @@ bool cache_habilitada() {
 char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
     t_buffer* buffer_peticion = crear_buffer();
 
+    cargar_int_al_buffer(buffer_peticion, pid);
     cargar_int_al_buffer(buffer_peticion, marco);
 
     t_paquete* paquete = crear_paquete(CPU_M_LEER_PAGINA_COMPLETA, buffer_peticion);
