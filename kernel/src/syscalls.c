@@ -6,7 +6,9 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
 
     t_pcb* pcb = crear_pcb(archivo, tamanio);
     
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
+    if(pid != 0) {
+        log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
+    }
     
     if (socket_memoria == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
