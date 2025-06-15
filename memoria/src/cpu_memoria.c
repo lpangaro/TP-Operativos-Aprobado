@@ -230,7 +230,7 @@ void handle_escribir_pagina_completa(int socket) {
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
-    t_buffer* buffer_rta = crear_buffer();
+    // t_buffer* buffer_rta = crear_buffer();
     int size = strlen(contenido) + 1;
 
     // Log: dirección física y contenido a escribir
@@ -246,10 +246,10 @@ void handle_escribir_pagina_completa(int socket) {
         printf("%02X ", ((unsigned char*)base_memoria)[i]);
     printf("\n");
 
-    cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
+    // cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
     
-    t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
-    enviar_paquete(paquete, socket);
-    free(contenido);
-    eliminar_buffer(buffer);
+    // t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
+    // enviar_paquete(paquete, socket);
+    //free(contenido);
+    //eliminar_buffer(buffer);
 }

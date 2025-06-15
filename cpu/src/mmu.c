@@ -1,5 +1,5 @@
 #include "mmu.h"
-
+#include <stdbool.h>
 void destruir_entrada_cache(t_entrada_cache* entrada) {
     if (entrada->contenido != NULL) free(entrada->contenido);
     free(entrada);
@@ -22,6 +22,7 @@ void iniciar_TLB(void){
             perror("No se pudo reservar memoria para la TLB");
             exit(EXIT_FAILURE);
         } 
+        registro_tlb->pid = -1;
         registro_tlb->numero_pagina = -1;
         registro_tlb->marco = -1;
         registro_tlb->time_creado = time(NULL);
@@ -41,7 +42,7 @@ t_entrada_TLB* buscar_en_TLB(int numero_pagina){
     t_entrada_TLB* registro_tlb;
     for(int i = 0; i < list_size(lista_tlb); i++){
         registro_tlb = list_get(lista_tlb, i);
-        if(registro_tlb->numero_pagina == numero_pagina)
+        if(registro_tlb->numero_pagina == numero_pagina && registro_tlb->pid == pid)
             return registro_tlb;
     }
     return NULL; // No se encontro la pagina en la t_entrada_TLB
@@ -62,15 +63,13 @@ int traducir_dir_logica(int direccion_logica, t_log* logger) {
     desplazamiento = direccion_logica % tam_pagina;
 
     int vec[cantidad_niveles];
-    for (int X = 1; X <= cantidad_niveles; X++) {
-        int divisor = (int)pow(entradas_tabla, cantidad_niveles - X); //indices de tabla de paginas
-        vec[X-1] = (nro_pagina / divisor) % entradas_tabla;
-    }
+    calcular_indices_tablas(nro_pagina, vec);
 
-    log_info(logger, "Direccion logica: %d", direccion_logica);
-    log_info(logger, "Numero de pagina: %d | Desplazamiento: %d", nro_pagina, desplazamiento);
+    log_debug(logger, "Direccion logica: %d", direccion_logica);
+    log_debug(logger, "Numero de pagina: %d | Desplazamiento: %d", nro_pagina, desplazamiento);
 
-    int marco = obtener_marco(nro_pagina, vec); //obtiene el marco, ya sea desde la tlb o desde memoria
+    int marco = obtener_marco(nro_pagina, vec, logger); //obtiene el marco, ya sea desde la tlb o desde memoria
+
     direccion_fisica = marco * tam_pagina + desplazamiento;
 
     return direccion_fisica;
@@ -83,32 +82,28 @@ int traducir_dir_logica(int direccion_logica, t_log* logger) {
 * @param  vec Vector de índices de tablas de páginas.
 * @return Número de marco correspondiente.
 */
-int obtener_marco (int nro_pagina, int vec[]) {
+int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
     t_entrada_TLB* entrada_tlb_aux = buscar_en_TLB(nro_pagina);
     int marco;
 
     if(entrada_tlb_aux != NULL){ //Existe la pagina en t_entrada_TLB
-        printf("TLB HIT\n");
+        log_info(cpu_logger, "PID: %d - TLB HIT - Pagina: %d", pid, nro_pagina);
         entrada_tlb_aux->time_usado = time(NULL);
-
+        
         marco = entrada_tlb_aux->marco;
     }
     else { //No esta en la t_entrada_TLB
-        printf("TLB MISS\n");
+        log_info(cpu_logger, "PID: %d - TLB MISS - Pagina: %d", pid, nro_pagina);
         entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
-        printf("antes de buscar el marco en memoria\n");
         marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
-        printf("Despues de buscar el marco en memoria\n");
-        printf("marco obtenido: %d\n", marco);
         
         entrada_tlb_aux->marco = marco;
         entrada_tlb_aux->numero_pagina = nro_pagina;
         entrada_tlb_aux->time_creado = time(NULL);
         entrada_tlb_aux->time_usado =time(NULL);
         actualizar_TLB(entrada_tlb_aux);    
-        printf("Despues de Actualizar TLB\n");
     }
-    printf("marco obtenido: %d\n", marco);
+    log_info(cpu_logger, "PID: %d - OBTENER MARCO - Pagina: %d - Marco: %d", pid, nro_pagina, marco);
     return marco;
 }
 
@@ -119,7 +114,9 @@ int obtener_marco (int nro_pagina, int vec[]) {
 * @return Ninguno
 */
 void actualizar_TLB(t_entrada_TLB* registro_tlb_nuevo){
+    registro_tlb_nuevo->pid = pid;
     registro_tlb_nuevo->time_usado = time(NULL);
+
 
     int indice = existe_entrada_con_marco(registro_tlb_nuevo);
     if(indice != -1){
@@ -139,9 +136,7 @@ void actualizar_TLB(t_entrada_TLB* registro_tlb_nuevo){
             }
         }
         else{ // Hay lugares vacios 
-            printf("Estare rompiendo yo? ya lo veremos: 2\n");
             list_replace_and_destroy_element(lista_tlb, indice, registro_tlb_nuevo, (void*)free);
-            printf("Pase 2\n");
         }
     }
 }
@@ -224,12 +219,11 @@ int verificar_reemplazo_TLB(void){
 * @return Índice de la entrada encontrada o -1 si no existe.
 */
 int existe_entrada_con_marco(t_entrada_TLB* registro_tlb_nuevo){
-    int i;
-    t_entrada_TLB * entrada_tlb_aux;
-    for(i = 0; i < list_size(lista_tlb); i++){
+    t_entrada_TLB* entrada_tlb_aux;
+    for(int i = 0; i < list_size(lista_tlb); i++){
         entrada_tlb_aux = list_get(lista_tlb, i);
 
-        if(entrada_tlb_aux->marco == registro_tlb_nuevo->marco)
+        if(entrada_tlb_aux->marco == registro_tlb_nuevo->marco && entrada_tlb_aux->pid == registro_tlb_nuevo->pid)
             return i;
     }
     return -1;
@@ -263,7 +257,7 @@ int buscar_marco_en_memoria(int vec[], t_log* cpu_logger, int nro_pagina) { //MM
         eliminar_buffer(buffer);
     } 
     else {
-        log_debug(cpu_logger, "Memoria me contestó otra cosa");
+        log_error(cpu_logger, "Memoria me contestó otra cosa");
         marco = -1; // Si no se pudo obtener el marco, retornar un valor de error
     }
     return marco;
@@ -281,6 +275,7 @@ void inicializar_cache() {
     lista_cache = list_create();
     for (int i = 0; i < entradas_cache(); i++) {
         t_entrada_cache* cache = malloc(sizeof(t_entrada_cache));
+        cache->pid = -1;
         cache->marco = -1;
         cache->numero_pagina = -1;
         cache->contenido = NULL;
@@ -310,7 +305,6 @@ bool cache_habilitada() {
 * @return Puntero al contenido recibido o NULL en caso de error.
 */
 char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
-    printf("OBTENIENDO CONTENIDO DESDE MEMORIA\n");
     t_buffer* buffer_peticion = crear_buffer();
 
     cargar_int_al_buffer(buffer_peticion, marco);
@@ -322,7 +316,6 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
         t_buffer* buffer = recibir_buffer(socket_memoria);
 
         char* contenido = extraer_string_del_buffer(buffer); 
-        printf("Contenido de la página %d recibido desde memoria: %s\n", nro_pagina, contenido);
         eliminar_buffer(buffer);
         return contenido;
     } 
@@ -332,6 +325,46 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
     return NULL; // Error al obtener la página
 }
 
+
+void calcular_indices_tablas(int nro_pagina, int vec[]) {
+    for (int X = 1; X <= cantidad_niveles; X++) {
+        int divisor = (int)pow(entradas_tabla, cantidad_niveles - X);
+        vec[X - 1] = (nro_pagina / divisor) % entradas_tabla;
+    }
+}
+
+t_entrada_cache* crear_entrada_cache(int marco, int nro_pagina, t_log* logger) {
+    t_entrada_cache* entrada = malloc(sizeof(t_entrada_cache));
+    entrada->marco = marco;
+    entrada->numero_pagina = nro_pagina;
+    entrada->pid = pid;
+    entrada->bit_uso = true;
+    entrada->bit_modificado = false;
+    entrada->presente = true;
+
+    entrada->contenido = obtener_contenido_memoria(marco, nro_pagina, logger);
+    if (entrada->contenido == NULL) {
+        log_error(logger, "No se pudo obtener el contenido de la página %d. Abortando operación de caché.", nro_pagina);
+        free(entrada);
+        return NULL;
+    }
+
+    return entrada;
+}
+
+void leer_en_cache(t_log* cpu_logger, t_entrada_cache* entrada_cache, int nro_pagina){
+    log_debug(cpu_logger, "Pagina %d - Leido en Cache: %s", nro_pagina, entrada_cache -> contenido); // Imprimir el contenido de la página
+}
+void escribir_en_cache(t_log* cpu_logger, t_entrada_cache* entrada_cache, int nro_pagina, char* contenido){ //No estoy escribiendo en cache cuando hago crear_entrada_cache y actualizar_cache
+    if (entrada_cache->contenido != NULL) {
+        free(entrada_cache->contenido);
+    }
+    entrada_cache->contenido = malloc(tam_pagina);
+    memset(entrada_cache->contenido, 0, tam_pagina); // Opcional, para limpiar
+    memcpy(entrada_cache->contenido, contenido, strlen(contenido) + 1); // Copia solo el string
+    log_debug(cpu_logger, "Pagina: %d - Escribí en Cache: %s", nro_pagina, contenido); // Imprimir el contenido de la página
+    
+}
 /**
 * @fn     void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operacion, char* origen)
 * @brief  Carga el contenido de una página en la caché, leyendo o escribiendo según la operación. Si la página está en caché, la utiliza directamente; si no, la carga desde memoria y la almacena en la caché. Permite operaciones de lectura y escritura.
@@ -341,70 +374,45 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
 * @param  origen Contenido a escribir en caso de WRITE.
 * @return Ninguno
 */
-void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operacion, char* origen) { 
+void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operacion, char* contenido) { 
     int nro_pagina = direccion_logica / tam_pagina;
     
-    printf("Antes de buscar en cache\n");
     t_entrada_cache* entrada_cache = buscar_en_cache(nro_pagina);
-    printf("Despus de buscar en cache\n");
     if (entrada_cache != NULL) { // HIT en cache
-        printf("HIT en CACHE\n");
-        entrada_cache->bit_uso = true; // Para CLOCK/CLOCK-M
-        log_info(cpu_logger,"Cache HIT: Leyendo contenido de la página %d desde la caché\n", nro_pagina);
-        
+        log_info(cpu_logger, "PID: %d - Cache Hit - Pagina %d", pid, nro_pagina);
+        entrada_cache->bit_uso = true; // Para CLOCK/CLOCK-M        
     }
     else { // MISS en CACHE
-        printf("MISS en CACHE\n");
+        log_info(cpu_logger, "PID: %d - Cache Miss - Pagina %d", pid, nro_pagina);
         int vec[cantidad_niveles];
-        for (int X = 1; X <= cantidad_niveles; X++) {
-            int divisor = (int)pow(entradas_tabla, cantidad_niveles - X);
-            vec[X-1] = (nro_pagina / divisor) % entradas_tabla;
-        }
-        printf("Antes de obtener marco\n");
-        int marco_obtenido = obtener_marco(nro_pagina, vec);
-        printf("El marco que me llego fue %d\n", marco_obtenido);
+        calcular_indices_tablas(nro_pagina, vec);
 
-        t_entrada_cache* nueva_entrada = malloc(sizeof(t_entrada_cache));
-        nueva_entrada->marco = marco_obtenido;
-        nueva_entrada->numero_pagina = nro_pagina;
-        nueva_entrada->bit_uso = true;
-        nueva_entrada->bit_modificado = false;
-        nueva_entrada->presente = true;
-        nueva_entrada->contenido = obtener_contenido_memoria(marco_obtenido, nro_pagina, cpu_logger);
-        if (nueva_entrada->contenido == NULL) {
-            log_error(cpu_logger, "No se pudo obtener el contenido de la página %d. Abortando operación de caché.", nro_pagina);
-            free(nueva_entrada);
+        int marco = obtener_marco(nro_pagina, vec, cpu_logger);
+        t_entrada_cache* nueva_entrada = crear_entrada_cache(marco, nro_pagina, cpu_logger);
+        if (nueva_entrada == NULL){
+            log_error(cpu_logger, "No se pudo agregar a la cache correctamente");
             return;
         }
-        
-        // Buscar un slot vacío en la caché
-        int indice_vacio = encontrar_vacio();
-        // Si no hay lugar, deberías reemplazar usando CLOCK/CLOCK-M
-        // (esto ya lo hace actualizar_entrada_cache)
-        if (indice_vacio == ESTA_LLENA) {            
-            actualizar_entrada_cache(nueva_entrada);
-        } 
-        else {            
-            list_replace_and_destroy_element(lista_cache, indice_vacio, nueva_entrada, destruir_entrada_cache);
-        }
-        entrada_cache = nueva_entrada;
-    }
-    printf("Despues de obtener marco y cargar en cache\n");
-    //Leer o escribir
-    if (operacion == READ) {
-        log_debug(cpu_logger, "Contenido leido desde cache %s", entrada_cache -> contenido); // Imprimir el contenido de la página
-    } 
-    else if (operacion == WRITE) {
-        if (entrada_cache->contenido != NULL) {
-            free(entrada_cache->contenido);
-        }
-        entrada_cache->contenido = malloc(tam_pagina);
-        memset(entrada_cache->contenido, 0, tam_pagina); // Opcional, para limpiar
-        memcpy(entrada_cache->contenido, origen, strlen(origen) + 1); // Copia solo el string
-        
+       
+        actualizar_entrada_cache(nueva_entrada, cpu_logger); //actualizar me libera la entrada
+        log_info(cpu_logger, "PID: %d - Cache Add - Pagina: %d", pid, nro_pagina);
+
+        //Actualizar_entrada_cache me libera nueva_entrada. Si es el caso de WRITE la voy a necesitar, asique la vuelvo a buscar en la cache
+        entrada_cache = buscar_en_cache(nro_pagina);
     }
     
-    //actualizar_entrada_cache(entrada_cache);
+    if (operacion == READ) {
+        leer_en_cache(cpu_logger, entrada_cache, nro_pagina);
+    }
+    else if (operacion == WRITE) {
+        if (entrada_cache == NULL) {
+            log_error(cpu_logger, "La entrada recién agregada no está en la caché.");
+            return;
+        }
+       
+        entrada_cache -> bit_modificado = true;
+        escribir_en_cache(cpu_logger, entrada_cache, nro_pagina, contenido);
+    } 
 }
 
 
@@ -415,16 +423,14 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
 * @return Puntero a la entrada encontrada o NULL si no existe.
 */
 t_entrada_cache* buscar_en_cache(int nro_pagina) {
-    printf("Estoy buscando en cache\n");
     for (int i = 0; i < list_size(lista_cache); i++) {
         t_entrada_cache* entrada = list_get(lista_cache, i);
-        if (entrada->presente && entrada->numero_pagina == nro_pagina) {
-            printf("Encontré la pagina %d en cache\n", nro_pagina);
-            printf("Contenido: %s\n", entrada->contenido);
+        if (entrada->presente && 
+            entrada->numero_pagina == nro_pagina && 
+            entrada->pid == pid) {
             return entrada;
         }
     }
-    printf("No encontre la pagina %d en cache\n", nro_pagina);
     return NULL;  // No encontrado
 }
 
@@ -434,26 +440,23 @@ t_entrada_cache* buscar_en_cache(int nro_pagina) {
 * @param  entrada_cache_aux Nueva entrada de caché a insertar.
 * @return Ninguno
 */
-void actualizar_entrada_cache(t_entrada_cache* entrada_cache_aux){
+
+void actualizar_entrada_cache(t_entrada_cache* entrada_cache_aux, t_log* logger){
 
     int indice_reemplazo_cache = encontrar_vacio(); // quizas no es necesario, probar de sacarlo, los algoritmos de clock y clock-m por como esta inicializada la lista funcionarian sin esto
-    printf("Indice de reemplazo cache: %d\n", indice_reemplazo_cache);
     if(indice_reemplazo_cache == ESTA_LLENA){ //Siendo -1 que no hay lugares vacios
+        log_info(logger, "PID: %d - Memory Update - Pagina %d - Frame: %d", pid, entrada_cache_aux->numero_pagina, entrada_cache_aux->marco);
+        
         if(strcmp(reemplazo_cache(), "CLOCK") == 0){ // aca los llamamos SOLO si la lista esta llena 
-            printf("Estare rompiendo yo? ya lo veremos: 3\n");
             reemplazar_cache_CLOCK(entrada_cache_aux);
-            printf("Reemplazando con CLOCK\n");
         }
         else if(strcmp(reemplazo_cache(), "CLOCK-M") == 0){
             reemplazar_cache_CLOCK_M(entrada_cache_aux);
-            printf("Reemplazando con CLOCK-M\n");
         }
     }
     else{ // Hay lugares vacios 
-        printf("Estare rompiendo yo? ya lo veremos: 1\n");
-        list_replace_and_destroy_element(lista_cache, indice_reemplazo_cache, entrada_cache_aux, destruir_entrada_cache);
+        list_replace_and_destroy_element(lista_cache, indice_reemplazo_cache, entrada_cache_aux, (void (*)(void*)) destruir_entrada_cache);
     }
-    printf("Pase 1\n");
 }
 
 /**
@@ -496,29 +499,26 @@ void avanzar_puntero() {
 void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
     while (true) {
         t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
-        printf("abracadabra lady gaga la gordita\n");
         if (!actual->bit_uso) {
              if (actual->bit_modificado) {
-                printf("La pagina %d esta modificada, la escribo en memoria\n", actual->numero_pagina);
-                //TODO: mandar a memoria
                 t_buffer* buffer_escritura = crear_buffer();
-                cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
+                int direccion_fisica = (actual->marco) * tam_pagina;
+
+                cargar_int_al_buffer(buffer_escritura, direccion_fisica); 
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 
                 enviar_paquete(paquete, socket_memoria);
             }
 
-            list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, destruir_entrada_cache);
+            list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void (*)(void*)) destruir_entrada_cache);
             avanzar_puntero();  // Mover a la próxima posición
             break;
         } 
         else {
-            printf("La pagina %d tiene bit de uso en 1, lo pongo en 0 y avanzo el puntero\n", actual->numero_pagina);
             actual->bit_uso = false;
             avanzar_puntero();
         }
-        printf("Avanzando puntero a la siguiente entrada de cache\n");
     }
 }
 
@@ -531,17 +531,14 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
 void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
     int entradas = entradas_cache();
     bool reemplazo_realizado = false;
-    printf("Reemplazando con CLOCK-M\n");
 
     while (!reemplazo_realizado) {
-        printf("Reemplazando con CLOCK-M\n");
         // (U=0, M=0)
         for (int i = 0; i < entradas; i++) {
-            printf("Revisando entrada %d\n", clock_pointer);
             t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
 
             if (!actual->bit_uso && !actual->bit_modificado) {
-                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, destruir_entrada_cache);
+                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void (*)(void*)) destruir_entrada_cache);
                 avanzar_puntero();
                 reemplazo_realizado = true;
                 return;
@@ -557,12 +554,12 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
             if (!actual->bit_uso && actual->bit_modificado) {
                 //escribir en memroia el contenido de la pagina
                 t_buffer* buffer_escritura = crear_buffer();
-                cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
+                cargar_int_al_buffer(buffer_escritura, (actual->marco)*tam_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 enviar_paquete(paquete, socket_memoria);
 
-                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, destruir_entrada_cache);
+                list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void (*)(void*)) destruir_entrada_cache);
                 avanzar_puntero();
                 reemplazo_realizado = true;
                 return;
@@ -573,8 +570,3 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
         }
     }
 }
-
-
-
-
-
