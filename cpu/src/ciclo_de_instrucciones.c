@@ -103,9 +103,10 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                 log_info(cpu_logger, "Dir logica: %s, Dir fisica: %d", direccion_logica, direccion_fisica);
 
                 t_buffer* buffer_rta = crear_buffer();
+                cargar_int_al_buffer(buffer_rta, pid); // pid
                 cargar_int_al_buffer(buffer_rta, direccion_fisica);      // número de marco
-            
                 cargar_int_al_buffer(buffer_rta, tamanio);       // cantidad de bytes a leer
+
                 t_paquete* paquete = crear_paquete(CPU_M_LEER_MEMORIA, buffer_rta);
                 enviar_paquete(paquete, socket_memoria);
     

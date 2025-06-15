@@ -49,7 +49,7 @@ void* handle_connection(void* arg) {
 }
 
 
-void aplicar_retardo_memoria(operacion){
+void aplicar_retardo_memoria(int operacion){
     // Multiplico por 1000 para convertir milisegundos a microsegundos. usleep() recibe microsegundos.
     int retardo = retardo_memoria() * 1000;
     
@@ -65,13 +65,17 @@ void aplicar_retardo_memoria(operacion){
 }
 
 
-
 /**
  * Crea y devuelve un t_metricas inicializado en cero
 */
-t_metricas* inicializar_metricas(){
-    t_metricas* metricas;
-    
+t_metricas* inicializar_metricas() {
+
+    t_metricas* metricas = malloc(sizeof(t_metricas));
+    if (metricas == NULL) {
+        log_error(memoria_logger, "Fallo al reservar memoria para métricas");
+        return NULL;
+    }
+
     metricas->instrSolicitadas = 0;
     metricas->accesosTP = 0;
     metricas->subidasMP = 0;
@@ -83,6 +87,7 @@ t_metricas* inicializar_metricas(){
 }
 
 
+
 /**
  * Actualiza una métrica de un proceso en el dictionary global METRICAS.
  * @param pid Process ID
@@ -90,13 +95,12 @@ t_metricas* inicializar_metricas(){
  * @param valor La cantidad a adicionar
 */
 void actualizar_metrica(int pid, int metrica, int valor){
-    printf("emtra a actualizar metricas");
 
     // Busco proceso en el dictionary global METRICAS
     t_metricas *metricas = dictionary_get(METRICAS, string_itoa(pid));
 
     if(!metricas){
-        log_error("No se encontró el dictionary de métricas para el proceso %d", pid);
+        log_error(memoria_logger, "No se encontró el dictionary de métricas para el proceso %d", pid);
     }
     
     switch(metrica){

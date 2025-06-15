@@ -94,13 +94,16 @@ void handle_init_proceso(int socket)
         // 4 - Mapea y asigna frames a las páginas del proceso
         int paginas = tamanio / tam_pagina();
         for (int i = 0; i < paginas; i++) {
-            int frame = reservar_frame_libre(); // Implementá esta función para buscar un frame libre en el bitmap
-            mapear_pagina(raiz, i, frame, 1);  // Implementá esta función para recorrer la tabla y asignar el frame a la página i
+            int frame = reservar_frame_libre();
+            mapear_pagina(raiz, i, frame, 1);
         }
 
         // 5 - Creo y cargo las métricas del proceso
         t_metricas* metricas = inicializar_metricas();
+
         dictionary_put(METRICAS, string_itoa(pid), metricas);
+        log_debug(memoria_logger, "AGREGUE METRICAS A DICTIONARY GLOBAL");
+        log_destruccion_proceso(pid, metricas);
 
         free(path);
     }
@@ -226,6 +229,8 @@ void handle_memory_dump(int socket){
     fclose(dump);
 
     // Loguear métrica - PENDING CONSULTAR si esto corresponde aca
+
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE MEMORY DUMP");
     actualizar_metrica(pid, bajadasSWAP, 1);
 
     // Log obligatorio
@@ -248,6 +253,7 @@ void handle_suspender_proceso(int socket){
     // ...
 
     // Loguear métrica
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SUSPENDER PROCESO");
     actualizar_metrica(pid, bajadasSWAP, 1);
 
     // ...
@@ -265,6 +271,7 @@ void handle_reanudar_proceso(int socket){
     // ...
 
     // Loguear métrica
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
     actualizar_metrica(pid, subidasMP, 1);
 
     // ...
