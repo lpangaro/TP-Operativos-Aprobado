@@ -4,6 +4,7 @@ t_log* memoria_logger = NULL;
 t_config* memoria_config = NULL;
 int socket_server = -1;
 t_dictionary* procesos = NULL; // Diccionario de instrucciones por PID
+t_dictionary* METRICAS = NULL; // Diccionario de métricas por proceso
 
 void* handle_connection(void* arg) {
     int client_socket = *((int*)arg);
@@ -22,8 +23,6 @@ void* handle_connection(void* arg) {
 
     // Si el que se conectó es una CPU --> Conexión persistente
     } else if (operacion >= CPU_M_HANDSHAKE && operacion <= CPU_M_ELIMINAR_CACHE_POR_PROCESO) {
-
-        // PENDIENTE Agregar CPU a la lista de CPUs conectados
         
         manejar_operacion_cpu(operacion, client_socket);
         
@@ -54,12 +53,73 @@ void aplicar_retardo_memoria(operacion){
     // Multiplico por 1000 para convertir milisegundos a microsegundos. usleep() recibe microsegundos.
     int retardo = retardo_memoria() * 1000;
     
+    // Si la petición fue un acceso a tabla de páginas de CPU, el retardo se aplica tantas veces como cantidad de niveles de paginación
     if(operacion == CPU_M_ACCESO_TABLA_PAGINAS){
-        retardo = retardo_memoria() * cantidad_niveles() * 1000;
+        retardo *= cantidad_niveles();
     }
 
     usleep(retardo);
 
     float retardo_segundos = (float) retardo_memoria() / 1000;
     log_debug(memoria_logger, "Se aplicó retardo de memoria de %d milisegundos, o %f segundos", retardo_memoria(), retardo_segundos);
+}
+
+
+
+/**
+ * Crea y devuelve un t_metricas inicializado en cero
+*/
+t_metricas* inicializar_metricas(){
+    t_metricas* metricas;
+    
+    metricas->instrSolicitadas = 0;
+    metricas->accesosTP = 0;
+    metricas->subidasMP = 0;
+    metricas->bajadasSWAP = 0;
+    metricas->lecturas = 0;
+    metricas->escrituras = 0;
+
+    return metricas;
+}
+
+
+/**
+ * Actualiza una métrica de un proceso en el dictionary global METRICAS.
+ * @param pid Process ID
+ * @param metrica La métrica a actualizar
+ * @param valor La cantidad a adicionar
+*/
+void actualizar_metrica(int pid, int metrica, int valor){
+    // Busco proceso en el dictionary global METRICAS
+    t_metricas *metricas = dictionary_get(METRICAS, string_itoa(pid));
+
+    if(!metricas){
+        log_error("No se encontró el dictionary de métricas para el proceso %d", pid);
+    }
+    
+    switch(metrica){
+        case accesoTP:
+            metricas->accesosTP += valor;
+            break;
+        
+        case instrSolicitadas:
+            metricas->instrSolicitadas += valor;
+            break;
+        
+        case subidasMP:
+            metricas->subidasMP += valor;
+            break;
+        
+        case bajadasSWAP:
+            metricas->bajadasSWAP += valor;
+            break;
+        
+        case lecturas:
+            metricas->lecturas += valor;
+            break;
+        
+        case escrituras:
+            metricas->escrituras += valor;
+            break;
+        }
 }

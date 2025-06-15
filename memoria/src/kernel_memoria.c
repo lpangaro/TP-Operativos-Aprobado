@@ -97,6 +97,11 @@ void handle_init_proceso(int socket)
             int frame = reservar_frame_libre(); // Implementá esta función para buscar un frame libre en el bitmap
             mapear_pagina(raiz, i, frame, 1);  // Implementá esta función para recorrer la tabla y asignar el frame a la página i
         }
+
+        // 5 - Creo y cargo las métricas del proceso
+        t_metricas* metricas = inicializar_metricas();
+        dictionary_put(METRICAS, string_itoa(pid), metricas);
+
         free(path);
     }
 
@@ -107,7 +112,6 @@ void handle_init_proceso(int socket)
     t_paquete* paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
 }
-
 
 
 /** Finalización de proceso
@@ -129,13 +133,19 @@ void handle_finalizar_proceso(int socket){
     if (raiz != NULL) {
         // Liberar marcos y estructuras de tablas de páginas recursivamente
         destruir_tabla_paginas_recursiva(raiz, 1);
-        borrarProceso(pid); // Elimina del diccionario PROCESO_TABLAS
 
-        // Log de métricas (simulado, ya que swap no está implementado)
-        log_info(memoria_logger, "PID %d finalizado. Métricas: [Liberación de memoria OK, swap no implementado]", pid);
+        // Log de métricas de proceso
+        t_metricas* metricas = dictionary_get(METRICAS, string_itoa(pid));
+        log_destruccion_proceso(metricas);
+        
     } else {
         log_warning(memoria_logger, "Intento de finalizar proceso inexistente PID %d.", pid);
     }
+
+    // Eliminar proceso de diccionarios
+    dictionary_remove(procesos, string_itoa(pid)); // Instrucciones
+    dictionary_remove(PROCESO_TABLAS, string_itoa(pid)); // Tablas de páginas
+    dictionary_remove(METRICAS, string_itoa(pid)); // Métricas
 
     // Enviar confirmación a Kernel
     t_buffer* buffer_out = crear_buffer();
@@ -215,7 +225,11 @@ void handle_memory_dump(int socket){
     free(camino);
     fclose(dump);
 
-    log_info(memoria_logger, "Memory dump generado para PID %d", pid);
+    // Loguear métrica - PENDING CONSULTAR si esto corresponde aca
+    actualizar_metrica(pid, bajadasSWAP, 1);
+
+    // Log obligatorio
+    log_memory_dump(pid);
 
     // Enviar confirmación a Kernel
     t_buffer* buffer_out = crear_buffer();
@@ -226,6 +240,16 @@ void handle_memory_dump(int socket){
 
 // TODO planificador mediano plazo
 void handle_suspender_proceso(int socket){
+    // Recibir PID de proceso a suspender
+    t_buffer* buffer_in = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_in);
+    eliminar_buffer(buffer_in);
+
+    // ...
+
+    // Loguear métrica
+    actualizar_metrica(pid, bajadasSWAP, 1);
+
     // ...
 }
 
@@ -233,6 +257,16 @@ void handle_suspender_proceso(int socket){
 
 // TODO planificador mediano plazo
 void handle_reanudar_proceso(int socket){
+    // Recibir PID de proceso a reanudar
+    t_buffer* buffer_in = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_in);
+    eliminar_buffer(buffer_in);
+
+    // ...
+
+    // Loguear métrica
+    actualizar_metrica(pid, subidasMP, 1);
+
     // ...
 }
 
@@ -261,11 +295,3 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
 
     free(tabla);
 }
-
-
-void borrarProceso(int pid) {
-    char key[16];
-    snprintf(key, sizeof(key), "%d", pid);
-    dictionary_remove(PROCESO_TABLAS, key);
-}
-

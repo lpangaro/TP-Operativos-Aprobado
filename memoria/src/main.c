@@ -1,23 +1,21 @@
 #include "../include/memoria.h"
 
 
-
 int main(int argc, char* argv[]) {
 
     // ---------------------------------------- INITIATION  -----------------------------------------
 
     inicializar_config();
     inicializar_logger();
-    
     inicializar_MEMORIA_USUARIO();
     inicializar_BITMAP_MARCOS();
     inicializar_PROCESO_TABLAS();
+    procesos = dictionary_create();
+    METRICAS = dictionary_create();
 
     // ---------------------------------------- OPEN SERVER  ----------------------------------------
 
     socket_server = iniciar_servidor(puerto_escucha(), memoria_logger, "MEMORIA INICIADA COMO SERVIDOR");
-
-    procesos = dictionary_create();
 
     // ------------------------------------ ACCEPT CONNECTIONS  -------------------------------------
 

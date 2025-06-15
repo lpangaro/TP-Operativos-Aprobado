@@ -55,10 +55,9 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
 
 void handle_handshake_cpu(int socket) {
-
-    
     t_buffer* b_hand = recibir_buffer(socket);
     int hand = extraer_int_del_buffer(b_hand);
+
     if (hand == RESULT_OK) {
 
         t_buffer* bufferEntrega = crear_buffer();
@@ -69,9 +68,6 @@ void handle_handshake_cpu(int socket) {
         t_paquete* paquete = crear_paquete(M_CPU_HANDSHAKE, bufferEntrega);   
         enviar_paquete(paquete,socket);
     }
-    
-
-
 }
 
 
@@ -118,6 +114,9 @@ void handle_solicitar_instruccion(int socket_cpu) {
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, socket_cpu);
     eliminar_buffer(buffer);
+
+    // 4. Actualizar métricas
+    actualizar_metrica(pid, instrSolicitadas, 1);
 }
 
 
@@ -153,6 +152,9 @@ void handle_acceso_tabla_paginas(int socket){
         log_info(memoria_logger, "[ACCESO TABLA] PID: %d, Marco encontrado: %d", pid, nroMarco);
     }
 
+    // Actualizar métricas
+    actualizar_metrica(pid, accesoTP, cantidad_niveles());
+
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, nroMarco);
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_DIRECCION_FISICA, buffer); 
@@ -161,7 +163,9 @@ void handle_acceso_tabla_paginas(int socket){
     free(camino_tabla_paginas);
 }
 
+
 void handle_leer_memoria(int socket){
+
     t_buffer* buffer = recibir_buffer(socket);
     int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     int size = extraer_int_del_buffer(buffer);
@@ -174,11 +178,19 @@ void handle_leer_memoria(int socket){
         void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
         cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
     }
+
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
     enviar_paquete(paquete, socket);
+
+    // Actualizar métricas
+    int pid = 0; // PENDING CPU tiene que enviar pid cuando quiere leer memoria
+    actualizar_metrica(pid, lecturas, 1);
 }
 
+
+
 void handle_escribir_memoria(int socket){
+
     t_buffer* buffer = recibir_buffer(socket);
     int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     char* datos = extraer_string_del_buffer(buffer);
@@ -198,7 +210,13 @@ void handle_escribir_memoria(int socket){
     t_paquete* paquete = crear_paquete(M_CPU_CONFIRMACION_ESCRITURA, buffer_rta);
     enviar_paquete(paquete, socket);
     free(datos);
+
+    // Actualizar métricas
+    int pid = 0; // PENDING CPU tiene que enviar pid cuando quiere leer memoria 
+    actualizar_metrica(pid, escrituras, 1);
 }
+
+
 
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
@@ -222,6 +240,10 @@ void handle_leer_pagina_completa(int socket){
 
     t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
+
+    // Actualizar métricas
+    int pid = 0; // PENDING CPU tiene que enviar pid cuando quiere leer memoria
+    actualizar_metrica(pid, lecturas, 1);
 }
 
 void handle_escribir_pagina_completa(int socket) {
@@ -252,4 +274,9 @@ void handle_escribir_pagina_completa(int socket) {
     enviar_paquete(paquete, socket);
     free(contenido);
     eliminar_buffer(buffer);
+
+
+    // Actualizar métricas
+    int pid = 0; // PENDING CPU tiene que enviar pid cuando quiere leer memoria
+    actualizar_metrica(pid, escrituras, 1);
 }

@@ -22,19 +22,17 @@ typedef struct {
 /* VARIABLES GLOBALES */
 extern t_log* memoria_logger;
 extern t_config* memoria_config;
-
-// Diccionario de CPUs
-extern t_dictionary* dispositivos_cpu_conectados;
+extern t_dictionary* procesos;
+extern t_dictionary* METRICAS;
 
 /* File Descriptors */
 extern int socket_server;
 
 /* FUNCIONES */
+
 void inicializar_config(); 
 void inicializar_logger();
-
-void* handle_connection(void* arg);
-void aplicar_retardo_memoria(int operacion);
+t_metricas* inicializar_metricas();
 
 char* puerto_escucha();
 int tam_memoria(void);
@@ -48,6 +46,9 @@ char* log_level(void);
 char* dump_path(void);
 char* path_instrucciones(void);
 
+void* handle_connection(void* arg);
+void aplicar_retardo_memoria(int operacion);
+void actualizar_metrica(int pid, int metrica, int valor);
 
 
 // Gestión de CPU
@@ -60,8 +61,6 @@ void handle_leer_memoria(int socket);
 void handle_escribir_memoria(int socket);
 void handle_leer_pagina_completa(int socket);
 void handle_escribir_pagina_completa(int socket);
-
-extern t_dictionary* procesos; 
 
 
 
