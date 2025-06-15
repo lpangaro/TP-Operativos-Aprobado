@@ -90,8 +90,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
         case READ: {
             char* direccion_logica = instruccion->parametros[0];
             int tamanio = atoi(instruccion->parametros[1]);
-
-            log_info(cpu_logger, "## PID: %d - Ejecutando: READ - %s - %d", pid, direccion_logica, tamanio);
+            log_info(cpu_logger, "\x1b[33m## PID: %d - Ejecutando: READ - Direccion Logica: %s - Tamanio: %d", pid, direccion_logica, tamanio);
 
             if(cache_habilitada()) {
                 // intentar leer desde la cahce directamente
@@ -99,9 +98,6 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             }
             else {
                 direccion_fisica = traducir_dir_logica(atoi(direccion_logica), cpu_logger); //Traduce dirección lógica a física
-                
-                log_info(cpu_logger, "Dir logica: %s, Dir fisica: %d", direccion_logica, direccion_fisica);
-
                 t_buffer* buffer_rta = crear_buffer();
                 cargar_int_al_buffer(buffer_rta, direccion_fisica);      // número de marco
             
@@ -111,10 +107,11 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
     
                 // Recibo respuesta de Memoria
                 if(recibir_operacion(socket_memoria) == M_CPU_VALOR_LEIDO){
-
+                    
                     t_buffer* buffer = recibir_buffer(socket_memoria);
-                    char* valor_leido = extraer_string_del_buffer(buffer);
-                    log_info(cpu_logger, "LEI: %s", valor_leido);    
+                    char* contenido = extraer_string_del_buffer(buffer);
+
+                    log_info(cpu_logger, "## PID: %d - Accion: Lectura - Direccion Fisica: %d - Valor: %s", pid, direccion_fisica, contenido);
                     eliminar_buffer(buffer);
 
                 } else {
@@ -126,37 +123,37 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
 
         case WRITE:
             {
-            // Lectura/Escritura Memoria: “PID: <PID> - Acción: <LEER / ESCRIBIR> - Dirección Física: <DIRECCION_FISICA> - Valor: <VALOR LEIDO / ESCRITO>”.
             char* direccion = instruccion->parametros[0];
             char* datos = instruccion->parametros[1];
+            log_info(cpu_logger, "\x1b[35m## PID: %d - Ejecutando: WRITE - Direccion Logica: %s - Datos: %s", pid, direccion, datos);
 
-            printf("HOLAAAA\n");
-            log_info(cpu_logger, "## PID: %d - Ejecutando: WRITE - %s - %s", pid, direccion, datos);
+
             if(cache_habilitada()) {
-                printf("antes de cargar contenido\n");
                 cargar_contenido_cache(cpu_logger, atoi(direccion), WRITE, datos); // Carga el contenido de la cache   
-                printf("despues de cargar contenido\n");
 
-                // Escribir en la cache
             }
             else {
                 
                 direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger); // Traduzco la dirección lógica a física
                 // Envio a Memoria lo que necesito escribir
-                t_buffer* buffer_rta = crear_buffer();
-                cargar_int_al_buffer(buffer_rta, direccion_fisica);      // número de marco
+                t_buffer* buffer = crear_buffer();
+                cargar_int_al_buffer(buffer, direccion_fisica); 
+                cargar_string_al_buffer(buffer, datos);
 
-                cargar_string_al_buffer(buffer_rta, datos);   // datos a escribir
-                t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer_rta);
+                t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_MEMORIA, buffer);
                 enviar_paquete(paquete, socket_memoria);
                 
                 // Recibo respuesta de Memoria
                 if(recibir_operacion(socket_memoria) == M_CPU_CONFIRMACION_ESCRITURA){
 
-                    t_buffer* buffer = recibir_buffer(socket_memoria);
-                    char* valor_leido = extraer_string_del_buffer(buffer); 
-                    log_debug(cpu_logger, "%s", valor_leido);     
-                    eliminar_buffer(buffer);
+                    t_buffer* buffer_rta = recibir_buffer(socket_memoria);
+                    char* respuesta = extraer_string_del_buffer(buffer_rta); 
+
+                    if (strcmp(respuesta, "Escribí lo que pediste") == 0){ //Ojo que no cambie el mensaje que envia memoria
+                        log_info(cpu_logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d - Valor: %s", pid, direccion_fisica, datos);
+
+                    }
+                    eliminar_buffer(buffer_rta);
 
                 } else {
                     log_debug(cpu_logger, "Memoria me contestó otra cosa");
@@ -252,41 +249,40 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
 
     switch (instruccion -> operacion){
         case INIT_PROC:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //archivo de instrucciones
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //tamaño
-
+            log_debug(cpu_logger, "## PID: %d - SYSCALL: INIT_PROC enviada a Kernel - Archivo:%s - Tamanio: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
+            
             t_paquete* paquete_init_proc = crear_paquete(CPU_K_INIT_PROC, buffer);
             enviar_paquete(paquete_init_proc, socket_kernel_dispatch);
             return 0;
             
-        break;
+            break;
             
-        case DUMP_MEMORY:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);
-            
+            case DUMP_MEMORY:            
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
+            log_debug(cpu_logger, "## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
             enviar_paquete(paquete_dump_memory, socket_kernel_dispatch);
             return 0;
-        break;
+            break;
             
-        case IO:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);
+            case IO:
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //Dispositivo
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //Tiempo
             cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
-           
+            
+            log_debug(cpu_logger, "## PID: %d - SYSCALL: IO enviada a Kernel - Dispositivo:%s - Tiempo: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
+            
             t_paquete* paquete_io = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
             enviar_paquete(paquete_io, socket_kernel_dispatch);
             
-            // Dejar de ejecutar ese proceso y empezar a ejecutar otro
             atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
-        break;
+            break;
             
-        case EXIT:
-            // cargar_int_al_buffer(buffer, instruccion -> operacion);    
+            case EXIT:
             t_paquete* paquete_exit = crear_paquete(CPU_K_EXIT, buffer);
+            log_debug(cpu_logger, "## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
             enviar_paquete(paquete_exit, socket_kernel_dispatch);
             return 1;
         break;

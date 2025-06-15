@@ -215,11 +215,13 @@ int iniciar_servidor(char* puerto, t_log* un_logger, char* mensaje_server)
 	socket_servidor = socket(servinfo->ai_family,
                          servinfo->ai_socktype,
                          servinfo->ai_protocol);
+
+
 	int opt = 1;
 	if (setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0) {
 		perror("setsockopt");
 		exit(EXIT_FAILURE);
-	}
+	}					 
 	// Asociamos el socket a un puerto
 	bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
 	// Escuchamos las conexiones entrantes
