@@ -1,11 +1,4 @@
 #include "../include/kernel_memoria.h"
-#include "../include/memoria.h"
-#include <math.h>
-#include <time.h>
-#include <stdio.h>
-#include <commons/temporal.h>
-#include <sys/stat.h>
-#include <sys/types.h>
 
 
 int manejar_operacion_kernel(op_code_t operacion, int socket) {
@@ -40,17 +33,8 @@ int manejar_operacion_kernel(op_code_t operacion, int socket) {
 }
 
 
-char* operacion_to_string(t_operacion op) {
-    switch (op) {
-        case NOOP: return strdup("NOOP");
-        case READ: return strdup("READ");
-        case WRITE: return strdup("WRITE");
-        case INIT_PROC: return strdup("INIT_PROC");
-        case IO: return strdup("I/O");
-        case EXIT: return strdup("EXIT");
-        default: return strdup("OPERACIÓN DESCONOCIDA");
-    }
-}
+
+// ------------------------------------------------ HANDLE INIT PROCESO ------------------------------------------------
 
 void handle_init_proceso(int socket)
 {
@@ -100,10 +84,7 @@ void handle_init_proceso(int socket)
 
         // 5 - Creo y cargo las métricas del proceso
         t_metricas* metricas = inicializar_metricas();
-
         dictionary_put(METRICAS, string_itoa(pid), metricas);
-        log_debug(memoria_logger, "AGREGUE METRICAS A DICTIONARY GLOBAL");
-        log_destruccion_proceso(pid, metricas);
 
         free(path);
     }
@@ -117,45 +98,53 @@ void handle_init_proceso(int socket)
 }
 
 
-/** Finalización de proceso
- * Al ser finalizado un proceso:
- * - Se libera su espacio de memoria.
- * - Se marcan como libres sus entradas en SWAP.
- * - Se genera el log obligatorio con las métricas del proceso.
- * 
- * @param pid Process ID
-*/
-void handle_finalizar_proceso(int socket){
-    // Recibir PID de proceso a finalizar
+
+
+
+// ------------------------------------------------ HANDLE SUSPENDER PROCESO ------------------------------------------------
+
+
+void handle_suspender_proceso(int socket){
+    // Recibir PID de proceso a suspender
     t_buffer* buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
-    // Obtener la tabla raíz del proceso
-    TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
-    if (raiz != NULL) {
-        // Liberar marcos y estructuras de tablas de páginas recursivamente
-        destruir_tabla_paginas_recursiva(raiz, 1);
+    escribir_proceso_en_swap(pid);
 
-        // Log de métricas de proceso
-        t_metricas* metricas = dictionary_get(METRICAS, string_itoa(pid));
-        log_destruccion_proceso(pid, metricas);
-        
-    } else {
-        log_warning(memoria_logger, "Intento de finalizar proceso inexistente PID %d.", pid);
-    }
+    // Loguear métrica
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SUSPENDER PROCESO");
+    actualizar_metrica(pid, bajadasSWAP, 1);
 
-    // Eliminar proceso de diccionarios
-    dictionary_remove(procesos, string_itoa(pid)); // Instrucciones
-    dictionary_remove(PROCESO_TABLAS, string_itoa(pid)); // Tablas de páginas
-    dictionary_remove(METRICAS, string_itoa(pid)); // Métricas
-
-    // Enviar confirmación a Kernel
-    t_buffer* buffer_out = crear_buffer();
-    cargar_string_al_buffer(buffer_out, "OK");
-    t_paquete* paquete = crear_paquete(M_K_PROCESO_FINALIZADO, buffer_out);
-    enviar_paquete(paquete, socket);
+    // ...
 }
+
+
+
+
+
+// ------------------------------------------------ HANDLE DES-SUSPENDER PROCESO ------------------------------------------------
+
+
+// TODO planificador mediano plazo
+void handle_reanudar_proceso(int socket){
+    // Recibir PID de proceso a reanudar
+    t_buffer* buffer_in = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer_in);
+    eliminar_buffer(buffer_in);
+
+    // ...
+
+    // Loguear métrica
+    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
+    actualizar_metrica(pid, subidasMP, 1);
+
+    // ...
+}
+
+
+
+// ------------------------------------------------ HANDLE MEMORY DUMP ------------------------------------------------
 
 
 void handle_memory_dump(int socket){
@@ -238,62 +227,48 @@ void handle_memory_dump(int socket){
     enviar_paquete(paquete, socket);
 }
 
-// TODO planificador mediano plazo
-void handle_suspender_proceso(int socket){
-    // Recibir PID de proceso a suspender
+
+
+
+// ------------------------------------------------ HANDLE FINALIZACION PROCESO ------------------------------------------------
+
+
+/** Finalización de proceso
+ * Al ser finalizado un proceso:
+ * - Se libera su espacio de memoria.
+ * - Se marcan como libres sus entradas en SWAP.
+ * - Se genera el log obligatorio con las métricas del proceso.
+ * 
+ * @param pid Process ID
+*/
+void handle_finalizar_proceso(int socket){
+    // Recibir PID de proceso a finalizar
     t_buffer* buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
-    // ...
+    // Obtener la tabla raíz del proceso
+    TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
+    if (raiz != NULL) {
+        // Liberar marcos y estructuras de tablas de páginas recursivamente
+        destruir_tabla_paginas_recursiva(raiz, 1);
 
-    // Loguear métrica
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SUSPENDER PROCESO");
-    actualizar_metrica(pid, bajadasSWAP, 1);
-
-    // ...
-}
-
-
-
-// TODO planificador mediano plazo
-void handle_reanudar_proceso(int socket){
-    // Recibir PID de proceso a reanudar
-    t_buffer* buffer_in = recibir_buffer(socket);
-    int pid = extraer_int_del_buffer(buffer_in);
-    eliminar_buffer(buffer_in);
-
-    // ...
-
-    // Loguear métrica
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
-    actualizar_metrica(pid, subidasMP, 1);
-
-    // ...
-}
-
-
-
-TABLA_PAGINAS* obtenerTablaRaiz(int pid) {
-    char key[16];
-    snprintf(key, sizeof(key), "%d", pid);
-    return (TABLA_PAGINAS*) dictionary_get(PROCESO_TABLAS, key);
-}
-
-
-// Libera recursivamente la tabla de páginas y sus subniveles
-void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
-    if (!tabla) return;
-    int entradas = entradas_por_tabla();
-    for (int i = 0; i < entradas; i++) {
-        ENTRADA_TP* entrada = &tabla->entradas[i];
-        if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP) {
-            destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
-            free(entrada);
-        }    
-        // Si es hoja y tiene un frame asignado, se libera el frame
-        // liberar_frame(entrada->link.nroFrame); esta linea da segmentation fault 
+        // Log de métricas de proceso
+        t_metricas* metricas = dictionary_get(METRICAS, string_itoa(pid));
+        log_destruccion_proceso(pid, metricas);
+        
+    } else {
+        log_warning(memoria_logger, "Intento de finalizar proceso inexistente PID %d.", pid);
     }
 
-    free(tabla);
+    // Eliminar proceso de diccionarios
+    dictionary_remove(procesos, string_itoa(pid)); // Instrucciones
+    dictionary_remove(PROCESO_TABLAS, string_itoa(pid)); // Tablas de páginas
+    dictionary_remove(METRICAS, string_itoa(pid)); // Métricas
+
+    // Enviar confirmación a Kernel
+    t_buffer* buffer_out = crear_buffer();
+    cargar_string_al_buffer(buffer_out, "OK");
+    t_paquete* paquete = crear_paquete(M_K_PROCESO_FINALIZADO, buffer_out);
+    enviar_paquete(paquete, socket);
 }

@@ -130,5 +130,5 @@ void actualizar_metrica(int pid, int metrica, int valor){
         }
 
     // Loguea para testear, después borrar
-    log_destruccion_proceso(pid, metricas);
+    // log_destruccion_proceso(pid, metricas);
 }

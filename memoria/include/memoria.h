@@ -8,9 +8,9 @@
 #include <utils/utils.h>
 #include <pthread.h>
 
+#include "paginacion.h"
 #include "kernel_memoria.h"
 #include "cpu_memoria.h"
-#include "paginacion.h"
 #include "logs.h"
 #include "instrucciones.h"
 
@@ -49,19 +49,6 @@ char* path_instrucciones(void);
 void* handle_connection(void* arg);
 void aplicar_retardo_memoria(int operacion);
 void actualizar_metrica(int pid, int metrica, int valor);
-
-
-// Gestión de CPU
-
-int manejar_operacion_cpu(op_code_t operacion, int socket);
-void handle_handshake_cpu(int socket);
-void handle_solicitar_instruccion(int socket);
-void handle_acceso_tabla_paginas(int socket);
-void handle_leer_memoria(int socket);
-void handle_escribir_memoria(int socket);
-void handle_leer_pagina_completa(int socket);
-void handle_escribir_pagina_completa(int socket);
-
 
 
 #endif

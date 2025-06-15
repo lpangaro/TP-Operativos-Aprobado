@@ -227,6 +227,31 @@ int obtener_numero_marco(int pid, int *camino_tabla_paginas)
 }
 
 
+
+TABLA_PAGINAS* obtenerTablaRaiz(int pid) {
+    char key[16];
+    snprintf(key, sizeof(key), "%d", pid);
+    return (TABLA_PAGINAS*) dictionary_get(PROCESO_TABLAS, key);
+}
+
+
+// Libera recursivamente la tabla de páginas y sus subniveles
+void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
+    if (!tabla) return;
+    int entradas = entradas_por_tabla();
+    for (int i = 0; i < entradas; i++) {
+        ENTRADA_TP* entrada = &tabla->entradas[i];
+        if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP) {
+            destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
+            free(entrada);
+        }    
+        // Si es hoja y tiene un frame asignado, se libera el frame
+        // liberar_frame(entrada->link.nroFrame); esta linea da segmentation fault 
+    }
+
+    free(tabla);
+}
+
 // --------------------------------------- FUNCIONES DE BITMAP  ---------------------------------------
 
 
@@ -243,6 +268,12 @@ int reservar_frame_libre(void)
     }
     return -1;   // memoria llena
 }
+
+bool esta_ocupado(int frame) {
+    // Retorna true si el bit está en 1 (ocupado), false si está en 0 (libre)
+    return (BITMAP_MARCOS[frame / 8] & (1u << (frame % 8))) != 0;
+}
+
 
 
 // --------------------------------------- FINALIZACION  ---------------------------------------

@@ -503,6 +503,7 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada) {
                 printf("La pagina %d esta modificada, la escribo en memoria\n", actual->numero_pagina);
                 //TODO: mandar a memoria
                 t_buffer* buffer_escritura = crear_buffer();
+                cargar_int_al_buffer(buffer_escritura, pid);
                 cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
@@ -558,6 +559,7 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada) {
             if (!actual->bit_uso && actual->bit_modificado) {
                 //escribir en memroia el contenido de la pagina
                 t_buffer* buffer_escritura = crear_buffer();
+                cargar_int_al_buffer(buffer_escritura, pid);
                 cargar_int_al_buffer(buffer_escritura, actual->numero_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
