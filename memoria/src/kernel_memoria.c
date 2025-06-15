@@ -136,7 +136,7 @@ void handle_finalizar_proceso(int socket){
 
         // Log de métricas de proceso
         t_metricas* metricas = dictionary_get(METRICAS, string_itoa(pid));
-        log_destruccion_proceso(metricas);
+        log_destruccion_proceso(pid, metricas);
         
     } else {
         log_warning(memoria_logger, "Intento de finalizar proceso inexistente PID %d.", pid);

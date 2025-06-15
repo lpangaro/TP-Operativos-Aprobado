@@ -27,8 +27,9 @@ void log_creacion_proceso(int size){
  * @param lecturas Cantidad de Lecturas de memoria
  * @param escrituras Cantidad de Escrituras de memoria
 */
-void log_destruccion_proceso(t_metricas* metricas){
-    log_info(memoria_logger, "## PID: <PID> - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
+void log_destruccion_proceso(int pid, t_metricas* metricas){
+    log_info(memoria_logger, "## PID: %d - Proceso Destruido - Métricas - Acc.T.Pag: %d; Inst.Sol.: %d; SWAP: %d; Mem.Prin.: %d; Lec.Mem.: %d; Esc.Mem.: %d",
+    pid,
     metricas->accesosTP,
     metricas->instrSolicitadas,
     metricas->bajadasSWAP,

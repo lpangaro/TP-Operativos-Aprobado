@@ -90,6 +90,8 @@ t_metricas* inicializar_metricas(){
  * @param valor La cantidad a adicionar
 */
 void actualizar_metrica(int pid, int metrica, int valor){
+    printf("emtra a actualizar metricas");
+
     // Busco proceso en el dictionary global METRICAS
     t_metricas *metricas = dictionary_get(METRICAS, string_itoa(pid));
 
@@ -122,4 +124,7 @@ void actualizar_metrica(int pid, int metrica, int valor){
             metricas->escrituras += valor;
             break;
         }
+
+    // Loguea para testear, después borrar
+    log_destruccion_proceso(pid, metricas);
 }
