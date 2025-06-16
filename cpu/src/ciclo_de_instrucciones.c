@@ -138,7 +138,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                 direccion_fisica = traducir_dir_logica(atoi(direccion), cpu_logger); // Traduzco la dirección lógica a física
                 // Envio a Memoria lo que necesito escribir
                 t_buffer* buffer = crear_buffer();
-                cargar_int_al_buffer(buffer_rta, pid);  
+                cargar_int_al_buffer(buffer, pid);  
                 cargar_int_al_buffer(buffer, direccion_fisica); 
                 cargar_string_al_buffer(buffer, datos);
 
