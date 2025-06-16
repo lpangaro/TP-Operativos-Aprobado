@@ -272,6 +272,7 @@ void handle_escribir_pagina_completa(int socket) {
     printf("\n");
 
 
+    t_buffer* buffer_rta = crear_buffer();
     cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
     
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
