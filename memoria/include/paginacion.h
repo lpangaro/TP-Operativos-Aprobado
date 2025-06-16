@@ -66,6 +66,7 @@ static inline bool frame_libre(int frame) { return (BITMAP_MARCOS[frame / 8] &  
 static inline void ocupar_frame(int frame) { BITMAP_MARCOS[frame / 8] |=  (1u << (frame % 8)); }
 static inline void liberar_frame(int frame) { BITMAP_MARCOS[frame / 8] &= ~(1u << (frame % 8)); }
 int reservar_frame_libre(void);
+bool esta_ocupado(int frame);
 
 // FUNCIONES DE TABLA DE PAGINAS
 

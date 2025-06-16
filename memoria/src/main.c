@@ -12,6 +12,7 @@ int main(int argc, char* argv[]) {
     inicializar_PROCESO_TABLAS();
     procesos = dictionary_create();
     METRICAS = dictionary_create();
+    crear_swapfile();
 
     // ---------------------------------------- OPEN SERVER  ----------------------------------------
 

@@ -1,0 +1,313 @@
+#include "../include/swap.h"
+
+
+
+void crear_swapfile() {
+    const char* path = path_swapfile();
+
+    // Intentar abrir el archivo en modo lectura
+    FILE* archivo = fopen(path, "rb");
+
+    if (archivo) {
+        // El archivo ya existe, no hace falta crearlo
+        fclose(archivo);
+        log_info(memoria_logger, "Archivo swapfile.bin ya existente en: %s", path);
+        return;
+    }
+
+    // El archivo no existe, lo creamos
+    archivo = fopen(path, "wb");
+    if (!archivo) {
+        log_error(memoria_logger, "No se pudo crear el archivo swapfile.bin en: %s", path);
+        return;
+    }
+
+    fclose(archivo);
+    log_info(memoria_logger, "Archivo swapfile.bin creado correctamente en: %s", path);
+}
+
+
+
+void escribir_proceso_en_swap(int pid) {
+
+    // Obtener tabla raíz
+    TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
+    if (!raiz) {
+        log_warning(memoria_logger, "No se encontró tabla de páginas para PID %d al escribir en SWAP.", pid);
+        return;
+    }
+
+    // FALTA: ABRIR SEMAFORO
+    // Abrimos el archivo en modo append binario
+    const char* path = path_swapfile();
+    FILE* swapfile = fopen(path, "ab");
+    if (!swapfile) {
+        log_error(memoria_logger, "No se pudo abrir swapfile.bin para escritura.");
+        return;
+    }
+
+    // Escribimos encabezado
+    char inicio[12];
+    snprintf(inicio, sizeof(inicio), "INICIO_%d\n", pid);
+    fwrite(inicio, sizeof(char), strlen(inicio), swapfile);
+
+    // Escribir páginas presentes
+    escribir_paginas_recursivo(swapfile, raiz);
+
+    // Escribimos final
+    char fin[12];
+    snprintf(fin, sizeof(fin), "FIN_%d\n", pid);
+    fwrite(fin, sizeof(char), strlen(fin), swapfile);
+
+    fclose(swapfile);
+    // FALTA: CERRAR SEMAFORO
+}
+
+
+void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
+    if (!tabla) return;
+
+    int entradas = entradas_por_tabla();
+    for (int i = 0; i < entradas; i++) {
+        ENTRADA_TP* entrada = &tabla->entradas[i];
+
+        if (!entrada->presente) continue;
+
+        if (entrada->es_hoja) {
+            // Obtener contenido del marco en memoria principal
+            void* contenido = obtener_contenido_de_frame(entrada->link.nroFrame);
+            size_t tamanio_pagina = tam_pagina();
+
+            // Escribimos el contenido de la página al archivo swap
+            fwrite(contenido, 1, tamanio_pagina, swapfile);
+
+        } else if (entrada->link.sgteTP != NULL) {
+            // Si no es hoja, seguir recursivamente
+            escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
+        }
+    }
+}
+
+
+void* obtener_contenido_de_frame(int frame) {
+    // Validar que el número de frame esté dentro del rango
+    if (frame < 0 || frame >= CANTIDAD_MARCOS) {
+        log_error(memoria_logger, "Número de frame inválido: %d", frame);
+        return NULL;
+    }
+
+    // Validar que el frame esté ocupado
+    if (!esta_ocupado(frame)) {
+        log_warning(memoria_logger, "El frame %d está libre. No se puede leer contenido.", frame);
+        return NULL;
+    }
+
+    // Calcular dirección base del frame en memoria
+    int tamanio_pagina = tam_pagina();
+    void* base_frame = MEMORIA_USUARIO + (frame * tamanio_pagina);
+
+    // Copiar contenido a una nueva zona de memoria
+    void* contenido = malloc(tamanio_pagina);
+    if (!contenido) {
+        log_error(memoria_logger, "Fallo al reservar memoria para el contenido del frame %d", frame);
+        return NULL;
+    }
+
+    memcpy(contenido, base_frame, tamanio_pagina);
+    return contenido;
+}
+
+
+bool restaurar_proceso_desde_swap(int pid) {
+    const char* path = path_swapfile();
+    FILE* archivo = fopen(path, "r+b");
+    if (!archivo) {
+        log_error(memoria_logger, "No se pudo abrir swapfile.bin");
+        return false;
+    }
+
+    // Leer archivo completo
+    fseek(archivo, 0, SEEK_END);
+    long tam_archivo = ftell(archivo);
+    rewind(archivo);
+
+    char* contenido_total = malloc(tam_archivo + 1);
+    fread(contenido_total, 1, tam_archivo, archivo);
+    contenido_total[tam_archivo] = '\0';
+
+    // Buscar INICIO y FIN del proceso
+    char inicio_tag[32], fin_tag[32];
+    snprintf(inicio_tag, sizeof(inicio_tag), "INICIO_%d\n", pid);
+    snprintf(fin_tag, sizeof(fin_tag), "FIN_%d\n", pid);
+
+    char* inicio = strstr(contenido_total, inicio_tag);
+    char* fin = strstr(contenido_total, fin_tag);
+
+    if (!inicio || !fin) {
+        log_warning(memoria_logger, "No se encontraron datos en swap para el proceso PID %d", pid);
+        free(contenido_total);
+        fclose(archivo);
+        return false;
+    }
+
+    inicio += strlen(inicio_tag);
+    size_t tam_bloque = fin - inicio;
+    int tam_pagina_bytes = tam_pagina();
+    int cantidad_paginas = tam_bloque / tam_pagina_bytes;
+
+    // Verificar marcos libres suficientes
+    // FALTA: ABRIR SEMAFORO
+    int marcos_libres = contar_marcos_libres();
+
+    if (marcos_libres < cantidad_paginas) {
+        log_warning(memoria_logger, "No hay marcos suficientes para restaurar PID %d", pid);
+        free(contenido_total);
+        fclose(archivo);
+        // FALTA: CERRAR SEMAFORO
+        return false;
+    }
+
+    // Obtener tabla de páginas raíz del proceso
+    TABLA_PAGINAS* tabla_raiz = obtenerTablaRaiz(pid);
+    if (!tabla_raiz) {
+        log_error(memoria_logger, "No se encontró tabla de páginas para PID %d", pid);
+        free(contenido_total);
+        fclose(archivo);
+        return false;
+    }
+
+    // Restaurar contenido página por página
+    for (int i = 0; i < cantidad_paginas; i++) {
+        void* datos_pagina = malloc(tam_pagina_bytes);
+        memcpy(datos_pagina, inicio + (i * tam_pagina_bytes), tam_pagina_bytes);
+
+        int frame = reservar_frame_libre();
+        if (frame == -1) {
+            log_error(memoria_logger, "Sin marcos al restaurar PID %d", pid);
+            free(datos_pagina);
+            break;
+        }
+
+        escribir_en_frame(frame, datos_pagina);
+        free(datos_pagina);
+
+        // Calcular el camino en la tabla de páginas para llegar a la página
+        int* camino_tablas = malloc(sizeof(int) * cantidad_niveles());
+        calcular_camino_tabla(i, camino_tablas);
+
+        // Actualizar entrada de la página
+        ENTRADA_TP* entrada = obtener_entrada_tp(pid, camino_tablas);
+        if (!entrada) {
+            log_error(memoria_logger, "No se encontró entrada de página lógica %d para PID %d", i, pid);
+            continue;
+        }
+
+        entrada->presente = true;
+        entrada->link.nroFrame = frame;
+    }
+
+    // FALTA: CERRAR SEMAFORO
+
+    // Eliminar bloque del swapfile
+    char* pos_fin = fin + strlen(fin_tag);
+    size_t tam_total = tam_archivo - (pos_fin - contenido_total);
+
+    // Mover el contenido restante al principio del bloque eliminado
+    memmove(inicio_tag, pos_fin, tam_total);
+
+    // Reescribir archivo
+    freopen(path, "w+b", archivo);
+    fwrite(contenido_total, 1, tam_archivo - (pos_fin - inicio_tag), archivo);
+
+    free(contenido_total);
+    fclose(archivo);
+
+    log_info(memoria_logger, "Proceso PID %d restaurado correctamente desde swap", pid);
+    return true;
+}
+
+
+/**
+ * @brief Calcula el camino a seguir en las tablas de páginas para una página lógica.
+ * 
+ * @param nro_pagina Número de página lógica.
+ * @param camino_out Array de salida (de tamaño cantidad_niveles()) que contendrá los índices en cada nivel.
+ */
+void calcular_camino_tabla(int nro_pagina, int* camino_tabla){
+    int niveles = cantidad_niveles();
+    int entradas = entradas_por_tabla();
+
+    for (int nivel = 0; nivel < niveles; nivel++) {
+        int divisor = (int) pow(entradas, niveles - nivel - 1);
+        camino_tabla[nivel] = (nro_pagina / divisor) % entradas;
+    }
+}
+
+
+ENTRADA_TP* obtener_entrada_tp(int pid, int* camino_tabla_paginas) {
+    TABLA_PAGINAS* raiz = dictionary_get(PROCESO_TABLAS, string_itoa(pid));
+    
+    if (raiz == NULL) {
+        log_error(memoria_logger, "No existe tabla de páginas raíz asociada al PID %d", pid);
+        return NULL;
+    }
+
+    TABLA_PAGINAS* tabla_actual = raiz;
+
+    for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
+        int indice = camino_tabla_paginas[nivel];
+
+        if (indice >= entradas_por_tabla()) {
+            log_error(memoria_logger, "Índice fuera de rango en nivel %d para PID %d", nivel, pid);
+            return NULL;
+        }
+
+        ENTRADA_TP* entrada = &tabla_actual->entradas[indice];
+
+        if (nivel == cantidad_niveles() - 1) {
+            if (!entrada->es_hoja) {
+                log_error(memoria_logger, "Se esperaba hoja en el último nivel para PID %d", pid);
+                return NULL;
+            }
+            return entrada;
+        } else {
+            if (entrada->es_hoja) {
+                log_error(memoria_logger, "Hoja prematura en nivel %d para PID %d", nivel, pid);
+                return NULL;
+            }
+            if (entrada->link.sgteTP == NULL) {
+                log_warning(memoria_logger, "Entrada sin subtabla en nivel %d para PID %d", nivel, pid);
+                return NULL;
+            }
+            tabla_actual = entrada->link.sgteTP;
+        }
+    }
+
+    return NULL; // Nunca debería llegar acá
+}
+
+
+
+
+int contar_marcos_libres() {
+    int libres = 0;
+    for (int i = 0; i < CANTIDAD_MARCOS; i++) {
+        if (!esta_ocupado(i)) libres++;
+    }
+    return libres;
+}
+
+
+
+void escribir_en_frame(int frame, void* contenido) {
+    if (frame < 0 || frame >= CANTIDAD_MARCOS) return;
+
+    void* base = MEMORIA_USUARIO + (frame * tam_pagina());
+    memcpy(base, contenido, tam_pagina());
+
+    // Marcar frame como ocupado si no lo está
+    if (!esta_ocupado(frame)) {
+        ocupar_frame(frame);
+        MEMORIA_USUARIO_EN_USO += tam_pagina();
+    }
+}
