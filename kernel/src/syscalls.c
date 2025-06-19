@@ -1,56 +1,34 @@
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
+#include "../include/kernel_planificadores.h"
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-
     t_pcb* pcb = crear_pcb(archivo, tamanio);
     
     if(pid != 0) {
-        log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
+        log_info(kernel_logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
     }
     
-    if (socket_memoria == -1) {
-        log_error(kernel_logger, "Fallo al conectar con Memoria");
-    }
-
-    t_buffer* buffer = crear_buffer();
-    cargar_string_al_buffer(buffer, archivo);
-    cargar_int_al_buffer(buffer, tamanio);
-    cargar_int_al_buffer(buffer, pcb->PID);
-
-    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
-
-    int cod_op = recibir_operacion(socket_memoria);
-
-    if (cod_op == M_K_INIT_PROCESO_OK) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
-        log_info(kernel_logger, "Memoria aceptó la creación del proceso");
-        agregar_a_new(pcb);
-        mover_a_ready();
-        despachar_a_cpu();
-        eliminar_buffer(buffer_resp);
-    } else if (cod_op == M_K_RESPUESTA_ERROR) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
-        char* mensaje_error = extraer_string_del_buffer(buffer_resp);
-        log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
-        free(mensaje_error);
-        eliminar_buffer(buffer_resp);
-    } else {
-        log_error(kernel_logger, "Operación desconocida recibida de Memoria");
-    }
+    // Agregar el proceso a la cola NEW
+    agregar_a_new(pcb);
+    
+    // Intentar mover procesos de NEW a READY
+    planificador_largo_plazo();
+    
+    // Intentar despachar un proceso a CPU
+    despachar_a_cpu();
 }
 
 void syscall_exit(int pid){
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-    
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: EXIT", pid);
+    log_info(kernel_logger, "## (%d) - Solicitó syscall: EXIT", pid);
 
     t_cpu* cpu_encontrada = NULL;
+    t_pcb* pcb = NULL;
 
+    // Buscar el proceso en las CPUs con mutex para evitar condiciones de carrera
+    pthread_mutex_lock(&mutex_cpus);
     void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
+        t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
             cpu_encontrada = cpu;
         }
@@ -58,42 +36,142 @@ void syscall_exit(int pid){
 
     dictionary_iterator(cpus, buscar_cpu_por_pid);
 
-    if (cpu_encontrada == NULL) {
-        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
-        return;
+    if (cpu_encontrada != NULL) {
+        pcb = cpu_encontrada->pcb;
+        cpu_encontrada->pcb = NULL; // Liberar CPU inmediatamente
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+
+    // Si no encontramos el proceso en las CPUs, buscar en colas (puede estar en transición)
+    if (pcb == NULL) {
+        // Buscar en cola READY
+        pthread_mutex_lock(&mutex_cola_ready);
+        t_list* lista_ready = list_create();
+        while (!queue_is_empty(cola_ready)) {
+            t_pcb* proceso = queue_pop(cola_ready);
+            if (proceso->PID == pid) {
+                pcb = proceso;
+            } else {
+                list_add(lista_ready, proceso);
+            }
+        }
+        // Devolver los otros procesos a la cola
+        for (int i = 0; i < list_size(lista_ready); i++) {
+            queue_push(cola_ready, list_get(lista_ready, i));
+        }
+        list_destroy(lista_ready);
+        pthread_mutex_unlock(&mutex_cola_ready);
     }
 
-    cpu_encontrada->pcb->estado_actual = EXIT;
-    cpu_encontrada->pcb = NULL;
+    if (pcb == NULL) {
+        log_error(kernel_logger, "No se encontró el proceso con PID %d para finalizar", pid);
+        return;
+    }
+    
+    cambiar_estado_proceso(pcb, EXIT_P);
+
+    // Conectar con memoria para finalizar el proceso
+    int socket_memoria_local = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria_local == -1) {
+        log_error(kernel_logger, "Error al conectar con memoria para finalizar proceso %d", pid);
+        return;
+    }
 
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
     t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    enviar_paquete(paquete, socket_memoria_local);
     
-    int cod_op = recibir_operacion(socket_memoria);
+    int cod_op = recibir_operacion(socket_memoria_local);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        
+        // Loguear métricas antes de liberar el PCB
+        loguear_metricas_proceso(pcb);
+        log_info(kernel_logger, "## (%d) - Finaliza el proceso", pid);
+        
+        // Liberar PCB
+        free(pcb->archivo);
+        free(pcb);
+        
+        // Intentar mover más procesos de NEW a READY
+        planificador_largo_plazo();
+        
         despachar_a_cpu();
     } 
+    
+    liberar_conexion(socket_memoria_local);
 }
 
 
 void syscall_dump_memory(int pid){
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
+    log_info(kernel_logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pid);
+    
+    // Buscar CPU que ejecuta el proceso con mutex para evitar condiciones de carrera
+    t_cpu* cpu_encontrada = NULL;
+    t_pcb* pcb = NULL;
+    
+    pthread_mutex_lock(&mutex_cpus);
+    void buscar_cpu_por_pid(char* key, void* value) {
+        t_cpu* cpu = (t_cpu*)value;
+        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
+            cpu_encontrada = cpu;
+        }
+    }
+    
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
+    
+    if (cpu_encontrada != NULL) {
+        pcb = cpu_encontrada->pcb;
+        cpu_encontrada->pcb = NULL; // Liberar CPU inmediatamente
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+    
+    if (pcb == NULL) {
+        log_error(kernel_logger, "No se encontró el proceso con PID %d para dump", pid);
+        return;
+    }
+    
+    // Bloquear el proceso
+    cambiar_estado_proceso(pcb, BLOCKED);
+    
+    // Conectar con memoria para el dump
+    int socket_memoria_local = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria_local == -1) {
+        log_error(kernel_logger, "Error al conectar con memoria para dump del proceso %d", pid);
+        return;
+    }
     
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
     t_paquete* paquete = crear_paquete(K_M_MEMORY_DUMP, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    enviar_paquete(paquete, socket_memoria_local);
 
-    int cod_op = recibir_operacion(socket_memoria);
+    int cod_op = recibir_operacion(socket_memoria_local);
     if (cod_op == M_K_DUMP_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
-    } 
-
+        
+        // Desbloquear el proceso y enviarlo a READY
+        cambiar_estado_proceso(pcb, READY);
+        
+        pthread_mutex_lock(&mutex_cola_ready);
+        queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
+        
+        despachar_a_cpu();
+    } else {
+        // Error en dump: enviar proceso a EXIT
+        log_error(kernel_logger, "Error en dump de memoria para PID %d", pid);
+        cambiar_estado_proceso(pcb, EXIT_P);
+        
+        // Liberar PCB
+        free(pcb->archivo);
+        free(pcb);
+        
+        despachar_a_cpu();
+    }
+    
+    liberar_conexion(socket_memoria_local);
 }
 void syscall_error(int pid){
     
@@ -102,7 +180,7 @@ void syscall_error(int pid){
     t_cpu* cpu_encontrada = NULL;
 
     void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
+        t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
             cpu_encontrada = cpu;
         }
@@ -115,8 +193,9 @@ void syscall_error(int pid){
         return;
     }
     
+    t_pcb* pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
-    cpu_encontrada->pcb->estado_actual = EXIT;
+    pcb->estado_actual = EXIT_P;
 
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -126,6 +205,11 @@ void syscall_error(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        
+        // Liberar PCB
+        free(pcb->archivo);
+        free(pcb);
+        
         despachar_a_cpu();
     } 
 }
@@ -146,8 +230,15 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     t_pcb* pcb = NULL;
     t_cpu* cpu_encontrada = NULL;
 
+    if (pcb_io == NULL) {
+        log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
+        return;
+    }
+
+    // Buscar el proceso en las CPUs con mutex para evitar condiciones de carrera
+    pthread_mutex_lock(&mutex_cpus);
     void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
+        t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
             cpu_encontrada = cpu;
         }
@@ -155,36 +246,43 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     dictionary_iterator(cpus, buscar_cpu_por_pid);
 
-    if (pcb_io == NULL) {
-        log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
+    if (cpu_encontrada != NULL) {
+        pcb = cpu_encontrada->pcb;
+        cpu_encontrada->pcb = NULL; // Liberar CPU inmediatamente
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+
+    if (pcb == NULL) {
+        log_error(kernel_logger, "No se encontró el proceso con PID %d para IO", pid);
+        free(pcb_io);
         return;
     }
 
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
-
-    pcb = cpu_encontrada->pcb;
-    cpu_encontrada->pcb = NULL;
+    log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pid);
 
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
-        pcb->estado_actual = EXIT;
-        log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pid);
+        pcb->estado_actual = EXIT_P;
+        log_info(kernel_logger, "## (%d) Pasa del estado EXEC al estado EXIT", pid);
+        free(pcb->archivo);
         free(pcb);
         free(pcb_io);
         return;
     }
 
-    // Bloqeo la pcb y la encolo en el io solicitado
-    pcb->estado_actual = BLOCKED;
+    // Bloquear la pcb y la encolo en el io solicitado
+    cambiar_estado_proceso(pcb, BLOCKED);
     pcb->PC = pc;
     pcb_io->pcb = pcb;
     pcb_io->tiempo_io = tiempo;
+    
+    pthread_mutex_lock(&mutex_ios);
     t_io* io = dictionary_get(ios, nombre_io);
     queue_push(io->procesos, pcb_io);
+    pthread_mutex_unlock(&mutex_ios);
 
     log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->PID, nombre_io);
-    log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado BLOCKED", pcb->PID);
 
     ejecutar_siguiente(nombre_io);
 }
@@ -247,12 +345,18 @@ void atender_fin_io(int socket) {
     dispositivo->pcb_io = NULL;
     pthread_mutex_unlock(&mutex_dispositivos);
 
+    // Actualizar estado del proceso
+    cambiar_estado_proceso(pcb_io->pcb, READY);
+
     //Lo mando a Ready
     pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, pcb_io->pcb);
     pthread_mutex_unlock(&mutex_cola_ready);
 
     log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_io->pcb->PID);
+
+    // Liberar la estructura pcb_io
+    free(pcb_io);
 
     //Ejecuto el siguiente en la espera de su IO
     ejecutar_siguiente(dispositivo->nombre_io);

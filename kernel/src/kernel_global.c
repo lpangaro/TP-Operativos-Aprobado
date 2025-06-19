@@ -17,6 +17,7 @@ char* PUERTO_ESCUCHA_IO = NULL;
 char* ALGORITMO_CORTO_PLAZO = NULL;
 char* ALGORITMO_INGRESO_A_READY = NULL;
 double ALFA = 0.0;
+int ESTIMACION_INICIAL = 0;
 int TIEMPO_SUSPENSION = 0;
 char* LOG_LEVEL = NULL;
 
@@ -56,5 +57,9 @@ t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_new = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
+
+// Planificador de largo plazo
+pthread_t hilo_plp;
+bool planificador_activo = false;
 
 

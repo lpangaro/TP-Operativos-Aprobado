@@ -4,6 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <utils/utils.h>
+#include <time.h>
+
+// Declaraciones de funciones auxiliares
+extern time_t obtener_timestamp_actual();
+extern void loguear_metricas_proceso(t_pcb* pcb);
+extern void planificador_largo_plazo();
 
 void syscall_init_proc(int pid, char* archivo, int tamanio);
 void syscall_exit(int pid);

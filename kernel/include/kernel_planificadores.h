@@ -32,10 +32,27 @@ void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
 // Ejecución
 void despachar_a_cpu();
 void mover_a_ready(void);
+void verificar_desalojo_srt(t_pcb* nuevo_proceso);
+void enviar_interrupcion_cpu(int socket_interrupt);
+
+// Planificador de largo plazo
+void planificador_largo_plazo();
+void intentar_mover_procesos_a_ready();
+t_pcb* obtener_siguiente_new_fifo();
+t_pcb* obtener_siguiente_new_pmcp();
+void* hilo_planificador_largo_plazo(void* arg);
+void iniciar_planificador_largo_plazo();
+void detener_planificador_largo_plazo();
 
 // Syscalls y finalización
 void manejar_syscall_init_proc(int pid, char* archivo, int tamanio);
 void finalizar_proceso(t_pcb* pcb);
+void loguear_metricas_proceso(t_pcb* pcb);
+
+// Gestión de tiempo y estado
+time_t obtener_timestamp_actual();
+long obtener_timestamp_milisegundos();
+void cambiar_estado_proceso(t_pcb* pcb, t_estado nuevo_estado);
 
 // Otros
 void enviar_peticion_cpu(int socket, int PID, int PC);

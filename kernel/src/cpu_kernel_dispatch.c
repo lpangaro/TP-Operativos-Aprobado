@@ -1,7 +1,7 @@
 #include "../include/cpu_kernel_dispatch.h"
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
-
+#include "../include/kernel_planificadores.h"
 
 #include <commons/log.h>
 #include <commons/string.h>
@@ -68,8 +68,29 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int pid = extraer_int_del_buffer(buffer);
                 char* archivo = extraer_string_del_buffer(buffer);
                 int tamanio = atoi(extraer_string_del_buffer(buffer));
+                int pc_updated = extraer_int_del_buffer(buffer); // PC incrementado del CPU
 
                 syscall_init_proc(pid, archivo, tamanio);
+                
+                // Para INIT_PROC, el proceso debe continuar ejecutando inmediatamente
+                // Buscar el proceso y enviarlo de vuelta a la CPU
+                pthread_mutex_lock(&mutex_cpus);
+                t_cpu* cpu_actual = NULL;
+                void buscar_cpu_con_pid(char* key, void* value) {
+                    t_cpu* cpu = (t_cpu*)value;
+                    if (cpu->socket_dispatch == socket_cpu_dispatch) {
+                        cpu_actual = cpu;
+                    }
+                }
+                dictionary_iterator(cpus, buscar_cpu_con_pid);
+                
+                if (cpu_actual && cpu_actual->pcb && cpu_actual->pcb->PID == pid) {
+                    // Actualizar el PC del proceso con el PC incrementado del CPU
+                    cpu_actual->pcb->PC = pc_updated;
+                    // Enviar el proceso de vuelta para continuar ejecutando
+                    enviar_peticion_cpu(socket_cpu_dispatch, pid, pc_updated);
+                }
+                pthread_mutex_unlock(&mutex_cpus);
                 
                 eliminar_buffer(buffer);
                 free(archivo);
@@ -94,7 +115,25 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_DUMP_MEMORY: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
+                int pc_updated = extraer_int_del_buffer(buffer); // PC incrementado del CPU
+                
+                // Actualizar el PC del proceso antes de bloquearlo
+                pthread_mutex_lock(&mutex_cpus);
+                void actualizar_pc_proceso(char* key, void* value) {
+                    t_cpu* cpu = (t_cpu*)value;
+                    if (cpu->pcb && cpu->pcb->PID == pid) {
+                        cpu->pcb->PC = pc_updated;
+                    }
+                }
+                dictionary_iterator(cpus, actualizar_pc_proceso);
+                pthread_mutex_unlock(&mutex_cpus);
+                
                 syscall_dump_memory(pid);
+                
+                // Para DUMP_MEMORY, el proceso se bloquea y luego se replanifica automáticamente
+                // No necesitamos enviar nada de vuelta aquí
+                
+                eliminar_buffer(buffer);
                 break;
             }
 

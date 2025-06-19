@@ -29,13 +29,16 @@ typedef struct {
     int PC;
     //orden: [NUEVO, READY, READY SUSPEND, BLOCKED, BLOCKED SUSPEND, EXEC, FINISH]
     int ME[NUM_ESTADOS]; //Métricas de Estado, cantidad de veces que el proceso estuvo en cada estado.
-    time_t MT[NUM_ESTADOS]; //Métricas de Tiempo por estado, tiempo que el proceso estuvo en cada estado. (usar temporal.h de commons)
+    long MT[NUM_ESTADOS]; //Métricas de Tiempo por estado, tiempo TOTAL en milisegundos que el proceso estuvo en cada estado.
+    
+    time_t timestamp_entrada_estado_actual; // Timestamp cuando entró al estado actual
 
     //Estas cosas no las pide el tp explicitamente
     double estimacion_actual;
     t_estado estado_actual;
     void* tabla_paginas;
     char* archivo;
+    int tamanio; // Tamaño del proceso en memoria
 } t_pcb;
 
 // VARIABLES GLOBALES
@@ -106,6 +109,7 @@ extern char* PUERTO_ESCUCHA_IO;
 extern char* ALGORITMO_CORTO_PLAZO;
 extern char* ALGORITMO_INGRESO_A_READY;
 extern double ALFA;
+extern int ESTIMACION_INICIAL;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
 
@@ -124,6 +128,10 @@ extern t_dictionary* dispositivos_cpu_interrupt_conectados;
 
 void primer_proceso(char* nombre_archivo, char* size);
 
+// Planificador de largo plazo en hilo separado
+void* hilo_planificador_largo_plazo(void* arg);
+extern pthread_t hilo_plp;
+extern bool planificador_activo;
 
 #include "cpu_kernel_dispatch.h"
 #include "cpu_kernel_interrupt.h"
