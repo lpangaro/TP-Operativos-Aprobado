@@ -52,6 +52,37 @@ void* atender_cpu_kernel_interrupt(void* arg) {
             free(cpu_id);
 
             break;
+            
+            case CPU_K_INTERRUPT_RESPONSE: {
+                t_buffer* buffer = recibir_buffer(socket_cpu_interrupt);
+                int pid = extraer_int_del_buffer(buffer);
+                int tiempo_ejecutado = extraer_int_del_buffer(buffer);
+                
+                // Buscar el proceso y actualizarlo
+                t_pcb* pcb = NULL;
+                pthread_mutex_lock(&mutex_cola_ready);
+                
+                // El proceso ya debería estar en READY después de la interrupción
+                t_list* lista_ready = list_create();
+                while (!queue_is_empty(cola_ready)) {
+                    t_pcb* proceso = queue_pop(cola_ready);
+                    if (proceso->PID == pid) {
+                        pcb = proceso;
+                        manejar_fin_burst_cpu(pcb, tiempo_ejecutado);
+                    }
+                    list_add(lista_ready, proceso);
+                }
+                
+                // Devolver procesos a la cola
+                for (int i = 0; i < list_size(lista_ready); i++) {
+                    queue_push(cola_ready, list_get(lista_ready, i));
+                }
+                list_destroy(lista_ready);
+                pthread_mutex_unlock(&mutex_cola_ready);
+                
+                eliminar_buffer(buffer);
+                break;
+            }
 
             case PAQUETE:
 

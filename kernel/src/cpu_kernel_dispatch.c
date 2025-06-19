@@ -58,7 +58,6 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             
 
             case CPU_K_REPLANIFICAR: {
-                log_info(kernel_logger, "CPU solicitó replanificación (socket %d)", socket_cpu_dispatch);
                 break;
             }
 
@@ -101,9 +100,26 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 
                 int pid = extraer_int_del_buffer(buffer);
+                int tiempo_ejecutado = extraer_int_del_buffer(buffer); // Nuevo: tiempo ejecutado
                 char* dispositivo = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(extraer_string_del_buffer(buffer));
                 int pc = extraer_int_del_buffer(buffer);
+                
+                // Buscar el PCB y actualizar estimación antes de hacer IO
+                pthread_mutex_lock(&mutex_cpus);
+                t_cpu* cpu_encontrada = NULL;
+                void buscar_cpu_con_pid_io(char* key, void* value) {
+                    t_cpu* cpu = (t_cpu*)value;
+                    if (cpu->socket_dispatch == socket_cpu_dispatch && cpu->pcb && cpu->pcb->PID == pid) {
+                        cpu_encontrada = cpu;
+                    }
+                }
+                dictionary_iterator(cpus, buscar_cpu_con_pid_io);
+                
+                if (cpu_encontrada && cpu_encontrada->pcb) {
+                    manejar_fin_burst_cpu(cpu_encontrada->pcb, tiempo_ejecutado);
+                }
+                pthread_mutex_unlock(&mutex_cpus);
                 
                 syscall_io(dispositivo, tiempo, pid, pc);
 
@@ -115,6 +131,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_DUMP_MEMORY: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
+                int tiempo_ejecutado = extraer_int_del_buffer(buffer); // Nuevo: tiempo ejecutado
                 int pc_updated = extraer_int_del_buffer(buffer); // PC incrementado del CPU
                 
                 // Actualizar el PC del proceso antes de bloquearlo
@@ -123,6 +140,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                     t_cpu* cpu = (t_cpu*)value;
                     if (cpu->pcb && cpu->pcb->PID == pid) {
                         cpu->pcb->PC = pc_updated;
+                        manejar_fin_burst_cpu(cpu->pcb, tiempo_ejecutado);
                     }
                 }
                 dictionary_iterator(cpus, actualizar_pc_proceso);
@@ -140,6 +158,24 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_EXIT: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
+                int tiempo_ejecutado = extraer_int_del_buffer(buffer); // Nuevo: tiempo ejecutado
+                
+                // Buscar el PCB y actualizar estimación antes de finalizar
+                pthread_mutex_lock(&mutex_cpus);
+                t_cpu* cpu_encontrada = NULL;
+                void buscar_cpu_con_pid_exit(char* key, void* value) {
+                    t_cpu* cpu = (t_cpu*)value;
+                    if (cpu->socket_dispatch == socket_cpu_dispatch && cpu->pcb && cpu->pcb->PID == pid) {
+                        cpu_encontrada = cpu;
+                    }
+                }
+                dictionary_iterator(cpus, buscar_cpu_con_pid_exit);
+                
+                if (cpu_encontrada && cpu_encontrada->pcb) {
+                    manejar_fin_burst_cpu(cpu_encontrada->pcb, tiempo_ejecutado);
+                }
+                pthread_mutex_unlock(&mutex_cpus);
+                
                 syscall_exit(pid);
                 
                 eliminar_buffer(buffer);

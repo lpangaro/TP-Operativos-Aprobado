@@ -11,6 +11,7 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include "mmu.h"
+#include <time.h>
 
 /* VARIABLES GLOBALES */
 extern t_log* cpu_logger;
@@ -58,13 +59,21 @@ t_instruccion* decode(t_buffer* buffer);
 void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger);
 
 bool es_syscall(t_instruccion* instruccion);
-
 int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger);
-bool hay_alguna_interrupcion(void);
+bool hay_alguna_interrupcion();
+
+// Funciones para tracking de tiempo SRT
+long obtener_timestamp_milisegundos_cpu();
+void iniciar_tiempo_ejecucion();
+int calcular_tiempo_ejecutado();
 
 extern bool interrupt;
 extern int pid;
 extern int pc;
+
+// Variables para tracking de tiempo SRT
+extern long tiempo_inicio_ejecucion;
+extern long tiempo_ejecutado_actual;
 
 extern int tam_pagina;
 extern int tam_memoria;

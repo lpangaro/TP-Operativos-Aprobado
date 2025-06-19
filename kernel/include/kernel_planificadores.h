@@ -27,11 +27,14 @@ void planificador_corto_plazo();
 t_pcb* obtener_siguiente_ready();
 t_pcb* siguiente_fifo();
 t_pcb* siguiente_sjf();
+t_pcb* siguiente_srt();
 void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
+void manejar_fin_burst_cpu(t_pcb* pcb, int tiempo_ejecutado);
 
 // Ejecución
 void despachar_a_cpu();
 void mover_a_ready(void);
+void agregar_a_ready_y_verificar_srt(t_pcb* pcb);
 void verificar_desalojo_srt(t_pcb* nuevo_proceso);
 void enviar_interrupcion_cpu(int socket_interrupt);
 

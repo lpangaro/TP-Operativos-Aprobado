@@ -39,6 +39,10 @@ typedef struct {
     void* tabla_paginas;
     char* archivo;
     int tamanio; // Tamaño del proceso en memoria
+    
+    // Campos para SRT (Shortest Remaining Time)
+    long tiempo_inicio_ejecucion;  // Timestamp cuando inició su ráfaga actual de CPU
+    int tiempo_ejecutado_actual;   // Tiempo ejecutado en la ráfaga actual
 } t_pcb;
 
 // VARIABLES GLOBALES

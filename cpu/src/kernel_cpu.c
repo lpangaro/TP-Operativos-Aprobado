@@ -37,6 +37,10 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
 
                 log_trace(cpu_logger, "PID recibido: %d", pid);
                 log_trace(cpu_logger, "PC recibido: %d", pc);
+                
+                // Inicializar tiempo de ejecución para SRT
+                iniciar_tiempo_ejecucion();
+                log_info(cpu_logger, "## PID: %d - Iniciando ejecución en CPU", pid);
 
                 fetch(cpu_logger); 
                             
@@ -78,9 +82,10 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
             break;
 
             case K_CPU_INTERRUPT_PROCESO:
-            t_buffer* buffer = recibir_buffer(socket_kernel_interrupt);
-            interrupt = true;
-            eliminar_buffer(buffer);
+                t_buffer* buffer = recibir_buffer(socket_kernel_interrupt);
+                log_info(cpu_logger, "INTERRUPT");
+                interrupt = true;
+                eliminar_buffer(buffer);
             break;
 
             case -1:

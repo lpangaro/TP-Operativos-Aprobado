@@ -13,6 +13,10 @@ bool interrupt = false;
 int pid = 0;
 int pc = 0;
 
+// Variables para tracking de tiempo SRT
+long tiempo_inicio_ejecucion = 0;
+long tiempo_ejecutado_actual = 0;
+
 int tam_pagina;
 int tam_memoria;
 int entradas_tabla;

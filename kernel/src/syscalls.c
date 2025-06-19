@@ -1,6 +1,15 @@
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
 #include "../include/kernel_planificadores.h"
+#include <commons/string.h>
+
+// Funciones auxiliares para uso con commons
+static int pid_buscado_global = 0; // Variable temporal para búsqueda
+
+bool pcb_tiene_pid_buscado(void* elemento) {
+    t_pcb* pcb = (t_pcb*)elemento;
+    return pcb->PID == pid_buscado_global;
+}
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     t_pcb* pcb = crear_pcb(archivo, tamanio);
@@ -44,17 +53,24 @@ void syscall_exit(int pid){
 
     // Si no encontramos el proceso en las CPUs, buscar en colas (puede estar en transición)
     if (pcb == NULL) {
-        // Buscar en cola READY
+        // Buscar en cola READY usando commons
         pthread_mutex_lock(&mutex_cola_ready);
+        
+        // Convertir cola a lista temporalmente
         t_list* lista_ready = list_create();
         while (!queue_is_empty(cola_ready)) {
-            t_pcb* proceso = queue_pop(cola_ready);
-            if (proceso->PID == pid) {
-                pcb = proceso;
-            } else {
-                list_add(lista_ready, proceso);
-            }
+            list_add(lista_ready, queue_pop(cola_ready));
         }
+        
+        // Buscar el proceso usando list_find de commons
+        pid_buscado_global = pid;
+        pcb = list_find(lista_ready, pcb_tiene_pid_buscado);
+        
+        // Remover el proceso encontrado de la lista
+        if (pcb != NULL) {
+            list_remove_element(lista_ready, pcb);
+        }
+        
         // Devolver los otros procesos a la cola
         for (int i = 0; i < list_size(lista_ready); i++) {
             queue_push(cola_ready, list_get(lista_ready, i));
@@ -84,8 +100,6 @@ void syscall_exit(int pid){
     
     int cod_op = recibir_operacion(socket_memoria_local);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
-        
         // Loguear métricas antes de liberar el PCB
         loguear_metricas_proceso(pcb);
         log_info(kernel_logger, "## (%d) - Finaliza el proceso", pid);
@@ -149,10 +163,12 @@ void syscall_dump_memory(int pid){
 
     int cod_op = recibir_operacion(socket_memoria_local);
     if (cod_op == M_K_DUMP_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
-        
         // Desbloquear el proceso y enviarlo a READY
         cambiar_estado_proceso(pcb, READY);
+        
+        // Resetear tiempo de inicio para la próxima ejecución
+        pcb->tiempo_inicio_ejecucion = 0;
+        pcb->tiempo_ejecutado_actual = 0;
         
         pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb);
@@ -204,8 +220,6 @@ void syscall_error(int pid){
 
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
-        
         // Liberar PCB
         free(pcb->archivo);
         free(pcb);
@@ -259,12 +273,11 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     }
 
     log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pid);
-
+    
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
         pcb->estado_actual = EXIT_P;
-        log_info(kernel_logger, "## (%d) Pasa del estado EXEC al estado EXIT", pid);
         free(pcb->archivo);
         free(pcb);
         free(pcb_io);
@@ -328,7 +341,6 @@ void ejecutar_siguiente(char* nombre_io) {
 
     //Ejecuto el proceso del respectivo dispositivo
     enviar_peticion_io(socket_libre, pcb_io->pcb->PID, pcb_io->tiempo_io);
-    log_info(kernel_logger, "Se envió el proceso %d al dispositivo IO (%s)", pcb_io->pcb->PID, nombre_io);
 }
 
 void atender_fin_io(int socket) {
@@ -345,13 +357,12 @@ void atender_fin_io(int socket) {
     dispositivo->pcb_io = NULL;
     pthread_mutex_unlock(&mutex_dispositivos);
 
-    // Actualizar estado del proceso
-    cambiar_estado_proceso(pcb_io->pcb, READY);
+    // Resetear tiempo de inicio para la próxima ejecución
+    pcb_io->pcb->tiempo_inicio_ejecucion = 0;
+    pcb_io->pcb->tiempo_ejecutado_actual = 0;
 
-    //Lo mando a Ready
-    pthread_mutex_lock(&mutex_cola_ready);
-    queue_push(cola_ready, pcb_io->pcb);
-    pthread_mutex_unlock(&mutex_cola_ready);
+    // Usar la función que verifica SRT al agregar a READY
+    agregar_a_ready_y_verificar_srt(pcb_io->pcb);
 
     log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_io->pcb->PID);
 
