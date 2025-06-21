@@ -6,10 +6,17 @@
 #include <commons/string.h>
 
 
-void crear_proceso(char* archivo, int tamanio) {
+/**
+ * @brief Inicializa el PCB del proceso, cambiar su estado a NEW (lo crea) y lo agrega a la cola NEW
+ * @param pid Process ID
+ * @param archivo El nombre del archivo que contiene el pseudocódigo
+ * @param tamanio El tamaño en memoria que tendrá el proceso
+*/
+void crear_proceso(int pid, char* archivo, int tamanio) {
+    // Inicializa PCB
     t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
     
-    nuevo_pcb->PID = proximo_pid++;
+    nuevo_pcb->PID = pid;
     nuevo_pcb->PC = 0;
     nuevo_pcb->estimacion_actual = ESTIMACION_INICIAL;
     nuevo_pcb->archivo = strdup(archivo);
@@ -21,14 +28,15 @@ void crear_proceso(char* archivo, int tamanio) {
         nuevo_pcb->MT[i] = NULL;
     }
 
-    // Inicializar estado inicial como NEW
+    // Inicializa estado como NEW
     nuevo_pcb->estado_actual = NEW;
     cambiar_estado(nuevo_pcb, NEW);
 
-    // Log obligatorio de creación de proceso
-    log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->PID); 
+    // Agrega el proceso a la cola NEW
     queue_push(cola_new, nuevo_pcb);
 }
+
+
 
 // ===============================================
 // PLANIFICADORES
@@ -113,31 +121,62 @@ t_pcb* siguiente_ready_pmcp() {
     return proceso_mas_chico;
 }
 
+
+
+// Variable global temporal para utilizar la función de búsqueda de CPU libre
+t_cpu* cpu_libre_temp = NULL;
+
+
+/**
+ * @brief Busca una CPU libre. Es una función a ser llamada con dictionary_iterator().
+*/
+ void buscar_cpu_libre(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*) value;
+    if (cpu->pcb == NULL) {
+        cpu_libre_temp = cpu;
+    }
+}
+
+
 void planificador_corto_plazo(){
     t_pcb* pcb = NULL;
     
+    // WIP primero debe comprobarse si hay procesos en ready.
+        // si no hay, termina el plani de corto
+        // si hay, preguntar por CPU libre.
+        // si hay CPU libre, se manda proceso a ejecutar.
+        // si no hay CPU libre y el algoritmo es SRT, "t_pcb* que_proceso_desalojar()"
+        // una vez obtenido el proceso a desalojar, se envia peticion a la CPU para que desaloje
+        // se espera respuesta de la CPU de que el proceso fue desalojado, y se manda proceso a ejecutar
+        // si hay, hay decidir según algoritmo cuál debería ir a ejecutar.
+
+    // 1. Verificar si hay procesos en READY esperando a poder ejecutar
+        // 1.1 No hay procesos en la cola READY -> return
+        // 1.2 Hay procesos en la cola READY -> continue
+    // 2. Buscar CPU libre
+        // 2.1 Hay CPU libre
+            // Se llama a siguiente_exec() segun algoritmo (FIFO o SJF, porque SJF/SRT en este caso son lo mismo)
+        // 2.2 No hay CPU libre
+            // 2.2.1 FIFO o SJF
+                // toca esperar, return
+            // 2.2.2 SRT
+                // Se llama a siguiente_exec_srt() para saber qué proceso de la cola READY va a ejecutar
+                // Se llama a desalojar_proceso() (envía petición a la CPU )
+                // process to exec
+
+
     if (strcmp(ALGORITMO_CORTO_PLAZO, "FIFO") == 0) {
         pcb = siguiente_exec_fifo();
-    } else if (strcmp(ALGORITMO_CORTO_PLAZO, "SJF") == 0 || strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
+    } else if (strcmp(ALGORITMO_CORTO_PLAZO, "SJF") == 0) {
         pcb = siguiente_exec_sjf();
     } else {
         log_error(kernel_logger, "Algoritmo de planificación no reconocido: %s", ALGORITMO_CORTO_PLAZO);
         return;
     }
 
-    // Primero verificar si hay CPUs disponibles
-    int socket_libre = -1;
-    t_cpu* cpu_libre = NULL;
-
-    void buscar_cpu_libre(char* key, void* value) {
-        t_cpu* cpu = (t_cpu*) value;
-        if (cpu->pcb == NULL && socket_libre == -1) {
-            socket_libre = cpu->socket_dispatch;
-            cpu_libre = cpu;
-        }
-    }    dictionary_iterator(cpus, buscar_cpu_libre);
+    dictionary_iterator(cpus, buscar_cpu_libre);
     
-    if (socket_libre == -1 || cpu_libre == NULL) {
+    if (cpu_libre_temp == NULL) {
         if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
             if (verificar_desalojo_srt(pcb)) {
                 log_info(kernel_logger, "## SRT: Desalojo iniciado, el scheduler será llamado cuando se libere la CPU");
@@ -214,6 +253,100 @@ t_pcb* siguiente_exec_sjf() {
 // ===============================================
 // FUNCIONES SRT (SHORTEST REMAINING TIME)
 // ===============================================
+
+
+
+
+
+
+/*
+Cuando ingresa un proceso a READY, con algoritmo SRT, quiero:
+- Saber si hay al menos una CPU libre
+- Si hay una libre, manda a ejecutar ahí. Si no, se activa protocolo DESALOJO SRT
+- Saber la próxima ráfaga de CPU del proceso que acaba de ingresar a READY
+- Saber, para cada CPU, la ráfaga restante de CPU de cada proceso en ejecución
+- Loop? para cada CPU. Si la ráfaga del proceso ingresante es mayor, pregunto a la siguiente CPU.
+- Si no encuentra ninguna CPU que esté ejecutando un proceso al que le quede menos ráfaga que la que acaba de ingresar, no se desaloja a nadie.
+- Si encuentra un proceso para desalojar (ráfaga de CPU del proceso ejecutando > ráfaga de CPU del proceso ingresante), se envía petición a CPU de desalojo.
+- Se espera respuesta de CPU de proceso desalojado, y se envía petición de ejecución de proceso (supongo que ya existe una syscall así)
+
+*/
+
+
+t_pcb* siguiente_exec_srt() {
+    if (queue_is_empty(cola_ready)) {
+        return NULL;
+    }
+
+    log_debug(kernel_logger, "## SRT: Cola READY tiene %d procesos", queue_size(cola_ready));
+
+    // Convertir cola a lista temporal para buscar el menor
+    t_list* lista_ready = list_create();
+    while (!queue_is_empty(cola_ready)) {
+        t_pcb* proceso = queue_pop(cola_ready);
+        log_debug(kernel_logger, "## SRT: Proceso PID %d con estimación %ld en READY", 
+                 proceso->PID, proceso->estimacion_actual);
+        list_add(lista_ready, proceso);
+    }
+
+    // Encontrar el proceso con menor estimación de la cola
+    t_pcb* proceso_menor_estimacion = (t_pcb*)list_get_minimum(lista_ready, comparar_estimacion_procesos);
+
+    log_info(kernel_logger, "## SRT: Candidato PID %d con estimación %ld", 
+             proceso_menor_estimacion->PID, proceso_menor_estimacion->estimacion_actual);
+
+    // Evaluar si hay algún proceso en ejecución con mayor tiempo restante
+    int cpu_id_a_desalojar = -1;
+    int64_t tiempo_candidato = proceso_menor_estimacion->estimacion_actual;
+
+    for (int i = 0; i < cantidad_cpus; i++) {
+        t_cpu* cpu = cpus_en_uso[i];
+        if (cpu->proceso_en_ejecucion != NULL) {
+            t_pcb* p_actual = cpu->proceso_en_ejecucion;
+            int64_t tiempo_ejecutado = temporal_gettime(p_actual->tiempo_en_ejecucion);
+            int64_t tiempo_restante = p_actual->estimacion_actual - tiempo_ejecutado;
+
+            log_debug(kernel_logger, "## SRT: CPU %d ejecutando PID %d con tiempo restante %ld", 
+                      cpu->id, p_actual->PID, tiempo_restante);
+
+            if (tiempo_restante > tiempo_candidato) {
+                cpu_id_a_desalojar = cpu->id;
+                break;  // Desaloja el primero que tenga más tiempo restante
+            }
+        }
+    }
+
+    // Restaurar los procesos a la cola READY excepto el candidato
+    list_remove_element(lista_ready, proceso_menor_estimacion);
+    while (!list_is_empty(lista_ready)) {
+        queue_push(cola_ready, list_remove(lista_ready, 0));
+    }
+    list_destroy(lista_ready);
+
+    if (cpu_id_a_desalojar != -1) {
+        log_info(kernel_logger, "## SRT: Desalojo solicitado al CPU %d", cpu_id_a_desalojar);
+        avisar_cpu_desalojo(cpu_id_a_desalojar);
+        return NULL;  // No se planifica nada aún, se espera el desalojo
+    }
+
+    return proceso_menor_estimacion;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // Funciones SRT (Shortest Remaining Time) para desalojo
 bool verificar_desalojo_srt(t_pcb* nuevo_proceso) {

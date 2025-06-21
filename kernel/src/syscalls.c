@@ -14,11 +14,14 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
         return;
     }
 
+    // WIP falta una espera activa para poder iniciar el proceso?
+        // o en realidad nunca se debería "llegar" a esta funcion syscall_init_proc si hay procesos en la cola de suspended ready
+        // creo que este if es una validación que debería hacerse previo a la llamada de la syscall. pendiente revisar
     if(queue_is_empty(cola_susp_ready)){ 
-        crear_proceso(archivo, tamanio);
+        crear_proceso(pid, archivo, tamanio);
+        log_creacion_proceso(nuevo_pcb->PID);
         planificador_largo_plazo();
     }
-    
 }
 
 void syscall_exit(int pid){

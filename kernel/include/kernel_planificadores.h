@@ -16,7 +16,7 @@
 #include "kernel.h"
 
 // Creación y gestión de PCB
-void crear_proceso(char* archivo, int tamanio);
+void crear_proceso(int pid, char* archivo, int tamanio);
 void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado);
 
 // Planificadores
