@@ -54,7 +54,7 @@ void planificador_corto_plazo(){
         cargar_int_al_buffer(buffer, pcb->PC);
 
         t_paquete* paquete = crear_paquete(K_CPU_EXEC_PROCESO, buffer);
-        enviar_paquete(paquete, cpu_libre->socket_dispatch);
+        enviar_paquete(paquete, cpu_libre_temp->socket_dispatch);
 
         return;
     } else {
@@ -69,7 +69,8 @@ void planificador_corto_plazo(){
             
         // 3. Comparo ráfagas y determino si la ráfaga de mayor duración de un proceso ejecutando es mayor a la estimada del proceso entrante
             t_cpu* cpu_candidata_desalojo = encontrar_cpu_con_mayor_tiempo_restante(); // CPU candidata a ser desalojada
-            int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - cpu_candidata_desalojo->pcb->tiempo_ejecutado;
+            int64_t tiempo_ejecutado = temporal_gettime(cpu_candidata_desalojo->pcb->tiempo_ejecutado);
+            int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - tiempo_ejecutado;
 
             if(pcb->estimacion_actual > rafaga_restante){
             // 3.1. Es mayor:
@@ -221,7 +222,7 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     cambiar_estado(nuevo_proceso, EXEC);
     
     // Iniciar la rafaga del nuevo proceso
-    nuevo_proceso->rafaga = temporal_create();
+    nuevo_proceso->tiempo_ejecutado = temporal_create();
 
     log_info(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
              nuevo_proceso->PID, proceso_desalojado->PID);

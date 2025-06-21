@@ -14,6 +14,7 @@
 // Archivos locales
 #include "io_kernel.h"
 #include "kernel.h"
+#include "logs.h"
 
 // Creación y gestión de PCB
 void crear_proceso(int pid, char* archivo, int tamanio);

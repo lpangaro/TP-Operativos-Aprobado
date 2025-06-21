@@ -23,7 +23,7 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
         // creo que este if es una validación que debería hacerse previo a la llamada de la syscall. pendiente revisar
     if(queue_is_empty(cola_susp_ready)){ 
         crear_proceso(pid, archivo, tamanio);
-        log_creacion_proceso(nuevo_pcb->PID);
+        log_creacion_proceso(pid);
         planificador_largo_plazo();
     }
 }

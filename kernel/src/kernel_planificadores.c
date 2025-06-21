@@ -211,9 +211,7 @@ void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado) {
     // Log de transición de estado
     char* estado_nombres[] = {"NEW", "READY", "EXEC", "BLOCKED", "SUSP_READY", "SUSP_BLOCKED", "EXIT_P"};
     if (estado_anterior >= 0 && estado_anterior < NUM_ESTADOS) {
-        log_c
-        log_info(kernel_logger, "## (%d) Pasa del estado %s al estado %s", 
-                 pcb->PID, estado_nombres[estado_anterior], estado_nombres[nuevo_estado]);
+        log_cambio_estado(pcb->PID, estado_nombres[estado_anterior], estado_nombres[nuevo_estado]);
     }
 }
 
