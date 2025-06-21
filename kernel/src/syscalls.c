@@ -1,45 +1,24 @@
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
+#include "../include/kernel_planificadores.h"
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
-    t_pcb* pcb = crear_pcb(archivo, tamanio);
-    
     if(pid != 0) {
         log_info(kernel_logger, "## PID: %d - Solicitó syscall: INIT_PROC", pid);
     }
     
     if (socket_memoria == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
+        return;
     }
 
-    t_buffer* buffer = crear_buffer();
-    cargar_string_al_buffer(buffer, archivo);
-    cargar_int_al_buffer(buffer, tamanio);
-    cargar_int_al_buffer(buffer, pcb->PID);
-
-    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
-
-    int cod_op = recibir_operacion(socket_memoria);
-
-    if (cod_op == M_K_INIT_PROCESO_OK) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
-        log_info(kernel_logger, "Memoria aceptó la creación del proceso");
-        agregar_a_new(pcb);
-        mover_a_ready();
-        despachar_a_cpu();
-        eliminar_buffer(buffer_resp);
-    } else if (cod_op == M_K_RESPUESTA_ERROR) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
-        char* mensaje_error = extraer_string_del_buffer(buffer_resp);
-        log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
-        free(mensaje_error);
-        eliminar_buffer(buffer_resp);
-    } else {
-        log_error(kernel_logger, "Operación desconocida recibida de Memoria");
+    if(queue_is_empty(cola_susp_ready)){ 
+        crear_proceso(archivo, tamanio);
+        planificador_largo_plazo();
     }
+    
 }
 
 void syscall_exit(int pid){
@@ -63,7 +42,8 @@ void syscall_exit(int pid){
         return;
     }
 
-    cpu_encontrada->pcb->estado_actual = EXIT;
+    t_pcb* pcb = cpu_encontrada->pcb;
+    cambiar_estado(pcb, EXIT_P);
     cpu_encontrada->pcb = NULL;
 
     t_buffer* buffer = crear_buffer();
@@ -74,11 +54,11 @@ void syscall_exit(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
-        despachar_a_cpu();
+        planificador_corto_plazo();
     } 
 }
 
-
+//terminar
 void syscall_dump_memory(int pid){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
@@ -115,8 +95,9 @@ void syscall_error(int pid){
         return;
     }
     
+    t_pcb* pcb = cpu_encontrada->pcb;
+    cambiar_estado(pcb, EXIT_P);
     cpu_encontrada->pcb = NULL;
-    cpu_encontrada->pcb->estado_actual = EXIT;
 
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -126,7 +107,7 @@ void syscall_error(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
-        despachar_a_cpu();
+        planificador_corto_plazo();
     } 
 }
 
@@ -160,23 +141,30 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         return;
     }
 
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        free(pcb_io);
+        return;
+    }
+
     log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
 
     pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
 
+    actualizar_estimacion(pcb);
+
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
-        pcb->estado_actual = EXIT;
-        log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pid);
+        cambiar_estado(pcb, EXIT_P);
         free(pcb);
         free(pcb_io);
         return;
     }
 
     // Bloqeo la pcb y la encolo en el io solicitado
-    pcb->estado_actual = BLOCKED;
+    cambiar_estado(pcb, BLOCKED);
     pcb->PC = pc;
     pcb_io->pcb = pcb;
     pcb_io->tiempo_io = tiempo;
@@ -184,7 +172,6 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     queue_push(io->procesos, pcb_io);
 
     log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->PID, nombre_io);
-    log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado BLOCKED", pcb->PID);
 
     ejecutar_siguiente(nombre_io);
 }
@@ -336,5 +323,3 @@ void enviar_peticion_io(int socket, int PID, int tiempo) {
     //La envío
     enviar_paquete(paquete, socket);
 }
-
-

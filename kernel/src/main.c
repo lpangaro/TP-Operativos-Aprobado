@@ -19,9 +19,10 @@ int main(int argc, char* argv[]) {
     PUERTO_ESCUCHA_IO = config_get_string_value(kernel_config, "PUERTO_ESCUCHA_IO");
     ALGORITMO_CORTO_PLAZO = config_get_string_value(kernel_config, "ALGORITMO_CORTO_PLAZO");
     ALGORITMO_INGRESO_A_READY = config_get_string_value(kernel_config, "ALGORITMO_INGRESO_A_READY");
-    ALFA = config_get_int_value(kernel_config, "ALFA");
+    ALFA = config_get_double_value(kernel_config, "ALFA");
     TIEMPO_SUSPENSION = config_get_int_value(kernel_config, "TIEMPO_SUSPENSION");
     LOG_LEVEL = config_get_string_value(kernel_config, "LOG_LEVEL");
+    ESTIMACION_INICIAL = config_get_int_value(kernel_config, "ESTIMACION_INICIAL");
 
     // Inicializar estructuras de datos
     cola_new = queue_create();

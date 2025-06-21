@@ -70,6 +70,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int tamanio = atoi(extraer_string_del_buffer(buffer));
 
                 syscall_init_proc(pid, archivo, tamanio);
+                // El planificador se llama dentro de syscall_init_proc cuando es necesario
                 
                 eliminar_buffer(buffer);
                 free(archivo);
@@ -83,9 +84,11 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 char* dispositivo = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(extraer_string_del_buffer(buffer));
                 int pc = extraer_int_del_buffer(buffer);
-                
+
                 syscall_io(dispositivo, tiempo, pid, pc);
 
+                planificador_corto_plazo();
+                
                 eliminar_buffer(buffer);
                 free(dispositivo);
                 break;
@@ -94,17 +97,21 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_DUMP_MEMORY: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
+
                 syscall_dump_memory(pid);
+                
+                eliminar_buffer(buffer);
                 break;
             }
 
             case CPU_K_EXIT: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
+
                 syscall_exit(pid);
+                // El planificador se llama dentro de syscall_exit después de liberar la CPU
                 
                 eliminar_buffer(buffer);
-                
                 break;
             }
 

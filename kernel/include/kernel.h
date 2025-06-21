@@ -14,6 +14,7 @@
 #include <commons/collections/list.h>
 #include <commons/collections/queue.h>
 #include <commons/collections/dictionary.h>
+#include <commons/temporal.h>
 
 typedef enum {
     NEW,
@@ -28,14 +29,15 @@ typedef struct {
     int PID;
     int PC;
     //orden: [NUEVO, READY, READY SUSPEND, BLOCKED, BLOCKED SUSPEND, EXEC, FINISH]
-    int ME[NUM_ESTADOS]; //Métricas de Estado, cantidad de veces que el proceso estuvo en cada estado.
-    time_t MT[NUM_ESTADOS]; //Métricas de Tiempo por estado, tiempo que el proceso estuvo en cada estado. (usar temporal.h de commons)
+    int ME[NUM_ESTADOS]; 
+    t_temporal* MT[NUM_ESTADOS]; 
 
-    //Estas cosas no las pide el tp explicitamente
-    double estimacion_actual;
-    t_estado estado_actual;
-    void* tabla_paginas;
-    char* archivo;
+    t_estado estado_actual; // Estado actual del PCB
+    char* archivo; // Nombre del archivo del proceso
+    int tamanio; // Tamaño del proceso
+
+    int64_t estimacion_actual;
+    t_temporal* rafaga;
 } t_pcb;
 
 // VARIABLES GLOBALES
@@ -108,6 +110,7 @@ extern char* ALGORITMO_INGRESO_A_READY;
 extern double ALFA;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
+extern int ESTIMACION_INICIAL;
 
 // File Descriptor de sockets
 extern int socket_memoria;

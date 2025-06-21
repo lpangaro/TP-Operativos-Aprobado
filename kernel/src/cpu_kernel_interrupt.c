@@ -1,5 +1,7 @@
 #include "../include/cpu_kernel_interrupt.h"
 #include "../include/kernel.h"
+#include "../include/kernel_planificadores.h"
+#include "../include/syscalls.h"
 
 void* atender_cpu_kernel_interrupt(void* arg) {
     int socket_cpu_interrupt = *((int*)arg);

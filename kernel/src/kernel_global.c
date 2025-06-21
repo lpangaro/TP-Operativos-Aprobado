@@ -19,6 +19,7 @@ char* ALGORITMO_INGRESO_A_READY = NULL;
 double ALFA = 0.0;
 int TIEMPO_SUSPENSION = 0;
 char* LOG_LEVEL = NULL;
+int ESTIMACION_INICIAL = 0;
 
 // File descriptors
 int socket_memoria = -1;
