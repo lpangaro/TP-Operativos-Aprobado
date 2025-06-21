@@ -66,42 +66,24 @@ void planificador_corto_plazo(){
         } else {
 
         // 2.2.2 SRT: Se desaloja
-
-            // PROTOCOLO DE DESALOJO
-            // 1. Necesito estimación de ráfaga de proceso a ejecutar (pcb->estimacion_actual)
-            // 2. Necesito estimación de ráfaga restante de los procesos en ejecución
             
-            int cpu_count = dictionary_size(cpus); // Cantidad de CPUs conectadas
-            t_list* cpu_ids = dictionary_keys(cpus); // Retorna IDs de CPUs conectadas
-            
-            // Inicializo lista de ráfagas restantes
-            int64_t rafaga_restante[cpu_count];
-            for(int i=0; i<=cpu_count; i++){
-                rafaga_restante[i] = 0;
-            }
+        // 3. Comparo ráfagas y determino si la ráfaga de mayor duración de un proceso ejecutando es mayor a la estimada del proceso entrante
+            t_cpu* cpu_candidata_desalojo = encontrar_cpu_con_mayor_tiempo_restante(); // CPU candidata a ser desalojada
+            int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - cpu_candidata_desalojo->pcb->tiempo_ejecutado;
 
-            for(int i=0; i<=cpu_count; i++){
-                int cpu_id = list_get(cpu_ids, i);
-                t_cpu* cpu = dictionary_get(cpus, cpu_id);
-
-                rafaga_restante = cpu->pcb->estimacion_actual - cpu->pcb->tiempo_ejecutado; // En milisegundos
-            }
-
-            // Para cada pcb, obtengo la ráfaga restante de "siguiente_rafaga - tiempo_que_ejecutó" (ej. estimé 5, pasaron 3, le quedan 2. es el estimado)
-        // 3. Comparo ráfagas y determino si la ráfaga de mayor duración es de un proceso ejecutando
+            if(pcb->estimacion_actual > rafaga_restante){
             // 3.1. Es mayor:
                 // Envío petición de desalojo a CPU (a través de socket Interrupt)
                 // Espero respuesta de proceso desalojado
                 // Envío t_paquete K_CPU_EXEC_PROCESO
+                desalojar_proceso(cpu_candidata_desalojo, pcb);
+
+            } else {
             // 3.2. Es menor:
                 // No desalojo. Toca esperar, return
-
-        verificar_desalojo_srt(pcb);
-        t_cpu cpu_a_desalojar = NULL; // WIP placeholder
-        desalojar_proceso(cpu_a_desalojar, pcb); // Envía petición a CPU y aguarda respuesta de desalojo OK
-
+                return;
+            }
         }
-
     }
 }
 
@@ -151,6 +133,7 @@ t_pcb* siguiente_exec_sjf() {
 
 
 // Funciones SRT (Shortest Remaining Time) para desalojo
+
 bool verificar_desalojo_srt(t_pcb* nuevo_proceso) {
     if (nuevo_proceso == NULL) {
         return false;
