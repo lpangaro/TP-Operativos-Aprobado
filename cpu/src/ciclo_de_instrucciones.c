@@ -193,7 +193,7 @@ void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){ //TODO: eva
         cargar_int_al_buffer(buffer_interrupt, pc);
         cargar_int_al_buffer(buffer_interrupt, pid);
 
-        t_paquete* paquete = crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer_interrupt);
+        t_paquete* paquete = crear_paquete(CPU_K_INTERRUPT_PROCESO, buffer_interrupt);
 
         enviar_paquete(paquete, socket_kernel_interrupt);
     }

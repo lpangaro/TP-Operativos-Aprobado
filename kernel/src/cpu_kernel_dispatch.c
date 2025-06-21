@@ -84,7 +84,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int pc = extraer_int_del_buffer(buffer);
 
                 syscall_io(dispositivo, tiempo, pid, pc);
-                planificador_corto_plazo();
+                // El planificador de corto plazo se ejecuta automaticamente en su hilo
                 
                 eliminar_buffer(buffer);
                 free(dispositivo);

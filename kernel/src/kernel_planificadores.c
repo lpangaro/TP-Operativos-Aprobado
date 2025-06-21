@@ -5,15 +5,118 @@
 #include <commons/temporal.h>
 #include <commons/string.h>
 
+// ===============================================
+// HILOS DE PLANIFICADORES
+// ===============================================
+
+void* hilo_planificador_largo_plazo(void* arg) {
+    log_info(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
+    
+    while (planificador_activo) {
+        pthread_mutex_lock(&mutex_cola_new);
+        bool hay_procesos_new = !queue_is_empty(cola_new);
+        pthread_mutex_unlock(&mutex_cola_new);
+        
+        if (hay_procesos_new) {
+            planificador_largo_plazo();
+        }
+        
+        // Pausa más larga para el planificador de largo plazo
+        usleep(500000); // 500ms
+    }
+    
+    log_info(kernel_logger, "Planificador de largo plazo terminado");
+    return NULL;
+}
+
+void* hilo_planificador_corto_plazo(void* arg) {
+    log_info(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
+    
+    while (planificador_activo) {
+        pthread_mutex_lock(&mutex_cola_ready);
+        bool hay_procesos_ready = !queue_is_empty(cola_ready);
+        pthread_mutex_unlock(&mutex_cola_ready);
+        
+        if (hay_procesos_ready) {
+            // Verificar si hay CPUs libres o si el algoritmo permite desalojo
+            pthread_mutex_lock(&mutex_cpus);
+            bool hay_cpus_libres = false;
+            
+            void verificar_cpu_libre(char* key, void* value) {
+                t_cpu* cpu = (t_cpu*) value;
+                if (cpu->pcb == NULL) {
+                    hay_cpus_libres = true;
+                }
+            }
+            
+            dictionary_iterator(cpus, verificar_cpu_libre);
+            pthread_mutex_unlock(&mutex_cpus);
+            
+            // Solo ejecutar planificador si hay CPUs libres O si es SRT (que permite desalojo)
+            if (hay_cpus_libres || strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
+                planificador_corto_plazo();
+                // Pausa más corta si hay trabajo productivo
+                usleep(25000); // 25ms
+            } else {
+                // Si hay procesos en READY pero no hay CPUs libres y no se puede desalojar,
+                // esperar más tiempo
+                usleep(100000); // 100ms
+            }
+        } else {
+            // Pausa más larga si no hay trabajo
+            usleep(200000); // 200ms
+        }
+    }
+    
+    log_info(kernel_logger, "Planificador de corto plazo terminado");
+    return NULL;
+}
+
+void iniciar_planificadores() {
+    planificador_activo = true;
+    
+    if (pthread_create(&hilo_plp, NULL, hilo_planificador_largo_plazo, NULL) != 0) {
+        log_error(kernel_logger, "Error al crear hilo del planificador de largo plazo");
+        planificador_activo = false;
+        return;
+    }
+    
+    if (pthread_create(&hilo_pcp, NULL, hilo_planificador_corto_plazo, NULL) != 0) {
+        log_error(kernel_logger, "Error al crear hilo del planificador de corto plazo");
+        planificador_activo = false;
+        pthread_cancel(hilo_plp);
+        return;
+    }
+    
+    log_info(kernel_logger, "Planificadores iniciados en hilos separados");
+}
+
+void detener_planificadores() {
+    if (planificador_activo) {
+        planificador_activo = false;
+        
+        pthread_join(hilo_plp, NULL);
+        pthread_join(hilo_pcp, NULL);
+        
+        log_info(kernel_logger, "Planificadores detenidos");
+    }
+}
+
+// ===============================================
+// PLANIFICADORES ORIGINALES
+// ===============================================
+
 
 void planificador_largo_plazo(){
     t_pcb* pcb = NULL;
 
+    pthread_mutex_lock(&mutex_cola_new);
     if (strcmp(ALGORITMO_INGRESO_A_READY, "FIFO") == 0) {
         pcb = siguiente_ready_fifo();
     } else if (strcmp(ALGORITMO_INGRESO_A_READY, "PMCP") == 0) {
         pcb = siguiente_ready_pmcp();
     }
+    pthread_mutex_unlock(&mutex_cola_new);
 
     if (pcb == NULL) {
         return;
@@ -33,27 +136,29 @@ void planificador_largo_plazo(){
         log_info(kernel_logger, "Memoria aceptó la creación del proceso");
         
         cambiar_estado(pcb, READY);
+        pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
         
-        eliminar_buffer(buffer_resp);
-    } else if (cod_op == M_K_RESPUESTA_ERROR) {
+        eliminar_buffer(buffer_resp);    } else if (cod_op == M_K_RESPUESTA_ERROR) {
         t_buffer* buffer_resp = recibir_buffer(socket_memoria);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
         log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
         
         // Si hay error, devolver el proceso a NEW
+        pthread_mutex_lock(&mutex_cola_new);
         queue_push(cola_new, pcb);
+        pthread_mutex_unlock(&mutex_cola_new);
 
         free(mensaje_error);
         eliminar_buffer(buffer_resp);
     }
-
-    planificador_corto_plazo();
 }
 
 
 t_pcb* siguiente_ready_fifo() {
+    // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_new
     if (!queue_is_empty(cola_new)) {
         t_pcb* pcb = queue_pop(cola_new);
         return pcb;
@@ -63,6 +168,7 @@ t_pcb* siguiente_ready_fifo() {
 
 
 t_pcb* siguiente_ready_pmcp() {
+    // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_new
     if (queue_is_empty(cola_new)) {
         return NULL;
     }

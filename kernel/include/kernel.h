@@ -131,6 +131,7 @@ void primer_proceso(char* nombre_archivo, char* size);
 // Planificador de largo plazo en hilo separado
 void* hilo_planificador_largo_plazo(void* arg);
 extern pthread_t hilo_plp;
+extern pthread_t hilo_pcp;
 extern bool planificador_activo;
 
 #include "cpu_kernel_dispatch.h"

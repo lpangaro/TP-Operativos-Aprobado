@@ -61,6 +61,7 @@ pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
 // Planificador de largo plazo
 pthread_t hilo_plp;
+pthread_t hilo_pcp;
 bool planificador_activo = false;
 
 

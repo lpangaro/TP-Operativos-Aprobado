@@ -8,10 +8,6 @@
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-
-    if(pid != 0) {
-        log_info(kernel_logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
-    }
     
     if (socket_memoria == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
@@ -22,9 +18,9 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
         // o en realidad nunca se debería "llegar" a esta funcion syscall_init_proc si hay procesos en la cola de suspended ready
         // creo que este if es una validación que debería hacerse previo a la llamada de la syscall. pendiente revisar
     if(queue_is_empty(cola_susp_ready)){ 
-        crear_proceso(pid, archivo, tamanio);
-        log_creacion_proceso(pid);
-        planificador_largo_plazo();
+        crear_proceso(proximo_pid++, archivo, tamanio);
+        if(pid != 0) log_creacion_proceso(pid);
+        // El planificador de largo plazo se ejecuta automaticamente en su hilo
     }
 }
 
@@ -56,7 +52,9 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
     cambiar_estado(nuevo_pcb, NEW);
 
     // Agrega el proceso a la cola NEW
+    pthread_mutex_lock(&mutex_cola_new);
     queue_push(cola_new, nuevo_pcb);
+    pthread_mutex_unlock(&mutex_cola_new);
 }
 
 
@@ -96,7 +94,7 @@ void syscall_exit(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
-        planificador_corto_plazo();
+        // El planificador de corto plazo se ejecuta automaticamente en su hilo
     } 
 }
 
@@ -145,8 +143,8 @@ void syscall_error(int pid){
         return;
     }
     
+    cpu_encontrada->pcb->estado_actual = EXIT_P;
     cpu_encontrada->pcb = NULL;
-    cpu_encontrada->pcb->estado_actual = EXIT;
 
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -156,7 +154,7 @@ void syscall_error(int pid){
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó finalización del proceso");
-        planificador_corto_plazo();
+        // El planificador de corto plazo se ejecuta automaticamente en su hilo
     } 
 }
 
@@ -190,6 +188,12 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         return;
     }
 
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        free(pcb_io);
+        return;
+    }
+
     log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
 
     pcb = cpu_encontrada->pcb;
@@ -200,7 +204,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
-        pcb->estado_actual = EXIT;
+        pcb->estado_actual = EXIT_P;
         log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pid);
         free(pcb);
         free(pcb_io);

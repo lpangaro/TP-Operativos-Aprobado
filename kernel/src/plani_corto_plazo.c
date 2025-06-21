@@ -28,7 +28,23 @@ void planificador_corto_plazo(){
     // ----- 1. Verificar si hay procesos en READY esperando a poder ejecutar -----
 
     // 1.1 No hay procesos en la cola READY -> No hay nada que hacer, return
+    pthread_mutex_lock(&mutex_cola_ready);
     if(queue_is_empty(cola_ready)){
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return;
+    }
+
+    // ----- 2. Verificar si hay CPUs libres ANTES de seleccionar proceso -----
+    pthread_mutex_lock(&mutex_cpus);
+    cpu_libre_temp = NULL; // Resetear variable global
+    dictionary_iterator(cpus, buscar_cpu_libre); // Si hay CPU libre, se guarda en cpu_libre_temp
+    
+    bool hay_cpu_libre = (cpu_libre_temp != NULL);
+    pthread_mutex_unlock(&mutex_cpus);
+
+    // Si no hay CPU libre y el algoritmo no permite desalojo, no hacer nada
+    if (!hay_cpu_libre && (strcmp(ALGORITMO_CORTO_PLAZO, "FIFO") == 0 || strcmp(ALGORITMO_CORTO_PLAZO, "SJF") == 0)) {
+        pthread_mutex_unlock(&mutex_cola_ready);
         return;
     }
 
@@ -38,16 +54,24 @@ void planificador_corto_plazo(){
     } else {
         pcb = siguiente_exec_sjf(); // Aplica para SJF y SRT
     }
+    pthread_mutex_unlock(&mutex_cola_ready);
 
-    // ----- 2. Buscar CPU libre -----
+    if (pcb == NULL) {
+        return;
+    }
+
+    // ----- 3. Asignar CPU o intentar desalojo -----
+    pthread_mutex_lock(&mutex_cpus);
+    cpu_libre_temp = NULL; // Resetear variable global
     dictionary_iterator(cpus, buscar_cpu_libre); // Si hay CPU libre, se guarda en cpu_libre_temp
 
-    // 2.1 Hay CPU libre
+    // 3.1 Hay CPU libre
     if(cpu_libre_temp) {
 
         cambiar_estado(pcb, EXEC);
         pcb->tiempo_ejecutado = temporal_create();
         cpu_libre_temp->pcb = pcb; // Se cambia la referencia de la CPU actual al nuevo proceso a ejecutar
+        pthread_mutex_unlock(&mutex_cpus);
 
         t_buffer* buffer = crear_buffer();
         cargar_int_al_buffer(buffer, pcb->PID);
@@ -58,31 +82,46 @@ void planificador_corto_plazo(){
 
         return;
     } else {
-        // 2.2 No hay CPU libre
+        // 3.2 No hay CPU libre
 
-        // 2.2.1. FIFO o SJF: Toca esperar
+        // 3.2.1. FIFO o SJF: Toca esperar - devolver el proceso a READY
         if (strcmp(ALGORITMO_CORTO_PLAZO, "FIFO") == 0 || strcmp(ALGORITMO_CORTO_PLAZO, "SJF") == 0){
+            pthread_mutex_unlock(&mutex_cpus);
+            pthread_mutex_lock(&mutex_cola_ready);
+            queue_push(cola_ready, pcb);
+            pthread_mutex_unlock(&mutex_cola_ready);
             return;
         } else {
 
-        // 2.2.2 SRT: Se desaloja
+        // 3.2.2 SRT: Se desaloja
             
-        // 3. Comparo ráfagas y determino si la ráfaga de mayor duración de un proceso ejecutando es mayor a la estimada del proceso entrante
+        // 4. Comparo ráfagas y determino si la ráfaga de mayor duración de un proceso ejecutando es mayor a la estimada del proceso entrante
             t_cpu* cpu_candidata_desalojo = encontrar_cpu_con_mayor_tiempo_restante(); // CPU candidata a ser desalojada
-            int64_t tiempo_ejecutado = temporal_gettime(cpu_candidata_desalojo->pcb->tiempo_ejecutado);
-            int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - tiempo_ejecutado;
+            
+            if (cpu_candidata_desalojo != NULL && cpu_candidata_desalojo->pcb != NULL) {
+                int64_t tiempo_ejecutado = temporal_gettime(cpu_candidata_desalojo->pcb->tiempo_ejecutado);
+                int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - tiempo_ejecutado;
 
-            if(pcb->estimacion_actual > rafaga_restante){
-            // 3.1. Es mayor:
-                // Envío petición de desalojo a CPU (a través de socket Interrupt)
-                // Espero respuesta de proceso desalojado
-                // Envío t_paquete K_CPU_EXEC_PROCESO
-                desalojar_proceso(cpu_candidata_desalojo, pcb);
+                if(pcb->estimacion_actual < rafaga_restante){
+                // 4.1. Es menor (nueva estimación es mejor):
+                    // Envío petición de desalojo a CPU (a través de socket Interrupt)
+                    desalojar_proceso(cpu_candidata_desalojo, pcb);
+                    pthread_mutex_unlock(&mutex_cpus);
 
+                } else {
+                // 4.2. Es mayor o igual:
+                    // No desalojo. Devolver el proceso a READY
+                    pthread_mutex_unlock(&mutex_cpus);
+                    pthread_mutex_lock(&mutex_cola_ready);
+                    queue_push(cola_ready, pcb);
+                    pthread_mutex_unlock(&mutex_cola_ready);
+                }
             } else {
-            // 3.2. Es menor:
-                // No desalojo. Toca esperar, return
-                return;
+                // No hay procesos ejecutándose, devolver a READY
+                pthread_mutex_unlock(&mutex_cpus);
+                pthread_mutex_lock(&mutex_cola_ready);
+                queue_push(cola_ready, pcb);
+                pthread_mutex_unlock(&mutex_cola_ready);
             }
         }
     }
@@ -90,6 +129,7 @@ void planificador_corto_plazo(){
 
 
 t_pcb* siguiente_exec_fifo() {
+    // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_ready
     if (queue_is_empty(cola_ready)) {
         return NULL;
     }
@@ -100,10 +140,18 @@ t_pcb* siguiente_exec_fifo() {
 
 
 t_pcb* siguiente_exec_sjf() {
+    // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_ready
     if (queue_is_empty(cola_ready)) {
         return NULL;
     }
-    log_debug(kernel_logger, "## SJF: Cola READY tiene %d procesos", queue_size(cola_ready));
+    
+    int num_procesos = queue_size(cola_ready);
+    if (num_procesos == 1) {
+        // Si solo hay un proceso, no necesitamos logs de selección
+        return queue_pop(cola_ready);
+    }
+    
+    log_debug(kernel_logger, "## SJF: Cola READY tiene %d procesos", num_procesos);
     
     // Convertir cola a lista para usar list_get_minimum
     t_list* lista_ready = list_create();
@@ -128,7 +176,8 @@ t_pcb* siguiente_exec_sjf() {
         queue_push(cola_ready, list_remove(lista_ready, 0));
     }
     
-    list_destroy(lista_ready);    return proceso_menor_estimacion;
+    list_destroy(lista_ready);
+    return proceso_menor_estimacion;
 }
 
 
@@ -193,7 +242,6 @@ int calcular_tiempo_restante(t_pcb* pcb) {
 }
 
 void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
- 
     t_pcb* proceso_desalojado = cpu_a_desalojar->pcb;
     
     log_info(kernel_logger, "## SRT: Enviando interrupción a CPU para desalojar PID %d", 
@@ -213,7 +261,9 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     actualizar_estimacion(proceso_desalojado);
     
     // Encolar el proceso desalojado de nuevo en READY
+    pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, proceso_desalojado);
+    pthread_mutex_unlock(&mutex_cola_ready);
     
     // Asignar el nuevo proceso a la CPU
     cpu_a_desalojar->pcb = nuevo_proceso;
@@ -226,5 +276,4 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
 
     log_info(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
              nuevo_proceso->PID, proceso_desalojado->PID);
-    
 }

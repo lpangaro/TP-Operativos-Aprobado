@@ -1,5 +1,6 @@
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
+#include "../include/kernel_planificadores.h"
 
 int main(int argc, char* argv[]) {
 
@@ -78,9 +79,19 @@ int main(int argc, char* argv[]) {
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
     
+    // Iniciar planificadores en hilos separados
+    iniciar_planificadores();
+    
     syscall_init_proc(0, nombre_archivo, size);
 
+    // Mantener el programa funcionando hasta que se termine
+    printf("Presione ENTER para terminar el kernel...\n");
+    getchar();
+
     // ------------------------- FINALIZAR  -------------------------
+
+    // Detener planificadores
+    detener_planificadores();
 
     // Esperar a que terminen los hilos de CPU e IO */
     pthread_detach(hilo_dispatch);

@@ -24,6 +24,12 @@ void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado);
 void planificador_largo_plazo();
 void planificador_corto_plazo();
 
+// Hilos de planificadores
+void* hilo_planificador_largo_plazo(void* arg);
+void* hilo_planificador_corto_plazo(void* arg);
+void iniciar_planificadores();
+void detener_planificadores();
+
 // Planificador de largo plazo - algoritmos de ingreso a READY
 t_pcb* siguiente_ready_fifo();
 t_pcb* siguiente_ready_pmcp();

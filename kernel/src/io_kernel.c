@@ -31,7 +31,7 @@ void* atender_io_kernel(void* arg){
             case IO_K_FINALIZO_IO: {
                 t_buffer* buffer = recibir_buffer(socket);
                 atender_fin_io(socket); //Solo atiendo la finalizacion
-                planificador_corto_plazo();
+                // El planificador de corto plazo se ejecuta automaticamente en su hilo
                 free(buffer);
                 break;
             }
