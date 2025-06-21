@@ -148,7 +148,6 @@ void handle_reanudar_proceso(int socket){
 
 
 void handle_memory_dump(int socket){
-    // Recibir PID de proceso a dumpear
     t_buffer* buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
