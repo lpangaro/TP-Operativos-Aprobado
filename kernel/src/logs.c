@@ -1,4 +1,4 @@
-#include <../include/kernel.h>
+#include "../include/logs.h"
 
 void log_syscall_recibida(int pid, char* syscall){
     log_info(kernel_logger, "## (<%d>) Solicitó syscall - %s",  pid, syscall);

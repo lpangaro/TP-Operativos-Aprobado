@@ -25,6 +25,7 @@ typedef enum {
     SUSP_BLOCKED,
     EXIT_P //el P es porque se chocaba con el EXIT de utils.h
 } t_estado;
+
 typedef struct {
     int PID;
     int PC;
@@ -37,7 +38,7 @@ typedef struct {
     int tamanio; // Tamaño del proceso
 
     int64_t estimacion_actual;
-    t_temporal* rafaga;
+    t_temporal* tiempo_ejecutado;
 } t_pcb;
 
 // VARIABLES GLOBALES

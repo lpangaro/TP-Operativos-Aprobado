@@ -2,6 +2,10 @@
 #include "../include/syscalls.h"
 #include "../include/kernel_planificadores.h"
 
+
+
+// ---------------------------------------- SYSCALL INIT PROC ----------------------------------------
+
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
@@ -23,6 +27,42 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
         planificador_largo_plazo();
     }
 }
+
+
+/**
+ * @brief Inicializa el PCB del proceso, cambiar su estado a NEW (lo crea) y lo agrega a la cola NEW
+ * @param pid Process ID
+ * @param archivo El nombre del archivo que contiene el pseudocódigo
+ * @param tamanio El tamaño en memoria que tendrá el proceso
+*/
+void crear_proceso(int pid, char* archivo, int tamanio) {
+    // Inicializa PCB
+    t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
+    
+    nuevo_pcb->PID = pid;
+    nuevo_pcb->PC = 0;
+    nuevo_pcb->estimacion_actual = ESTIMACION_INICIAL;
+    nuevo_pcb->archivo = strdup(archivo);
+    nuevo_pcb->tamanio = tamanio;
+    nuevo_pcb->tiempo_ejecutado = NULL;
+
+    for (int i = 0; i < NUM_ESTADOS; i++) {
+        nuevo_pcb->ME[i] = 0;
+        nuevo_pcb->MT[i] = NULL;
+    }
+
+    // Inicializa estado como NEW
+    nuevo_pcb->estado_actual = NEW;
+    cambiar_estado(nuevo_pcb, NEW);
+
+    // Agrega el proceso a la cola NEW
+    queue_push(cola_new, nuevo_pcb);
+}
+
+
+
+// ---------------------------------------- SYSCALL EXIT ----------------------------------------
+
 
 void syscall_exit(int pid){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
@@ -61,6 +101,9 @@ void syscall_exit(int pid){
 }
 
 
+// ---------------------------------------- SYSCALL DUMP MEMORY ----------------------------------------
+
+
 void syscall_dump_memory(int pid){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
@@ -77,6 +120,11 @@ void syscall_dump_memory(int pid){
     } 
 
 }
+
+
+
+// ---------------------------------------- SYSCALL ERROR ----------------------------------------
+
 void syscall_error(int pid){
     
     log_error(kernel_logger, "Proceso %d generó error de syscall. Se enviará a EXIT.", pid);

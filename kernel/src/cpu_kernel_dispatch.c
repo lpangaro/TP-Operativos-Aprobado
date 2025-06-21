@@ -82,8 +82,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 char* dispositivo = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(extraer_string_del_buffer(buffer));
                 int pc = extraer_int_del_buffer(buffer);
-                syscall_io(dispositivo, tiempo, pid, pc);
 
+                syscall_io(dispositivo, tiempo, pid, pc);
                 planificador_corto_plazo();
                 
                 eliminar_buffer(buffer);
