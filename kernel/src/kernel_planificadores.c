@@ -239,6 +239,9 @@ void actualizar_estimacion(t_pcb* pcb) {
     // Calcular nueva estimación usando aritmética de punto flotante
     double nueva_estimacion = ALFA * (double)rafaga_actual + (1.0 - ALFA) * (double)pcb->estimacion_actual;
     pcb->estimacion_actual = (int64_t)nueva_estimacion;
+
+    log_debug(kernel_logger, "## PID: %d - Actualizando estimación -> %ld ms",
+              pcb->PID, (int64_t)nueva_estimacion);
 }
 
 

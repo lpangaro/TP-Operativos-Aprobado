@@ -244,6 +244,12 @@ int calcular_tiempo_restante(t_pcb* pcb) {
 void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     t_pcb* proceso_desalojado = cpu_a_desalojar->pcb;
     
+    // Verificar que el proceso a desalojar no sea NULL
+    if (proceso_desalojado == NULL) {
+        log_error(kernel_logger, "## Error: Intentando desalojar proceso NULL de CPU");
+        return;
+    }
+    
     log_info(kernel_logger, "## SRT: Enviando interrupción a CPU para desalojar PID %d", 
              proceso_desalojado->PID);
     
