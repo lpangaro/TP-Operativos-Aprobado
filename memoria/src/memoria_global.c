@@ -128,7 +128,4 @@ void actualizar_metrica(int pid, int metrica, int valor){
             metricas->escrituras += valor;
             break;
         }
-
-    // Loguea para testear, después borrar
-    log_destruccion_proceso(pid, metricas);
 }

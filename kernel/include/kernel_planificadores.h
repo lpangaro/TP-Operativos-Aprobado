@@ -16,23 +16,42 @@
 #include "kernel.h"
 
 // Creación y gestión de PCB
-t_pcb* crear_pcb(char* archivo, int tamanio);
-void agregar_a_new(t_pcb* pcb);
+void crear_proceso(char* archivo, int tamanio);
+void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado);
 
 // Planificadores
 void planificador_largo_plazo();
 void planificador_corto_plazo();
 
+// Planificador de largo plazo - algoritmos de ingreso a READY
+t_pcb* siguiente_ready_fifo();
+t_pcb* siguiente_ready_pmcp();
+void intentar_mover_proceso_a_ready(t_pcb* pcb);
+t_pcb* obtener_proceso_mas_chico();
+void* comparar_tamaño_procesos(void* proceso1, void* proceso2);
+void* comparar_estimacion_procesos(void* proceso1, void* proceso2);
+
 // Algoritmos de selección de procesos
 t_pcb* obtener_siguiente_ready();
 t_pcb* siguiente_fifo();
 t_pcb* siguiente_sjf();
-t_pcb* siguiente_srt();
-void actualizar_estimacion(t_pcb* pcb, int tiempo_real);
-void manejar_fin_burst_cpu(t_pcb* pcb, int tiempo_ejecutado);
+t_pcb* siguiente_exec_fifo();
+t_pcb* siguiente_exec_sjf();
+void actualizar_estimacion(t_pcb* pcb);
+
+// SJF con Desalojo (SRT)
+bool verificar_desalojo_srt_peek();
+bool verificar_desalojo_srt(t_pcb* nuevo_proceso);
+t_cpu* encontrar_cpu_con_mayor_tiempo_restante();
+int calcular_tiempo_restante(t_pcb* pcb);
+void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso);
+
+// Verificación periódica SRT
+void verificar_desalojo_periodico_srt();
+t_pcb* obtener_mejor_proceso_ready();
+void remover_proceso_de_ready(t_pcb* proceso_a_remover);
 
 // Ejecución
-void despachar_a_cpu();
 void mover_a_ready(void);
 void agregar_a_ready_y_verificar_srt(t_pcb* pcb);
 void verificar_desalojo_srt(t_pcb* nuevo_proceso);

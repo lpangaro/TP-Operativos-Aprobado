@@ -5,161 +5,127 @@
 #include <commons/temporal.h>
 #include <commons/string.h>
 
-// Mutex
-pthread_mutex_t mutex_planificacion;
-pthread_mutex_t mutex_proceso_en_ejecucion;
 
-// Estructuras
-t_pcb* proceso_en_ejecucion = NULL;
-
-time_t obtener_timestamp_actual() {
-    char* timestamp = temporal_get_string_time("%s");
-    time_t t = (time_t)atoi(timestamp);
-    free(timestamp);
-    return t;
-}
-
-long obtener_timestamp_milisegundos() {
-    struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
-    return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
-
-void cambiar_estado_proceso(t_pcb* pcb, t_estado nuevo_estado) {
-    // Calcular tiempo en el estado anterior si no es el primer cambio
-    if (pcb->timestamp_entrada_estado_actual != 0) {
-        long tiempo_actual = obtener_timestamp_milisegundos();
-        long tiempo_en_estado = tiempo_actual - pcb->timestamp_entrada_estado_actual;
-        pcb->MT[pcb->estado_actual] += tiempo_en_estado;
-    }
-    
-    // Cambiar al nuevo estado
-    t_estado estado_anterior = pcb->estado_actual;
-    pcb->estado_actual = nuevo_estado;
-    pcb->ME[nuevo_estado]++;
-    pcb->timestamp_entrada_estado_actual = obtener_timestamp_milisegundos();
-    
-    // Log de transición de estado
-    char* estado_nombres[] = {"NEW", "READY", "EXEC", "BLOCKED", "SUSP_READY", "SUSP_BLOCKED", "EXIT"};
-    log_info(kernel_logger, "## (%d) Pasa del estado %s al estado %s", 
-             pcb->PID, estado_nombres[estado_anterior], estado_nombres[nuevo_estado]);
-}
-
-t_pcb* crear_pcb(char* archivo, int tamanio) {
+void crear_proceso(char* archivo, int tamanio) {
     t_pcb* nuevo_pcb = malloc(sizeof(t_pcb));
     
     nuevo_pcb->PID = proximo_pid++;
     nuevo_pcb->PC = 0;
+    nuevo_pcb->estimacion_actual = ESTIMACION_INICIAL;
     nuevo_pcb->archivo = strdup(archivo);
     nuevo_pcb->tamanio = tamanio;
-    nuevo_pcb->estado_actual = NEW;
-    nuevo_pcb->estimacion_actual = ESTIMACION_INICIAL; // Usar estimación inicial de config
+    nuevo_pcb->rafaga = NULL;
 
     for (int i = 0; i < NUM_ESTADOS; i++) {
         nuevo_pcb->ME[i] = 0;
-        nuevo_pcb->MT[i] = 0;
-    }    // Inicializar timestamp al momento de creación
-    nuevo_pcb->timestamp_entrada_estado_actual = obtener_timestamp_milisegundos();
-    nuevo_pcb->ME[NEW] = 1;
-    
-    // Inicializar campos para SRT
-    nuevo_pcb->tiempo_inicio_ejecucion = 0;
-    nuevo_pcb->tiempo_ejecutado_actual = 0;
+        nuevo_pcb->MT[i] = NULL;
+    }
 
-    log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->PID);
-    return nuevo_pcb;
+    // Inicializar estado inicial como NEW
+    nuevo_pcb->estado_actual = NEW;
+    cambiar_estado(nuevo_pcb, NEW);
+
+    // Log obligatorio de creación de proceso
+    log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", nuevo_pcb->PID); 
+    queue_push(cola_new, nuevo_pcb);
 }
 
-void agregar_a_new(t_pcb* pcb) {
-    pthread_mutex_lock(&mutex_cola_new);
-    queue_push(cola_new, pcb);
-    pthread_mutex_unlock(&mutex_cola_new);
-}
+// ===============================================
+// PLANIFICADORES
+// ===============================================
 
-t_pcb* siguiente_fifo() {
-    pthread_mutex_lock(&mutex_cola_ready);
+void planificador_largo_plazo(){
     t_pcb* pcb = NULL;
-    if (!queue_is_empty(cola_ready)) {
-        pcb = queue_pop(cola_ready);
-    }
-    pthread_mutex_unlock(&mutex_cola_ready);
-    return pcb;
-}
 
-t_pcb* siguiente_sjf() {
-    pthread_mutex_lock(&mutex_cola_ready);
-    
-    if (queue_is_empty(cola_ready)) {
-        pthread_mutex_unlock(&mutex_cola_ready);
-        return NULL;
-    }
-    
-    t_list* lista_ready = list_create();
-
-    while (!queue_is_empty(cola_ready)) {
-        list_add(lista_ready, queue_pop(cola_ready));
+    if (strcmp(ALGORITMO_INGRESO_A_READY, "FIFO") == 0) {
+        pcb = siguiente_ready_fifo();
+    } else if (strcmp(ALGORITMO_INGRESO_A_READY, "PMCP") == 0) {
+        pcb = siguiente_ready_pmcp();
     }
 
-    if (list_is_empty(lista_ready)) {
-        pthread_mutex_unlock(&mutex_cola_ready);
-        list_destroy(lista_ready);
-        return NULL;
-    }
-
-    t_pcb* mejor = list_get(lista_ready, 0);
-    for (int i = 1; i < list_size(lista_ready); i++) {
-        t_pcb* candidato = list_get(lista_ready, i);
-        if (candidato->estimacion_actual < mejor->estimacion_actual) {
-            mejor = candidato;
-        }
-    }
-
-    list_remove_element(lista_ready, mejor);
-    for (int i = 0; i < list_size(lista_ready); i++) {
-        t_pcb* resto = list_get(lista_ready, i);
-        queue_push(cola_ready, resto);
-    }
-
-    list_destroy(lista_ready);
-    pthread_mutex_unlock(&mutex_cola_ready);    return mejor;
-}
-
-t_pcb* siguiente_srt() {
-    // SRT usa la misma lógica que SJF para seleccionar el proceso con menor estimación
-    // La diferencia está en la verificación de desalojo que se hace en despachar_a_cpu()
-    return siguiente_sjf();
-}
-
-t_pcb* obtener_siguiente_ready() {
-    if (strcmp(ALGORITMO_CORTO_PLAZO, "FIFO") == 0)
-        return siguiente_fifo();
-    else if (strcmp(ALGORITMO_CORTO_PLAZO, "SJF") == 0)
-        return siguiente_sjf();
-    else if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0)
-        return siguiente_srt(); // SRT usa su propia función
-    else {
-        log_error(kernel_logger, "Algoritmo de planificación no reconocido: %s", ALGORITMO_CORTO_PLAZO);
-        return NULL;
-    }
-}
-
-void mover_a_ready() {
-    // Esta función se llama cuando un proceso se puede mover de NEW a READY
-    // Ahora usa el planificador de largo plazo
-    planificador_largo_plazo();
-}
-
-
-void despachar_a_cpu() {
-    t_pcb* pcb = obtener_siguiente_ready();
     if (pcb == NULL) {
-        return; // No hay procesos en READY
+        return;
+    }
+
+    t_buffer* buffer = crear_buffer();
+    cargar_string_al_buffer(buffer, pcb->archivo);
+    cargar_int_al_buffer(buffer, pcb->tamanio);
+    cargar_int_al_buffer(buffer, pcb->PID);
+    
+    t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
+    enviar_paquete(paquete, socket_memoria);
+
+    int cod_op = recibir_operacion(socket_memoria);
+      if (cod_op == M_K_INIT_PROCESO_OK) {
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        log_info(kernel_logger, "Memoria aceptó la creación del proceso");
+        
+        cambiar_estado(pcb, READY);
+        queue_push(cola_ready, pcb);
+        
+        eliminar_buffer(buffer_resp);
+    } else if (cod_op == M_K_RESPUESTA_ERROR) {
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        char* mensaje_error = extraer_string_del_buffer(buffer_resp);
+        
+        log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
+        
+        // Si hay error, devolver el proceso a NEW
+        queue_push(cola_new, pcb);
+
+        free(mensaje_error);
+        eliminar_buffer(buffer_resp);
+    }
+
+    planificador_corto_plazo();
+}
+
+t_pcb* siguiente_ready_fifo() {
+    if (!queue_is_empty(cola_new)) {
+        t_pcb* pcb = queue_pop(cola_new);
+        return pcb;
+    }
+    return NULL;
+}
+
+t_pcb* siguiente_ready_pmcp() {
+    if (queue_is_empty(cola_new)) {
+        return NULL;
     }
     
-    // NO verificar desalojo aquí - ya se hizo cuando el proceso llegó a READY
-    // SJF sin desalojo nunca hace preemption
-    // SRT con desalojo solo hace preemption cuando llega un nuevo proceso a READY
+    // Convertir cola a lista para usar list_get_minimum
+    t_list* lista_new = list_create();
+    while (!queue_is_empty(cola_new)) {
+        list_add(lista_new, queue_pop(cola_new));
+    }
+      // Encontrar el proceso más chico usando la función de la biblioteca
+    t_pcb* proceso_mas_chico = (t_pcb*)list_get_minimum(lista_new, comparar_tamaño_procesos);
+    
+    // Remover el proceso más chico de la lista
+    list_remove_element(lista_new, proceso_mas_chico);
+    
+    // Restaurar el resto de procesos a la cola NEW
+    while (!list_is_empty(lista_new)) {
+        queue_push(cola_new, list_remove(lista_new, 0));
+    }
+    
+    list_destroy(lista_new);
+    return proceso_mas_chico;
+}
 
+void planificador_corto_plazo(){
+    t_pcb* pcb = NULL;
+    
+    if (strcmp(ALGORITMO_CORTO_PLAZO, "FIFO") == 0) {
+        pcb = siguiente_exec_fifo();
+    } else if (strcmp(ALGORITMO_CORTO_PLAZO, "SJF") == 0 || strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
+        pcb = siguiente_exec_sjf();
+    } else {
+        log_error(kernel_logger, "Algoritmo de planificación no reconocido: %s", ALGORITMO_CORTO_PLAZO);
+        return;
+    }
+
+    // Primero verificar si hay CPUs disponibles
     int socket_libre = -1;
     t_cpu* cpu_libre = NULL;
 
@@ -169,329 +135,327 @@ void despachar_a_cpu() {
             socket_libre = cpu->socket_dispatch;
             cpu_libre = cpu;
         }
-    }
-
-    pthread_mutex_lock(&mutex_cpus);
-    dictionary_iterator(cpus, buscar_cpu_libre);
-    pthread_mutex_unlock(&mutex_cpus);    if (socket_libre == -1 || cpu_libre == NULL) {
-        pthread_mutex_lock(&mutex_cola_ready);
-        queue_push(cola_ready, pcb);
-        pthread_mutex_unlock(&mutex_cola_ready);
-        return;    }    cpu_libre->pcb = pcb;
-
-    cambiar_estado_proceso(pcb, EXEC);
+    }    dictionary_iterator(cpus, buscar_cpu_libre);
     
-    // Registrar tiempo de inicio de ejecución para SRT
-    pcb->tiempo_inicio_ejecucion = obtener_timestamp_milisegundos();
-    pcb->tiempo_ejecutado_actual = 0;
-
-    proceso_en_ejecucion = pcb;
-
-    enviar_peticion_cpu(socket_libre, pcb->PID, pcb->PC);
-}
-
-void enviar_peticion_cpu(int socket, int PID, int PC) {
-    t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, PID);
-    cargar_int_al_buffer(buffer, PC);
-
-    t_paquete* paquete = crear_paquete(K_CPU_EXEC_PROCESO, buffer);
-    enviar_paquete(paquete, socket);
-}
-
-void actualizar_estimacion(t_pcb* pcb, int tiempo_real) {
-    double anterior = pcb->estimacion_actual;
-    pcb->estimacion_actual = ALFA * tiempo_real + (1 - ALFA) * anterior;
-}
-
-void manejar_fin_burst_cpu(t_pcb* pcb, int tiempo_ejecutado) {
-    if (pcb == NULL) {
-        log_error(kernel_logger, "PCB nulo en manejar_fin_burst_cpu");
+    if (socket_libre == -1 || cpu_libre == NULL) {
+        if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
+            if (verificar_desalojo_srt(pcb)) {
+                log_info(kernel_logger, "## SRT: Desalojo iniciado, el scheduler será llamado cuando se libere la CPU");
+                return;
+            }
+        }
+        
+        // Si no hay CPU libre y no se puede hacer desalojo, devolver el proceso a READY
+        if (pcb != NULL) {
+            log_info(kernel_logger, "No hay CPU libre disponible, proceso PID %d permanece en READY", pcb->PID);
+            queue_push(cola_ready, pcb);
+        }
         return;
     }
-}
-
-void cargar_double_al_buffer(t_buffer* un_buffer, double valor) {
-    agregar_a_buffer(un_buffer, &valor, sizeof(double));
-}
-
-void cargar_time_t_al_buffer(t_buffer* un_buffer, time_t tiempo) {
-    agregar_a_buffer(un_buffer, &tiempo, sizeof(time_t));
-}
-
-// ==================== PLANIFICADOR DE LARGO PLAZO ====================
-
-void planificador_largo_plazo() {
-    // Esta función será llamada cuando hay procesos esperando en NEW
-    // y cuando se libera memoria
-    intentar_mover_procesos_a_ready();
-}
-
-void intentar_mover_procesos_a_ready() {
-    // Primero verificar procesos SUSP_READY (tienen prioridad)
-    pthread_mutex_lock(&mutex_cola_ready);
-    bool hay_susp_ready = !queue_is_empty(cola_susp_ready);
-    pthread_mutex_unlock(&mutex_cola_ready);      while (hay_susp_ready) {
-        pthread_mutex_lock(&mutex_cola_ready);
-        if (!queue_is_empty(cola_susp_ready)) {
-            t_pcb* pcb = queue_pop(cola_susp_ready);
-            pthread_mutex_unlock(&mutex_cola_ready);
-            
-            // Usar la función que verifica SRT
-            agregar_a_ready_y_verificar_srt(pcb);
-            
-            pthread_mutex_lock(&mutex_cola_ready);
-        }
-        hay_susp_ready = !queue_is_empty(cola_susp_ready);
-        pthread_mutex_unlock(&mutex_cola_ready);
-    }
     
-    // Luego verificar procesos NEW solo si SUSP_READY está vacía
-    pthread_mutex_lock(&mutex_cola_new);
-    bool hay_procesos_new = !queue_is_empty(cola_new);
-    pthread_mutex_unlock(&mutex_cola_new);
-    
-    while (hay_procesos_new) {
-        t_pcb* pcb_a_mover = NULL;
-        
-        if (strcmp(ALGORITMO_INGRESO_A_READY, "FIFO") == 0) {
-            pcb_a_mover = obtener_siguiente_new_fifo();
-        } else if (strcmp(ALGORITMO_INGRESO_A_READY, "PMCP") == 0) {
-            pcb_a_mover = obtener_siguiente_new_pmcp();
-        }
-        
-        if (pcb_a_mover == NULL) {
-            break; // No hay más procesos que se puedan mover
-        }
-        
-        // Intentar inicializar en memoria
-        socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-        if (socket_memoria == -1) {
-            log_error(kernel_logger, "Fallo al conectar con Memoria");
-            // Reinsertar el proceso en NEW
-            pthread_mutex_lock(&mutex_cola_new);
-            queue_push(cola_new, pcb_a_mover);
-            pthread_mutex_unlock(&mutex_cola_new);
-            break;
-        }
-          t_buffer* buffer = crear_buffer();
-        cargar_string_al_buffer(buffer, pcb_a_mover->archivo);
-        cargar_int_al_buffer(buffer, pcb_a_mover->tamanio); // Usar tamaño del PCB
-        cargar_int_al_buffer(buffer, pcb_a_mover->PID);
-        
-        t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-        enviar_paquete(paquete, socket_memoria);
-        
-        int cod_op = recibir_operacion(socket_memoria);          if (cod_op == M_K_INIT_PROCESO_OK) {
-            // Éxito: mover a READY
-            agregar_a_ready_y_verificar_srt(pcb_a_mover);
-            
-            // Verificar si hay más procesos
-            pthread_mutex_lock(&mutex_cola_new);
-            hay_procesos_new = !queue_is_empty(cola_new);
-            pthread_mutex_unlock(&mutex_cola_new);
-        } else {
-            // Error: no hay memoria, reinsertar en NEW
-            pthread_mutex_lock(&mutex_cola_new);
-            queue_push(cola_new, pcb_a_mover);
-            pthread_mutex_unlock(&mutex_cola_new);
-            break;
-        }
-        
-        liberar_conexion(socket_memoria);
+    if (pcb == NULL) {
+        return; // No hay procesos en READY
     }
+
+    // Ejecutar el proceso en la CPU libre
+    cambiar_estado(pcb, EXEC);
+    pcb->rafaga = temporal_create();
+    cpu_libre->pcb = pcb;
+
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, pcb->PID);
+    cargar_int_al_buffer(buffer, pcb->PC);
+
+    t_paquete* paquete = crear_paquete(K_CPU_EXEC_PROCESO, buffer);    enviar_paquete(paquete, cpu_libre->socket_dispatch);
 }
 
-t_pcb* obtener_siguiente_new_fifo() {
-    pthread_mutex_lock(&mutex_cola_new);
-    t_pcb* pcb = NULL;
-    if (!queue_is_empty(cola_new)) {
-        pcb = queue_pop(cola_new);
-    }
-    pthread_mutex_unlock(&mutex_cola_new);
-    return pcb;
-}
-
-t_pcb* obtener_siguiente_new_pmcp() {
-    pthread_mutex_lock(&mutex_cola_new);
-    
-    if (queue_is_empty(cola_new)) {
-        pthread_mutex_unlock(&mutex_cola_new);
+t_pcb* siguiente_exec_fifo() {
+    if (queue_is_empty(cola_ready)) {
         return NULL;
     }
     
-    // Convertir cola a lista para poder ordenar
-    t_list* lista_new = list_create();
-    while (!queue_is_empty(cola_new)) {
-        list_add(lista_new, queue_pop(cola_new));
-    }
-    
-    // Encontrar el proceso más chico (por tamaño)
-    t_pcb* mas_chico = list_get(lista_new, 0);
-    for (int i = 1; i < list_size(lista_new); i++) {
-        t_pcb* candidato = list_get(lista_new, i);
-        // Usar el tamaño real del proceso
-        if (candidato->tamanio < mas_chico->tamanio) {
-            mas_chico = candidato;
-        }
-    }
-    
-    // Remover el más chico y devolver el resto a la cola
-    list_remove_element(lista_new, mas_chico);
-    for (int i = 0; i < list_size(lista_new); i++) {
-        queue_push(cola_new, list_get(lista_new, i));
-    }
-    
-    list_destroy(lista_new);
-    pthread_mutex_unlock(&mutex_cola_new);
-    
-    return mas_chico;
+    t_pcb* pcb = queue_pop(cola_ready);
+    return pcb;
 }
 
-// ==================== SRT (SHORTEST REMAINING TIME) ====================
-
-// Función auxiliar para agregar un proceso a READY y verificar preemption en SRT
-void agregar_a_ready_y_verificar_srt(t_pcb* pcb) {
-    pthread_mutex_lock(&mutex_cola_ready);
-    queue_push(cola_ready, pcb);
-    pthread_mutex_unlock(&mutex_cola_ready);
-    
-    cambiar_estado_proceso(pcb, READY);
-    
-    // Solo verificar desalojo si es SRT
-    if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
-        verificar_desalojo_srt(pcb);
+t_pcb* siguiente_exec_sjf() {
+    if (queue_is_empty(cola_ready)) {
+        return NULL;
     }
+    log_debug(kernel_logger, "## SJF: Cola READY tiene %d procesos", queue_size(cola_ready));
+    
+    // Convertir cola a lista para usar list_get_minimum
+    t_list* lista_ready = list_create();
+    while (!queue_is_empty(cola_ready)) {
+        t_pcb* proceso = queue_pop(cola_ready);
+        log_debug(kernel_logger, "## SJF: Proceso PID %d con estimación %ld en READY", 
+                 proceso->PID, proceso->estimacion_actual);
+        list_add(lista_ready, proceso);
+    }
+    
+    // Encontrar el proceso con menor estimación usando la función de la biblioteca
+    t_pcb* proceso_menor_estimacion = (t_pcb*)list_get_minimum(lista_ready, comparar_estimacion_procesos);
+    
+    log_info(kernel_logger, "## SJF: Seleccionado PID %d con estimación %ld", 
+             proceso_menor_estimacion->PID, proceso_menor_estimacion->estimacion_actual);
+    
+    // Remover el proceso seleccionado de la lista
+    list_remove_element(lista_ready, proceso_menor_estimacion);
+    
+    // Restaurar el resto de procesos a la cola READY
+    while (!list_is_empty(lista_ready)) {
+        queue_push(cola_ready, list_remove(lista_ready, 0));
+    }
+    
+    list_destroy(lista_ready);    return proceso_menor_estimacion;
 }
 
-void verificar_desalojo_srt(t_pcb* nuevo_proceso) {
-    if (strcmp(ALGORITMO_CORTO_PLAZO, "SRT") != 0) {
-        return; // Solo aplicar en SRT
+
+// ===============================================
+// FUNCIONES SRT (SHORTEST REMAINING TIME)
+// ===============================================
+
+// Funciones SRT (Shortest Remaining Time) para desalojo
+bool verificar_desalojo_srt(t_pcb* nuevo_proceso) {
+    if (nuevo_proceso == NULL) {
+        return false;
     }
     
-    // Buscar si hay algún proceso en ejecución con tiempo restante mayor
-    t_cpu* cpu_a_desalojar = NULL;
-    t_pcb* pcb_en_ejecucion = NULL;
-    double tiempo_restante_proceso_ejecutando = 0.0;
+    // Buscar la CPU con el proceso que tiene mayor tiempo restante
+    t_cpu* cpu_desalojar = encontrar_cpu_con_mayor_tiempo_restante();
     
-    void buscar_proceso_a_desalojar(char* key, void* value) {
+    if (cpu_desalojar == NULL || cpu_desalojar->pcb == NULL) {
+        return false; // No hay CPUs ocupadas para desalojar
+    }
+    
+    int tiempo_restante_actual = calcular_tiempo_restante(cpu_desalojar->pcb);
+    
+    // Si el nuevo proceso tiene menor estimación que el tiempo restante del proceso actual
+    if (nuevo_proceso->estimacion_actual < tiempo_restante_actual) {
+        log_info(kernel_logger, "## SRT: Desalojando PID %d (tiempo restante: %d) por PID %d (estimación: %ld)", 
+                 cpu_desalojar->pcb->PID, tiempo_restante_actual, 
+                 nuevo_proceso->PID, nuevo_proceso->estimacion_actual);
+        
+        desalojar_proceso(cpu_desalojar, nuevo_proceso);
+        return true;
+    }
+    
+    return false;
+}
+
+t_cpu* encontrar_cpu_con_mayor_tiempo_restante() {
+    t_cpu* cpu_mayor_tiempo = NULL;
+    int mayor_tiempo_restante = -1;
+    
+    void buscar_mayor_tiempo(char* key, void* value) {
         t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL) {
-            pcb_en_ejecucion = cpu->pcb;
-            
-            // Calcular tiempo restante del proceso en ejecución
-            if (pcb_en_ejecucion->tiempo_inicio_ejecucion > 0) {
-                long tiempo_actual = obtener_timestamp_milisegundos();
-                int tiempo_ejecutado_actual = (int)(tiempo_actual - pcb_en_ejecucion->tiempo_inicio_ejecucion);
-                tiempo_restante_proceso_ejecutando = pcb_en_ejecucion->estimacion_actual - tiempo_ejecutado_actual;            } else {
-                tiempo_restante_proceso_ejecutando = pcb_en_ejecucion->estimacion_actual;
-            }
-            
-            // Si el nuevo proceso tiene menor tiempo estimado que el tiempo restante del actual
-            if (nuevo_proceso->estimacion_actual < tiempo_restante_proceso_ejecutando) {
-                cpu_a_desalojar = cpu;
+            int tiempo_restante = calcular_tiempo_restante(cpu->pcb);
+            if (tiempo_restante > mayor_tiempo_restante) {
+                mayor_tiempo_restante = tiempo_restante;
+                cpu_mayor_tiempo = cpu;
             }
         }
     }
     
-    pthread_mutex_lock(&mutex_cpus);
-    dictionary_iterator(cpus, buscar_proceso_a_desalojar);
-    pthread_mutex_unlock(&mutex_cpus);
-      if (cpu_a_desalojar != NULL) {
-        // Desalojar el proceso
-        t_pcb* pcb_desalojado = cpu_a_desalojar->pcb;
-        log_info(kernel_logger, "## (%d) - Desalojado por algoritmo SRT", pcb_desalojado->PID);
-        
-        // Calcular tiempo ejecutado del proceso desalojado y actualizar su estimación
-        if (pcb_desalojado->tiempo_inicio_ejecucion > 0) {
-            long tiempo_actual = obtener_timestamp_milisegundos();
-            int tiempo_ejecutado = (int)(tiempo_actual - pcb_desalojado->tiempo_inicio_ejecucion);
-            if (tiempo_ejecutado > 0) {
-                // Actualizar estimación con el tiempo parcial ejecutado
-                double nueva_estimacion = pcb_desalojado->estimacion_actual - tiempo_ejecutado;
-                if (nueva_estimacion > 0) {
-                    pcb_desalojado->estimacion_actual = nueva_estimacion;
-                }
-            }
-        }
-        
-        // Enviar interrupción
-        enviar_interrupcion_cpu(cpu_a_desalojar->socket_interrupt);
-        
-        // Mover el proceso desalojado de vuelta a READY
-        cambiar_estado_proceso(pcb_desalojado, READY);
-        
-        pthread_mutex_lock(&mutex_cola_ready);
-        queue_push(cola_ready, pcb_desalojado);
-        pthread_mutex_unlock(&mutex_cola_ready);
-          cpu_a_desalojar->pcb = NULL;
-    }
+    dictionary_iterator(cpus, buscar_mayor_tiempo);
+    return cpu_mayor_tiempo;
 }
 
-void enviar_interrupcion_cpu(int socket_interrupt) {
+int calcular_tiempo_restante(t_pcb* pcb) {
+    if (pcb == NULL || pcb->rafaga == NULL) {
+        return 0;
+    }
+    
+    int64_t tiempo_ejecutado = temporal_gettime(pcb->rafaga);
+    int64_t tiempo_restante = pcb->estimacion_actual - tiempo_ejecutado;
+    
+    return (tiempo_restante > 0) ? (int)tiempo_restante : 0;
+}
+
+void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
+ 
+    t_pcb* proceso_desalojado = cpu_a_desalojar->pcb;
+    
+    log_info(kernel_logger, "## SRT: Enviando interrupción a CPU para desalojar PID %d", 
+             proceso_desalojado->PID);
+    
+    // Enviar interrupción a la CPU
     t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, 1); // Indicador de interrupción
+    cargar_int_al_buffer(buffer, 1); // Señal de interrupción
     
     t_paquete* paquete = crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_interrupt);
+    enviar_paquete(paquete, cpu_a_desalojar->socket_interrupt);
+
+    // Cambiar el estado del proceso desalojado a READY
+    cambiar_estado(proceso_desalojado, READY);
     
-    log_info(kernel_logger, "## Llega interrupción al puerto Interrupt");
+    // Actualizar la estimación del proceso desalojado
+    actualizar_estimacion(proceso_desalojado);
+    
+    // Encolar el proceso desalojado de nuevo en READY
+    queue_push(cola_ready, proceso_desalojado);
+    
+    // Asignar el nuevo proceso a la CPU
+    cpu_a_desalojar->pcb = nuevo_proceso;
+    
+    // Cambiar el estado del nuevo proceso a EXEC
+    cambiar_estado(nuevo_proceso, EXEC);
+    
+    // Iniciar la rafaga del nuevo proceso
+    nuevo_proceso->rafaga = temporal_create();
+
+    log_info(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
+             nuevo_proceso->PID, proceso_desalojado->PID);
+    
 }
 
-// ==================== MÉTRICAS Y LOGS ====================
 
-void loguear_metricas_proceso(t_pcb* pcb) {
-    // Calcular tiempo final en el estado actual antes de mostrar métricas
-    if (pcb->timestamp_entrada_estado_actual != 0) {
-        long tiempo_actual = obtener_timestamp_milisegundos();
-        long tiempo_en_estado = tiempo_actual - pcb->timestamp_entrada_estado_actual;
-        pcb->MT[pcb->estado_actual] += tiempo_en_estado;
+// ===============================================
+// FUNCIONES DE GESTIÓN DE ESTIMACIÓN
+// ===============================================
+
+// Función para obtener el mejor proceso de READY sin extraerlo
+t_pcb* obtener_mejor_proceso_ready() {
+    if (queue_is_empty(cola_ready)) {
+        return NULL;
     }
     
+    // Convertir cola a lista para usar list_get_minimum sin modificar la cola
+    t_list* lista_ready = list_create();
+    t_queue* temp_queue = queue_create();
+    
+    // Copiar todos los procesos a lista temporal
+    while (!queue_is_empty(cola_ready)) {
+        t_pcb* proceso = queue_pop(cola_ready);
+        list_add(lista_ready, proceso);
+        queue_push(temp_queue, proceso); // También guardar para restaurar
+    }
+    
+    // Encontrar el proceso con menor estimación
+    t_pcb* mejor_proceso = (t_pcb*)list_get_minimum(lista_ready, comparar_estimacion_procesos);
+    
+    // Restaurar la cola READY
+    while (!queue_is_empty(temp_queue)) {
+        queue_push(cola_ready, queue_pop(temp_queue));
+    }
+    
+    // Limpiar estructuras temporales
+    list_destroy(lista_ready);
+    queue_destroy(temp_queue);
+    
+    return mejor_proceso;
+}
+
+void actualizar_estimacion(t_pcb* pcb) {
+    int64_t rafaga_actual = temporal_gettime(pcb->rafaga);
+    
+    // Calcular nueva estimación usando aritmética de punto flotante
+    double nueva_estimacion = ALFA * (double)rafaga_actual + (1.0 - ALFA) * (double)pcb->estimacion_actual;
+    pcb->estimacion_actual = (int64_t)nueva_estimacion;
+}
+
+// ===============================================
+// FUNCIONES DE MÉTRICAS Y LOGS
+// ===============================================
+
+// Función para mostrar métricas de un proceso al finalizar
+void mostrar_metricas_proceso(t_pcb* pcb) {
+    if (pcb == NULL) {
+        log_error(kernel_logger, "Error: PCB nulo en mostrar_metricas_proceso");
+        return;
+    }
+    
+    log_info(kernel_logger, "## PID: %d - Métricas del proceso", pcb->PID);
+    
+    // Mostrar métricas de entradas a cada estado
     char* estado_nombres[] = {"NEW", "READY", "EXEC", "BLOCKED", "SUSP_READY", "SUSP_BLOCKED", "EXIT"};
-    
-    // Usar commons/string.h para construcción de strings
-    char* metricas_str = string_new();
-    string_append_with_format(&metricas_str, "## (%d) - Métricas de estado: ", pcb->PID);
-    
     for (int i = 0; i < NUM_ESTADOS; i++) {
-        if (i > 0) {
-            string_append(&metricas_str, ", ");
+        if (pcb->ME[i] > 0) {
+            log_info(kernel_logger, "  Estado %s: %d entradas", estado_nombres[i], pcb->ME[i]);
         }
-        string_append_with_format(&metricas_str, "%s (%d) (%ldms)", 
-                                 estado_nombres[i], pcb->ME[i], pcb->MT[i]);
     }
     
-    log_info(kernel_logger, "%s", metricas_str);
-    free(metricas_str);
+    // Mostrar tiempos en cada estado (si están disponibles)
+    for (int i = 0; i < NUM_ESTADOS; i++) {
+        if (pcb->MT[i] != NULL) {
+            int64_t tiempo = temporal_gettime(pcb->MT[i]);
+            if (tiempo > 0) {
+                log_info(kernel_logger, "  Tiempo en %s: %ld ms", estado_nombres[i], tiempo);
+            }
+        }    }
 }
 
-// ==================== HILO PLANIFICADOR DE LARGO PLAZO ====================
-
-void* hilo_planificador_largo_plazo(void* arg) {
-    while (planificador_activo) {
-        // Verificar si hay procesos en NEW esperando
-        pthread_mutex_lock(&mutex_cola_new);
-        bool hay_procesos_new = !queue_is_empty(cola_new);
-        pthread_mutex_unlock(&mutex_cola_new);
-        
-        if (hay_procesos_new) {
-            planificador_largo_plazo();
-            despachar_a_cpu();
-        }
-        
-        // Esperar un poco antes de verificar nuevamente
-        usleep(100000); // 100ms
+void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado) {
+    if (pcb == NULL) {
+        log_error(kernel_logger, "Error: PCB nulo en cambiar_estado");
+        return;
     }
-    return NULL;
+
+    // Validar que el nuevo estado esté en rango válido
+    if (nuevo_estado < 0 || nuevo_estado >= NUM_ESTADOS) {
+        log_error(kernel_logger, "Error: Estado inválido %d para PID %d", nuevo_estado, pcb->PID);
+        return;
+    }
+
+    // Obtener el estado anterior
+    t_estado estado_anterior = pcb->estado_actual;
+    
+    // Solo hacer el cambio si es necesario
+    if (estado_anterior == nuevo_estado) {
+        return;
+    }
+    
+    // Validar que el estado anterior esté en rango válido
+    if (estado_anterior >= 0 && estado_anterior < NUM_ESTADOS) {
+        // Detener el cronómetro del estado anterior (si existe)
+        if (pcb->MT[estado_anterior] != NULL) {
+            temporal_stop(pcb->MT[estado_anterior]);
+        }
+    }
+    
+    // Actualizar el estado actual del PCB
+    pcb->estado_actual = nuevo_estado;
+    
+    // Incrementar el contador de entradas al nuevo estado
+    pcb->ME[nuevo_estado]++;
+    
+    // Crear/reanudar cronómetro para el nuevo estado
+    if (pcb->MT[nuevo_estado] == NULL) {
+        pcb->MT[nuevo_estado] = temporal_create();
+    } else {
+        temporal_resume(pcb->MT[nuevo_estado]);
+    }
+    
+    // Log de transición de estado
+    char* estado_nombres[] = {"NEW", "READY", "EXEC", "BLOCKED", "SUSP_READY", "SUSP_BLOCKED", "EXIT_P"};
+    if (estado_anterior >= 0 && estado_anterior < NUM_ESTADOS) {
+        log_info(kernel_logger, "## (%d) Pasa del estado %s al estado %s", 
+                 pcb->PID, estado_nombres[estado_anterior], estado_nombres[nuevo_estado]);
+    } else {
+        log_info(kernel_logger, "## (%d) Inicializado en estado %s", 
+                 pcb->PID, estado_nombres[nuevo_estado]);    }
 }
 
-void iniciar_planificador_largo_plazo() {
-    planificador_activo = true;
-    pthread_create(&hilo_plp, NULL, hilo_planificador_largo_plazo, NULL);
+// ===============================================
+// FUNCIONES AUXILIARES DE PLANIFICACIÓN
+// ===============================================
+
+// Función comparadora para encontrar el proceso con menor tamaño
+void* comparar_tamaño_procesos(void* proceso1, void* proceso2) {
+    t_pcb* pcb1 = (t_pcb*)proceso1;
+    t_pcb* pcb2 = (t_pcb*)proceso2;
+    
+    // Retorna el proceso con menor tamaño
+    return (pcb1->tamanio <= pcb2->tamanio) ? proceso1 : proceso2;
 }
 
-void detener_planificador_largo_plazo() {
-    planificador_activo = false;
-    pthread_join(hilo_plp, NULL);
+// Función comparadora para encontrar el proceso con menor estimación
+void* comparar_estimacion_procesos(void* proceso1, void* proceso2) {
+    t_pcb* pcb1 = (t_pcb*)proceso1;
+    t_pcb* pcb2 = (t_pcb*)proceso2;
+    
+    // Retorna el proceso con menor estimación
+    return (pcb1->estimacion_actual <= pcb2->estimacion_actual) ? proceso1 : proceso2;
 }
+

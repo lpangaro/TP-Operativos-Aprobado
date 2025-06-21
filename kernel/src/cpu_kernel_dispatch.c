@@ -70,6 +70,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int pc_updated = extraer_int_del_buffer(buffer); // PC incrementado del CPU
 
                 syscall_init_proc(pid, archivo, tamanio);
+                // El planificador se llama dentro de syscall_init_proc cuando es necesario
                 
                 // Para INIT_PROC, el proceso debe continuar ejecutando inmediatamente
                 // Buscar el proceso y enviarlo de vuelta a la CPU
@@ -104,25 +105,10 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 char* dispositivo = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(extraer_string_del_buffer(buffer));
                 int pc = extraer_int_del_buffer(buffer);
-                
-                // Buscar el PCB y actualizar estimación antes de hacer IO
-                pthread_mutex_lock(&mutex_cpus);
-                t_cpu* cpu_encontrada = NULL;
-                void buscar_cpu_con_pid_io(char* key, void* value) {
-                    t_cpu* cpu = (t_cpu*)value;
-                    if (cpu->socket_dispatch == socket_cpu_dispatch && cpu->pcb && cpu->pcb->PID == pid) {
-                        cpu_encontrada = cpu;
-                    }
-                }
-                dictionary_iterator(cpus, buscar_cpu_con_pid_io);
-                
-                if (cpu_encontrada && cpu_encontrada->pcb) {
-                    manejar_fin_burst_cpu(cpu_encontrada->pcb, tiempo_ejecutado);
-                }
-                pthread_mutex_unlock(&mutex_cpus);
-                
                 syscall_io(dispositivo, tiempo, pid, pc);
 
+                planificador_corto_plazo();
+                
                 eliminar_buffer(buffer);
                 free(dispositivo);
                 break;
@@ -131,25 +117,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_DUMP_MEMORY: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
-                int tiempo_ejecutado = extraer_int_del_buffer(buffer); // Nuevo: tiempo ejecutado
-                int pc_updated = extraer_int_del_buffer(buffer); // PC incrementado del CPU
-                
-                // Actualizar el PC del proceso antes de bloquearlo
-                pthread_mutex_lock(&mutex_cpus);
-                void actualizar_pc_proceso(char* key, void* value) {
-                    t_cpu* cpu = (t_cpu*)value;
-                    if (cpu->pcb && cpu->pcb->PID == pid) {
-                        cpu->pcb->PC = pc_updated;
-                        manejar_fin_burst_cpu(cpu->pcb, tiempo_ejecutado);
-                    }
-                }
-                dictionary_iterator(cpus, actualizar_pc_proceso);
-                pthread_mutex_unlock(&mutex_cpus);
-                
+
                 syscall_dump_memory(pid);
-                
-                // Para DUMP_MEMORY, el proceso se bloquea y luego se replanifica automáticamente
-                // No necesitamos enviar nada de vuelta aquí
                 
                 eliminar_buffer(buffer);
                 break;
@@ -158,28 +127,10 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_EXIT: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
-                int tiempo_ejecutado = extraer_int_del_buffer(buffer); // Nuevo: tiempo ejecutado
-                
-                // Buscar el PCB y actualizar estimación antes de finalizar
-                pthread_mutex_lock(&mutex_cpus);
-                t_cpu* cpu_encontrada = NULL;
-                void buscar_cpu_con_pid_exit(char* key, void* value) {
-                    t_cpu* cpu = (t_cpu*)value;
-                    if (cpu->socket_dispatch == socket_cpu_dispatch && cpu->pcb && cpu->pcb->PID == pid) {
-                        cpu_encontrada = cpu;
-                    }
-                }
-                dictionary_iterator(cpus, buscar_cpu_con_pid_exit);
-                
-                if (cpu_encontrada && cpu_encontrada->pcb) {
-                    manejar_fin_burst_cpu(cpu_encontrada->pcb, tiempo_ejecutado);
-                }
-                pthread_mutex_unlock(&mutex_cpus);
-                
                 syscall_exit(pid);
+                // El planificador se llama dentro de syscall_exit después de liberar la CPU
                 
                 eliminar_buffer(buffer);
-                
                 break;
             }
 

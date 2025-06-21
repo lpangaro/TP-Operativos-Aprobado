@@ -85,7 +85,7 @@ typedef enum {
     CPU_K_DUMP_MEMORY,            // syscall DUMP_MEMORY
     CPU_K_EXIT,                   // syscall EXIT
     CPU_K_SYSCALL_ERROR,          // error en syscall (enviar a EXIT)
-    CPU_K_INTERRUPT_RESPONSE,     // respuesta de interrupción con tiempo ejecutado
+    CPU_K_INTERRUPT_PROCESO,
 
     // ─── Kernel → IO ────────────────────────────────────────────
     K_IO_SOLICITUD,               // Kernel solicita operación de IO (PID + tiempo)

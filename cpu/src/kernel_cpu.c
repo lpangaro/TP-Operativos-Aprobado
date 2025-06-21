@@ -104,4 +104,3 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
 
 
 
-

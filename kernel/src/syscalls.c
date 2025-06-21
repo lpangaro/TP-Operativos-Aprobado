@@ -1,6 +1,7 @@
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
 #include "../include/kernel_planificadores.h"
+<<<<<<< HEAD
 #include <commons/string.h>
 
 // Funciones auxiliares para uso con commons
@@ -14,10 +15,17 @@ bool pcb_tiene_pid_buscado(void* elemento) {
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     t_pcb* pcb = crear_pcb(archivo, tamanio);
     
+=======
+
+void syscall_init_proc(int pid, char* archivo, int tamanio){
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+
+>>>>>>> temp-fix
     if(pid != 0) {
         log_info(kernel_logger, "## (%d) - Solicitó syscall: INIT_PROC", pid);
     }
     
+<<<<<<< HEAD
     // Agregar el proceso a la cola NEW
     agregar_a_new(pcb);
     
@@ -26,6 +34,18 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
     
     // Intentar despachar un proceso a CPU
     despachar_a_cpu();
+=======
+    if (socket_memoria == -1) {
+        log_error(kernel_logger, "Fallo al conectar con Memoria");
+        return;
+    }
+
+    if(queue_is_empty(cola_susp_ready)){ 
+        crear_proceso(archivo, tamanio);
+        planificador_largo_plazo();
+    }
+    
+>>>>>>> temp-fix
 }
 
 void syscall_exit(int pid){
@@ -79,6 +99,7 @@ void syscall_exit(int pid){
         pthread_mutex_unlock(&mutex_cola_ready);
     }
 
+<<<<<<< HEAD
     if (pcb == NULL) {
         log_error(kernel_logger, "No se encontró el proceso con PID %d para finalizar", pid);
         return;
@@ -92,6 +113,11 @@ void syscall_exit(int pid){
         log_error(kernel_logger, "Error al conectar con memoria para finalizar proceso %d", pid);
         return;
     }
+=======
+    t_pcb* pcb = cpu_encontrada->pcb;
+    cambiar_estado(pcb, EXIT_P);
+    cpu_encontrada->pcb = NULL;
+>>>>>>> temp-fix
 
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -100,6 +126,7 @@ void syscall_exit(int pid){
     
     int cod_op = recibir_operacion(socket_memoria_local);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
+<<<<<<< HEAD
         // Loguear métricas antes de liberar el PCB
         loguear_metricas_proceso(pcb);
         log_info(kernel_logger, "## (%d) - Finaliza el proceso", pid);
@@ -112,12 +139,16 @@ void syscall_exit(int pid){
         planificador_largo_plazo();
         
         despachar_a_cpu();
+=======
+        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        planificador_corto_plazo();
+>>>>>>> temp-fix
     } 
     
     liberar_conexion(socket_memoria_local);
 }
 
-
+//terminar
 void syscall_dump_memory(int pid){
     log_info(kernel_logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pid);
     
@@ -210,8 +241,13 @@ void syscall_error(int pid){
     }
     
     t_pcb* pcb = cpu_encontrada->pcb;
+<<<<<<< HEAD
     cpu_encontrada->pcb = NULL;
     pcb->estado_actual = EXIT_P;
+=======
+    cambiar_estado(pcb, EXIT_P);
+    cpu_encontrada->pcb = NULL;
+>>>>>>> temp-fix
 
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -220,11 +256,16 @@ void syscall_error(int pid){
 
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
+<<<<<<< HEAD
         // Liberar PCB
         free(pcb->archivo);
         free(pcb);
         
         despachar_a_cpu();
+=======
+        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        planificador_corto_plazo();
+>>>>>>> temp-fix
     } 
 }
 
@@ -272,6 +313,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         return;
     }
 
+<<<<<<< HEAD
     log_info(kernel_logger, "## (%d) - Solicitó syscall: IO", pid);
     
     // Verifico que exista el io
@@ -279,13 +321,37 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
         pcb->estado_actual = EXIT_P;
         free(pcb->archivo);
+=======
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        free(pcb_io);
+        return;
+    }
+
+    log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
+
+    pcb = cpu_encontrada->pcb;
+    cpu_encontrada->pcb = NULL;
+
+    actualizar_estimacion(pcb);
+
+    // Verifico que exista el io
+    if (!dictionary_has_key(ios, nombre_io)) {
+        log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
+        cambiar_estado(pcb, EXIT_P);
+>>>>>>> temp-fix
         free(pcb);
         free(pcb_io);
         return;
     }
 
+<<<<<<< HEAD
     // Bloquear la pcb y la encolo en el io solicitado
     cambiar_estado_proceso(pcb, BLOCKED);
+=======
+    // Bloqeo la pcb y la encolo en el io solicitado
+    cambiar_estado(pcb, BLOCKED);
+>>>>>>> temp-fix
     pcb->PC = pc;
     pcb_io->pcb = pcb;
     pcb_io->tiempo_io = tiempo;
@@ -451,5 +517,3 @@ void enviar_peticion_io(int socket, int PID, int tiempo) {
     //La envío
     enviar_paquete(paquete, socket);
 }
-
-
