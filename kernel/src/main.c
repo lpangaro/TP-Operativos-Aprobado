@@ -78,9 +78,6 @@ int main(int argc, char* argv[]) {
     printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
     
-    // Iniciar planificador de largo plazo
-    iniciar_planificador_largo_plazo();
-    
     syscall_init_proc(0, nombre_archivo, size);
 
     // ------------------------- FINALIZAR  -------------------------
@@ -89,9 +86,6 @@ int main(int argc, char* argv[]) {
     pthread_detach(hilo_dispatch);
     pthread_detach(hilo_interrupt);
     pthread_join(hilo_io, NULL);
-
-    // Detener planificador de largo plazo
-    detener_planificador_largo_plazo();
 
 
     liberar_conexion(socket_memoria);

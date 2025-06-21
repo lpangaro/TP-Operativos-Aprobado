@@ -111,7 +111,6 @@ extern double ALFA;
 extern int ESTIMACION_INICIAL;
 extern int TIEMPO_SUSPENSION;
 extern char* LOG_LEVEL;
-extern int ESTIMACION_INICIAL;
 
 // File Descriptor de sockets
 extern int socket_memoria;

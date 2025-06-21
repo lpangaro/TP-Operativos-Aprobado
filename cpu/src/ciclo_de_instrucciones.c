@@ -1,6 +1,4 @@
 #include "../include/cpu.h"
-#include <commons/temporal.h>
-#include <unistd.h>
 
 int cant_interrupciones;
 
@@ -52,11 +50,12 @@ void fetch(t_log* cpu_logger) {
             int fin_del_archivo = enviar_instruccion_a_kernel(instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
-            if(fin_del_archivo) { //si la instruccion enviada es EXIT
-                log_debug(cpu_logger, "Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
-                return; // Terminar completamente el ciclo para EXIT
+            if(!fin_del_archivo) { //si la instruccion envaida no es EXIT
+                fetch(cpu_logger);
             }
-            // Para syscalls no-EXIT, no llamar fetch aquí - el kernel maneja la continuación
+            else {
+                log_debug(cpu_logger, "Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
+            }
         }
 
     }
@@ -86,8 +85,6 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
-            // Simular un pequeño tiempo de procesamiento para NOOP (10ms)
-            usleep(10000); // 10ms en microsegundos
         break;
 
         case READ: {
@@ -183,31 +180,25 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
 
 /**
 * @fn     void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger)
-* @brief  Verifica si ocurrió una interrupción. Si es así, envía el PID y el PC actualizado al kernel por el canal de interrupciones. Además, incrementa el PC si la instrucción no es GOTO y no es una syscall.
+* @brief  Verifica si ocurrió una interrupción. Si es así, envía el PID y el PC actualizado al kernel por el canal de interrupciones. Además, incrementa el PC si la instrucción no es GOTO.
 * @param  instruccion Puntero a la instrucción actual.
 * @param  cpu_logger Logger para imprimir información de control.
 * @return Ninguno
 */
-void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){
+void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){ //TODO: evaluar si el incremento de pc se puede hacer por fuera, asi me evito pasarle la instruccion por parametro
     if (hay_alguna_interrupcion()){
         log_info(cpu_logger, "## LLega interrupcion al puerto interrupt");
-        
-        // Calcular tiempo ejecutado
-        int tiempo_ejecutado = calcular_tiempo_ejecutado();
-        
-        //mandar pid, pc actualizado y tiempo ejecutado
+        //mandar pid y pc actualizado
         t_buffer* buffer_interrupt = crear_buffer();
+        cargar_int_al_buffer(buffer_interrupt, pc);
         cargar_int_al_buffer(buffer_interrupt, pid);
-        cargar_int_al_buffer(buffer_interrupt, tiempo_ejecutado);
 
-        t_paquete* paquete = crear_paquete(CPU_K_INTERRUPT_RESPONSE, buffer_interrupt);
+        t_paquete* paquete = crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer_interrupt);
+
         enviar_paquete(paquete, socket_kernel_interrupt);
-        
-        log_info(cpu_logger, "## PID: %d - Enviado tiempo ejecutado: %d ms por interrupción", pid, tiempo_ejecutado);
     }
 
-    // Solo incrementar PC para instrucciones que no son GOTO y no son syscalls
-    if (instruccion->operacion != GOTO && !es_syscall(instruccion)){
+    if (instruccion->operacion != GOTO){
         pc++;
     }
 
@@ -223,39 +214,6 @@ void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){
 bool hay_alguna_interrupcion(){
     return interrupt;
 }
-
-// ==================== FUNCIONES DE TIEMPO SRT ====================
-
-long obtener_timestamp_milisegundos_cpu() {
-    struct timespec ts;
-    clock_gettime(CLOCK_REALTIME, &ts);
-    return ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-}
-
-void iniciar_tiempo_ejecucion() {
-    tiempo_inicio_ejecucion = obtener_timestamp_milisegundos_cpu();
-    tiempo_ejecutado_actual = 0;
-}
-
-int calcular_tiempo_ejecutado() {
-    if (tiempo_inicio_ejecucion == 0) {
-        if (cpu_logger != NULL) {
-            log_debug(cpu_logger, "## PID: %d - Tiempo de inicio no inicializado", pid);
-        }
-        return 0;
-    }
-    long tiempo_actual = obtener_timestamp_milisegundos_cpu();
-    int tiempo_transcurrido = (int)(tiempo_actual - tiempo_inicio_ejecucion);
-    
-    if (cpu_logger != NULL) {
-        log_debug(cpu_logger, "## PID: %d - Cálculo tiempo: inicio=%ld, actual=%ld, transcurrido=%d ms", 
-                  pid, tiempo_inicio_ejecucion, tiempo_actual, tiempo_transcurrido);
-    }
-    
-    return tiempo_transcurrido;
-}
-
-// ==================== FUNCIONES EXISTENTES ====================
 
 /**
 * @fn     t_instruccion* decode(t_buffer* buffer)
@@ -294,7 +252,6 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
         case INIT_PROC:
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //archivo de instrucciones
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //tamaño
-            cargar_int_al_buffer(buffer, pc+1); // PC incrementado para continuar después de la syscall
             log_debug(cpu_logger, "## PID: %d - SYSCALL: INIT_PROC enviada a Kernel - Archivo:%s - Tamanio: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
             
             t_paquete* paquete_init_proc = crear_paquete(CPU_K_INIT_PROC, buffer);
@@ -303,13 +260,7 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             
             break;
             
-            case DUMP_MEMORY:
-            // Calcular tiempo ejecutado antes de enviar syscall
-            {
-                int tiempo_ejecutado = calcular_tiempo_ejecutado();
-                cargar_int_al_buffer(buffer, tiempo_ejecutado); // Agregar tiempo ejecutado
-            }
-            cargar_int_al_buffer(buffer, pc+1); // PC incrementado para continuar después de la syscall
+            case DUMP_MEMORY:            
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
             log_debug(cpu_logger, "## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
             enviar_paquete(paquete_dump_memory, socket_kernel_dispatch);
@@ -317,29 +268,20 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             break;
             
             case IO:
-            // Calcular tiempo ejecutado antes de enviar syscall  
-            {
-                int tiempo_ejecutado = calcular_tiempo_ejecutado();
-                cargar_int_al_buffer(buffer, tiempo_ejecutado); // Agregar tiempo ejecutado
-            }
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //Dispositivo
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //Tiempo
-            cargar_int_al_buffer(buffer, pc+1); // PC incrementado para continuar después del IO
+            cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             
             log_debug(cpu_logger, "## PID: %d - SYSCALL: IO enviada a Kernel - Dispositivo:%s - Tiempo: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
             
             t_paquete* paquete_io = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
             enviar_paquete(paquete_io, socket_kernel_dispatch);
             
+            atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
             break;
             
             case EXIT:
-            // Calcular tiempo ejecutado antes de enviar syscall
-            {
-                int tiempo_ejecutado = calcular_tiempo_ejecutado();
-                cargar_int_al_buffer(buffer, tiempo_ejecutado); // Agregar tiempo ejecutado
-            }
             t_paquete* paquete_exit = crear_paquete(CPU_K_EXIT, buffer);
             log_debug(cpu_logger, "## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
             enviar_paquete(paquete_exit, socket_kernel_dispatch);

@@ -1,7 +1,4 @@
 NOOP
-<<<<<<< HEAD
-EXIT
-=======
 WRITE 65 HolaUTN
 READ 65 7
 IO DISCO 5000
@@ -10,4 +7,3 @@ DUMP_MEMORY
 WRITE 2 PUTAMADRE
 READ 2 9
 EXIT
->>>>>>> temp-fix

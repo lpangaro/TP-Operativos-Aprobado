@@ -67,30 +67,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 int pid = extraer_int_del_buffer(buffer);
                 char* archivo = extraer_string_del_buffer(buffer);
                 int tamanio = atoi(extraer_string_del_buffer(buffer));
-                int pc_updated = extraer_int_del_buffer(buffer); // PC incrementado del CPU
 
                 syscall_init_proc(pid, archivo, tamanio);
-                // El planificador se llama dentro de syscall_init_proc cuando es necesario
-                
-                // Para INIT_PROC, el proceso debe continuar ejecutando inmediatamente
-                // Buscar el proceso y enviarlo de vuelta a la CPU
-                pthread_mutex_lock(&mutex_cpus);
-                t_cpu* cpu_actual = NULL;
-                void buscar_cpu_con_pid(char* key, void* value) {
-                    t_cpu* cpu = (t_cpu*)value;
-                    if (cpu->socket_dispatch == socket_cpu_dispatch) {
-                        cpu_actual = cpu;
-                    }
-                }
-                dictionary_iterator(cpus, buscar_cpu_con_pid);
-                
-                if (cpu_actual && cpu_actual->pcb && cpu_actual->pcb->PID == pid) {
-                    // Actualizar el PC del proceso con el PC incrementado del CPU
-                    cpu_actual->pcb->PC = pc_updated;
-                    // Enviar el proceso de vuelta para continuar ejecutando
-                    enviar_peticion_cpu(socket_cpu_dispatch, pid, pc_updated);
-                }
-                pthread_mutex_unlock(&mutex_cpus);
                 
                 eliminar_buffer(buffer);
                 free(archivo);
@@ -101,7 +79,6 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 
                 int pid = extraer_int_del_buffer(buffer);
-                int tiempo_ejecutado = extraer_int_del_buffer(buffer); // Nuevo: tiempo ejecutado
                 char* dispositivo = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(extraer_string_del_buffer(buffer));
                 int pc = extraer_int_del_buffer(buffer);
@@ -128,13 +105,12 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
                 syscall_exit(pid);
-                // El planificador se llama dentro de syscall_exit después de liberar la CPU
                 
                 eliminar_buffer(buffer);
                 break;
             }
 
-            case CPU_K_SYSCALL_ERROR: { //TODO: este caso no tiene sentido porque desde cpu solo se envia si es uno de los casos anteriores
+            case CPU_K_SYSCALL_ERROR: { 
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
                 syscall_error(pid);

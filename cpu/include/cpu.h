@@ -67,16 +67,11 @@ bool hay_alguna_interrupcion();
 
 // Funciones para tracking de tiempo SRT
 long obtener_timestamp_milisegundos_cpu();
-void iniciar_tiempo_ejecucion();
-int calcular_tiempo_ejecutado();
+
 
 extern bool interrupt;
 extern int pid;
 extern int pc;
-
-// Variables para tracking de tiempo SRT
-extern long tiempo_inicio_ejecucion;
-extern long tiempo_ejecutado_actual;
 
 extern int tam_pagina;
 extern int tam_memoria;
