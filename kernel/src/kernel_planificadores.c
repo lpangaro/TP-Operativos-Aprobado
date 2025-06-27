@@ -118,20 +118,32 @@ void planificador_largo_plazo(){
         pcb = queue_pop(cola_susp_ready);
         log_info(kernel_logger, "## Planificador Largo Plazo: Seleccionando proceso de SUSP_READY - PID: %d", pcb->PID);
         
-        // ABSTRACCIÓN: No comunicamos con memoria, solo cambiamos estado localmente
-        log_info(kernel_logger, "## Proceso %d reanudado desde SUSP_READY (abstracción de memoria)", pcb->PID);
+        // Notificar a memoria para reanudar el proceso (moverlo de SWAP a memoria principal)
+        t_buffer* buffer = crear_buffer();
+        cargar_int_al_buffer(buffer, pcb->PID);
+        t_paquete* paquete = crear_paquete(K_M_REANUDAR_PROCESO, buffer);
+        enviar_paquete(paquete, socket_memoria);
         
-        // Cambiar estado a READY y agregarlo a la cola READY
-        cambiar_estado(pcb, READY);
-        pthread_mutex_lock(&mutex_cola_ready);
-        queue_push(cola_ready, pcb);
-        pthread_mutex_unlock(&mutex_cola_ready);
-        
-        // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
-        // para que el proceso sea ejecutado sin delay
-        log_info(kernel_logger, "## Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
-        planificador_corto_plazo();
-        
+        int cod_op = recibir_operacion(socket_memoria);
+        if (cod_op == M_K_PROCESO_REANUDADO) {
+            log_info(kernel_logger, "## Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
+            
+            // Cambiar estado a READY y agregarlo a la cola READY
+            cambiar_estado(pcb, READY);
+            pthread_mutex_lock(&mutex_cola_ready);
+            queue_push(cola_ready, pcb);
+            pthread_mutex_unlock(&mutex_cola_ready);
+            
+            // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
+            // para que el proceso sea ejecutado sin delay
+            log_info(kernel_logger, "## Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
+            planificador_corto_plazo();
+            
+        } else {
+            log_error(kernel_logger, "Error al reanudar proceso %d desde SWAP", pcb->PID);
+            // En caso de error, volver a encolar en SUSP_READY
+            queue_push(cola_susp_ready, pcb);
+        }
         return;
     }
 
@@ -385,6 +397,13 @@ void avisoParaMemoria (int numeroProceso) {
     cargar_int_al_buffer(buffer, numeroProceso);
     t_paquete* paquete = crear_paquete(K_M_SUSPENDER_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
+    
+    int cod_op = recibir_operacion(socket_memoria);
+    if (cod_op == M_K_PROCESO_SUSPENDIDO) {
+        log_info(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);
+    } else {
+        log_error(kernel_logger, "Error al suspender proceso %d en memoria", numeroProceso);
+    }
 }
 
 void actualizar_estimacion(t_pcb* pcb) {
@@ -499,4 +518,3 @@ void* comparar_estimacion_procesos(void* proceso1, void* proceso2) {
     // Retorna el proceso con menor estimación
     return (pcb1->estimacion_actual <= pcb2->estimacion_actual) ? proceso1 : proceso2;
 }
-

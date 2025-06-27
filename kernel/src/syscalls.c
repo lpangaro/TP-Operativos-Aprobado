@@ -192,7 +192,6 @@ void syscall_dump_memory(int pid){
     } else {
         // Error en dump: enviar proceso a EXIT
         log_error(kernel_logger, "Error en dump de memoria para PID %d", pid);
-        usleep(1000 * 11000);
         cambiar_estado(pcb, EXIT_P);
         
         // Liberar PCB
