@@ -32,8 +32,9 @@ int socket_kernel_interrupt = -1;
 // Estructuras de datos
 t_queue* cola_new = NULL;
 t_queue* cola_ready = NULL;
-t_queue* cola_susp_blocked = NULL;
+t_list* lista_susp_blocked = NULL;
 t_queue* cola_susp_ready = NULL;
+t_list* lista_blocked = NULL;
 
 t_dictionary * cpus_libres = NULL;
 t_dictionary * cpus_ocupadas = NULL;
@@ -58,6 +59,8 @@ t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_new = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_blocked = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 
 // Planificador de largo plazo
 pthread_t hilo_plp;

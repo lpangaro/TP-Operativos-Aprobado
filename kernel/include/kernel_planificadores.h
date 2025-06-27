@@ -16,6 +16,12 @@
 #include "kernel.h"
 #include "logs.h"
 
+// Estructura para pasar datos al hilo de suspensión
+typedef struct {
+    int pid;
+    int tiempo_suspension;
+} t_datos_suspension;
+
 // Creación y gestión de PCB
 void crear_proceso(int pid, char* archivo, int tamanio);
 void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado);
@@ -53,6 +59,21 @@ t_pcb* obtener_mejor_proceso_ready();
 // Funciones para mostrar métricas
 void mostrar_metricas_proceso(t_pcb* pcb);
 
+//planificador de medio plazo
+void avisoParaMemoria(int PID);
+void agregar_a_susp_ready(t_pcb* pcb);
+int posicionDeProcesoEnLista(t_list* lista, int id);
+void planificador_mediano_plazo(t_pcb* pcb);
 
+// Nuevas funciones para hilos de suspensión
+void* hilo_suspension_proceso(void* arg);
+t_pcb* buscar_proceso_en_blocked(int pid);
+
+// Mutex para lista_blocked
+extern pthread_mutex_t mutex_lista_blocked;
+extern pthread_mutex_t mutex_lista_susp_blocked;
+
+// Otros
+void enviar_peticion_cpu(int socket, int PID, int PC);
 
 #endif // KERNEL_PLANIFICADORES_H_

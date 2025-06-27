@@ -36,9 +36,9 @@ typedef struct {
     t_estado estado_actual; // Estado actual del PCB
     char* archivo; // Nombre del archivo del proceso
     int tamanio; // Tamaño del proceso
-
+    t_temporal* tiempo_en_blocked; // Estimación de tiempo de CPU
     int64_t estimacion_actual;
-    t_temporal* tiempo_ejecutado;
+    t_temporal* tiempo_ejecutado_cpu; // Tiempo ejecutado en CPU
 } t_pcb;
 
 // VARIABLES GLOBALES
@@ -76,8 +76,8 @@ typedef struct {
 extern t_queue* cola_new;
 extern t_queue* cola_ready;
 extern t_queue* cola_susp_ready;
-extern t_queue* cola_susp_blocked;
-
+extern t_list* lista_susp_blocked;
+extern t_list* lista_blocked;
 // Semaforos
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_new;

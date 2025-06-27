@@ -62,3 +62,5 @@ void* escuchar_cpu_interrupt() {
         pthread_detach(hilo_cpu);
     }
 }
+
+// dictionary_get(ios, "IMPRESORA")

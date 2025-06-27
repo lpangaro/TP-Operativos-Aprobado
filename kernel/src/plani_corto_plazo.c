@@ -69,7 +69,7 @@ void planificador_corto_plazo(){
     if(cpu_libre_temp) {
 
         cambiar_estado(pcb, EXEC);
-        pcb->tiempo_ejecutado = temporal_create();
+        pcb->tiempo_ejecutado_cpu = temporal_create();
         cpu_libre_temp->pcb = pcb; // Se cambia la referencia de la CPU actual al nuevo proceso a ejecutar
         pthread_mutex_unlock(&mutex_cpus);
 
@@ -99,8 +99,8 @@ void planificador_corto_plazo(){
             t_cpu* cpu_candidata_desalojo = encontrar_cpu_con_mayor_tiempo_restante(); // CPU candidata a ser desalojada
             
             if (cpu_candidata_desalojo != NULL && cpu_candidata_desalojo->pcb != NULL) {
-                int64_t tiempo_ejecutado = temporal_gettime(cpu_candidata_desalojo->pcb->tiempo_ejecutado);
-                int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - tiempo_ejecutado;
+                int64_t tiempo_ejecutado_cpu = temporal_gettime(cpu_candidata_desalojo->pcb->tiempo_ejecutado_cpu);
+                int64_t rafaga_restante = cpu_candidata_desalojo->pcb->estimacion_actual - tiempo_ejecutado_cpu;
 
                 if(pcb->estimacion_actual < rafaga_restante){
                 // 4.1. Es menor (nueva estimación es mejor):
@@ -231,12 +231,12 @@ t_cpu* encontrar_cpu_con_mayor_tiempo_restante() {
 }
 
 int calcular_tiempo_restante(t_pcb* pcb) {
-    if (pcb == NULL || pcb->tiempo_ejecutado == NULL) {
+    if (pcb == NULL || pcb->tiempo_ejecutado_cpu == NULL) {
         return 0;
     }
     
-    int64_t tiempo_ejecutado = temporal_gettime(pcb->tiempo_ejecutado);
-    int64_t tiempo_restante = pcb->estimacion_actual - tiempo_ejecutado;
+    int64_t tiempo_ejecutado_cpu = temporal_gettime(pcb->tiempo_ejecutado_cpu);
+    int64_t tiempo_restante = pcb->estimacion_actual - tiempo_ejecutado_cpu;
     
     return (tiempo_restante > 0) ? (int)tiempo_restante : 0;
 }
@@ -278,7 +278,7 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     cambiar_estado(nuevo_proceso, EXEC);
     
     // Iniciar la rafaga del nuevo proceso
-    nuevo_proceso->tiempo_ejecutado = temporal_create();
+    nuevo_proceso->tiempo_ejecutado_cpu = temporal_create();
 
     log_info(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
              nuevo_proceso->PID, proceso_desalojado->PID);

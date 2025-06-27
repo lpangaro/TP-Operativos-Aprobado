@@ -29,7 +29,8 @@ int main(int argc, char* argv[]) {
     cola_new = queue_create();
     cola_ready = queue_create();
     cola_susp_ready = queue_create();
-    cola_susp_blocked = queue_create();
+    lista_susp_blocked = list_create();
+    lista_blocked = list_create();
     cpus_libres = dictionary_create();
     cpus_ocupadas = dictionary_create();
 

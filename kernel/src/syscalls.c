@@ -40,7 +40,7 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
     nuevo_pcb->estimacion_actual = ESTIMACION_INICIAL;
     nuevo_pcb->archivo = strdup(archivo);
     nuevo_pcb->tamanio = tamanio;
-    nuevo_pcb->tiempo_ejecutado = NULL;
+    nuevo_pcb->tiempo_ejecutado_cpu = NULL;
 
     for (int i = 0; i < NUM_ESTADOS; i++) {
         nuevo_pcb->ME[i] = 0;
@@ -103,9 +103,56 @@ void syscall_exit(int pid){
 
 
 void syscall_dump_memory(int pid){
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    log_info(kernel_logger, "## (%d) - Solicitó syscall: DUMP_MEMORY", pid);
+    
+    // Buscar CPU que ejecuta el proceso con mutex para evitar condiciones de carrera
+    t_cpu* cpu_encontrada = NULL;
+    t_pcb* pcb = NULL;
+    
+    pthread_mutex_lock(&mutex_cpus);
+    void buscar_cpu_por_pid(char* key, void* value) {
+        t_cpu* cpu = (t_cpu*)value;
+        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
+            cpu_encontrada = cpu;
+        }
+    }
+    
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
+    
+    if (cpu_encontrada != NULL) {
+        pcb = cpu_encontrada->pcb;
+        cpu_encontrada->pcb = NULL; // Liberar CPU inmediatamente
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+    
+    if (pcb == NULL) {
+        log_error(kernel_logger, "No se encontró el proceso con PID %d para dump", pid);
+        return;
+    }
+    
+    // Bloquear el proceso
+    cambiar_estado(pcb, BLOCKED);
+    pthread_mutex_lock(&mutex_lista_blocked);
+    list_add(lista_blocked, pcb);
+    pthread_mutex_unlock(&mutex_lista_blocked);
+    
+    if (pcb->tiempo_en_blocked != NULL) {
+        temporal_stop(pcb->tiempo_en_blocked);
+        temporal_destroy(pcb->tiempo_en_blocked);
+    }
+    pcb->tiempo_en_blocked = temporal_create();
+    //Crear un hilo
+    // hacer usleep de X milisegundos x 1000 (del config) y ver si sigue en blocked o no.
+    // cunando se cumple, libera un semaforo que desbloquea al planificador de medio plazo
+    planificador_mediano_plazo(pcb);
 
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
+    
+    // Conectar con memoria para el dump
+    int socket_memoria_local = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria_local == -1) {
+        log_error(kernel_logger, "Error al conectar con memoria para dump del proceso %d", pid);
+        return;
+    }
     
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -114,9 +161,46 @@ void syscall_dump_memory(int pid){
 
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_DUMP_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
-    } 
-
+        // Primero verificar si el proceso está en SUSP_BLOCKED
+        pthread_mutex_lock(&mutex_lista_susp_blocked);
+        int posicion_susp = posicionDeProcesoEnLista(lista_susp_blocked, pcb->PID);
+        pthread_mutex_unlock(&mutex_lista_susp_blocked);
+        
+        if (posicion_susp != -1) { 
+            // SUSP_BLOCKED -> SUSP_READY
+            agregar_a_susp_ready(pcb);
+        } else {
+            // BLOCKED -> READY
+            // Remover de lista_blocked
+            pthread_mutex_lock(&mutex_lista_blocked);
+            int posicion_blocked = posicionDeProcesoEnLista(lista_blocked, pcb->PID);
+            if (posicion_blocked != -1) {
+                list_remove(lista_blocked, posicion_blocked);
+            }
+            pthread_mutex_unlock(&mutex_lista_blocked);
+            
+            cambiar_estado(pcb, READY);
+            pthread_mutex_lock(&mutex_cola_ready);
+            queue_push(cola_ready, pcb);
+            pthread_mutex_unlock(&mutex_cola_ready);
+            
+            // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
+            // para que el proceso continúe ejecutando sus instrucciones sin delay
+            log_info(kernel_logger, "## (%d) - Dump de memoria finalizado exitosamente - activando planificador de corto plazo", pid);
+            planificador_corto_plazo();
+        }
+    } else {
+        // Error en dump: enviar proceso a EXIT
+        log_error(kernel_logger, "Error en dump de memoria para PID %d", pid);
+        usleep(1000 * 11000);
+        cambiar_estado(pcb, EXIT_P);
+        
+        // Liberar PCB
+        free(pcb->archivo);
+        free(pcb);
+    }
+    
+    liberar_conexion(socket_memoria_local);
 }
 
 
@@ -211,11 +295,22 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         return;
     }
 
-    // Bloqeo la pcb y la encolo en el io solicitado
-    pcb->estado_actual = BLOCKED;
-    pcb->PC = pc;
+    // Bloquear la pcb y la encolo en el io solicitado
+    cambiar_estado(pcb, BLOCKED);  //inicio un timer dentro de la funcion
+    if (pcb->tiempo_en_blocked != NULL) {
+        temporal_stop(pcb->tiempo_en_blocked);
+        temporal_destroy(pcb->tiempo_en_blocked);
+    }
+    pcb->tiempo_en_blocked = temporal_create();
+    pcb->PC = pc; // Actualizo el PC para que vuelva al mismo lugar después de la IO
     pcb_io->pcb = pcb;
     pcb_io->tiempo_io = tiempo;
+    
+    pthread_mutex_lock(&mutex_lista_blocked);
+    list_add(lista_blocked, pcb);
+    pthread_mutex_unlock(&mutex_lista_blocked);
+    planificador_mediano_plazo(pcb);
+    
     t_io* io = dictionary_get(ios, nombre_io);
     queue_push(io->procesos, pcb_io);
 
@@ -282,12 +377,35 @@ void atender_fin_io(int socket) {
     t_pcb_io* pcb_io = dispositivo->pcb_io;
     dispositivo->pcb_io = NULL;
     pthread_mutex_unlock(&mutex_dispositivos);
-
-    //Lo mando a Ready
-    pthread_mutex_lock(&mutex_cola_ready);
-    queue_push(cola_ready, pcb_io->pcb);
-    pthread_mutex_unlock(&mutex_cola_ready);
-
+    
+    // Usar mutex para verificar si el proceso está en lista_susp_blocked
+    pthread_mutex_lock(&mutex_lista_susp_blocked);
+    int posicion = posicionDeProcesoEnLista(lista_susp_blocked, pcb_io->pcb->PID);
+    pthread_mutex_unlock(&mutex_lista_susp_blocked);
+    
+    if (posicion != -1) {  //SUSP_BLOCKED => SUSP_READY
+        agregar_a_susp_ready(pcb_io->pcb);
+    }
+    else { //BLOCKED => READY
+        // Remover de lista_blocked si está ahí
+        pthread_mutex_lock(&mutex_lista_blocked);
+        int posicion_blocked = posicionDeProcesoEnLista(lista_blocked, pcb_io->pcb->PID);
+        if (posicion_blocked != -1) {
+            list_remove(lista_blocked, posicion_blocked);
+        }
+        pthread_mutex_unlock(&mutex_lista_blocked);
+        
+        cambiar_estado(pcb_io->pcb, READY);
+        pthread_mutex_lock(&mutex_cola_ready);
+        queue_push(cola_ready, pcb_io->pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
+        
+        // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
+        // para que el proceso continúe ejecutando sus instrucciones sin delay
+        log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY - activando planificador de corto plazo", pcb_io->pcb->PID);
+        planificador_corto_plazo();
+    }
+    
     log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_io->pcb->PID);
 
     //Ejecuto el siguiente en la espera de su IO

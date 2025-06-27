@@ -13,11 +13,14 @@ void* hilo_planificador_largo_plazo(void* arg) {
     log_info(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
     
     while (planificador_activo) {
+        // Verificar si hay procesos en SUSP_READY (prioridad 1) o NEW (prioridad 2)
+        bool hay_procesos_susp_ready = !queue_is_empty(cola_susp_ready);
+        
         pthread_mutex_lock(&mutex_cola_new);
         bool hay_procesos_new = !queue_is_empty(cola_new);
         pthread_mutex_unlock(&mutex_cola_new);
         
-        if (hay_procesos_new) {
+        if (hay_procesos_susp_ready || hay_procesos_new) {
             planificador_largo_plazo();
         }
         
@@ -110,6 +113,29 @@ void detener_planificadores() {
 void planificador_largo_plazo(){
     t_pcb* pcb = NULL;
 
+    // Prioridad 1: Procesos en SUSP_READY (tienen prioridad sobre NEW)
+    if (!queue_is_empty(cola_susp_ready)) {
+        pcb = queue_pop(cola_susp_ready);
+        log_info(kernel_logger, "## Planificador Largo Plazo: Seleccionando proceso de SUSP_READY - PID: %d", pcb->PID);
+        
+        // ABSTRACCIÓN: No comunicamos con memoria, solo cambiamos estado localmente
+        log_info(kernel_logger, "## Proceso %d reanudado desde SUSP_READY (abstracción de memoria)", pcb->PID);
+        
+        // Cambiar estado a READY y agregarlo a la cola READY
+        cambiar_estado(pcb, READY);
+        pthread_mutex_lock(&mutex_cola_ready);
+        queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
+        
+        // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
+        // para que el proceso sea ejecutado sin delay
+        log_info(kernel_logger, "## Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
+        planificador_corto_plazo();
+        
+        return;
+    }
+
+    // Prioridad 2: Procesos nuevos en NEW (solo si no hay procesos en SUSP_READY)
     pthread_mutex_lock(&mutex_cola_new);
     if (strcmp(ALGORITMO_INGRESO_A_READY, "FIFO") == 0) {
         pcb = siguiente_ready_fifo();
@@ -122,6 +148,8 @@ void planificador_largo_plazo(){
         return;
     }
 
+    log_info(kernel_logger, "## Planificador Largo Plazo: Seleccionando proceso de NEW - PID: %d", pcb->PID);
+
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, pcb->archivo);
     cargar_int_al_buffer(buffer, pcb->tamanio);
@@ -131,7 +159,7 @@ void planificador_largo_plazo(){
     enviar_paquete(paquete, socket_memoria);
 
     int cod_op = recibir_operacion(socket_memoria);
-      if (cod_op == M_K_INIT_PROCESO_OK) {
+    if (cod_op == M_K_INIT_PROCESO_OK) {
         t_buffer* buffer_resp = recibir_buffer(socket_memoria);
         log_info(kernel_logger, "Memoria aceptó la creación del proceso");
         
@@ -140,7 +168,8 @@ void planificador_largo_plazo(){
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
         
-        eliminar_buffer(buffer_resp);    } else if (cod_op == M_K_RESPUESTA_ERROR) {
+        eliminar_buffer(buffer_resp);
+    } else if (cod_op == M_K_RESPUESTA_ERROR) {
         t_buffer* buffer_resp = recibir_buffer(socket_memoria);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
@@ -232,9 +261,134 @@ t_pcb* obtener_mejor_proceso_ready() {
     return mejor_proceso;
 }
 
+// ==================== PLANIFICADOR DE MEDIANO PLAZO ====================
+
+void planificador_mediano_plazo(t_pcb* pcb) {
+    // Crear estructura de datos para pasar al hilo
+    t_datos_suspension* datos = malloc(sizeof(t_datos_suspension));
+    datos->pid = pcb->PID;
+    datos->tiempo_suspension = TIEMPO_SUSPENSION;
+    
+    log_info(kernel_logger, "Creando hilo de suspensión para el proceso %d", pcb->PID);
+    
+    // Crear hilo que manejará la suspensión de este proceso específico
+    pthread_t hilo_suspension;
+    if (pthread_create(&hilo_suspension, NULL, hilo_suspension_proceso, (void*)datos) != 0) {
+        log_error(kernel_logger, "Error al crear hilo de suspensión para PID %d", pcb->PID);
+        free(datos);
+        return;
+    }
+    
+    // Detach el hilo para que se auto-libere cuando termine
+    pthread_detach(hilo_suspension);
+}
+
+void* hilo_suspension_proceso(void* arg) {
+    t_datos_suspension* datos = (t_datos_suspension*)arg;
+    int pid = datos->pid;
+    int tiempo_suspension = datos->tiempo_suspension;
+    
+    log_info(kernel_logger, "Hilo de suspensión iniciado para proceso %d - esperando %d ms", 
+             pid, tiempo_suspension);
+    
+    // Esperar el tiempo de suspensión (sin espera activa)
+    usleep(tiempo_suspension * 1000);
+    
+    log_info(kernel_logger, "Tiempo de suspensión cumplido para proceso %d - verificando estado", pid);
+    
+    // Verificar si el proceso sigue bloqueado usando mutex para thread safety
+    pthread_mutex_lock(&mutex_lista_blocked);
+    t_pcb* pcb = buscar_proceso_en_blocked(pid);
+    
+    if (pcb != NULL) {
+        // El proceso sigue bloqueado -> suspenderlo
+        log_info(kernel_logger, "El proceso %d se suspende por exceso de tiempo bloqueado", pid);
+        
+        // Remover de lista_blocked
+        int posicion = posicionDeProcesoEnLista(lista_blocked, pid);
+        if (posicion != -1) {
+            list_remove(lista_blocked, posicion);
+        }
+        pthread_mutex_unlock(&mutex_lista_blocked);
+        
+        // Agregar a lista_susp_blocked
+        pthread_mutex_lock(&mutex_lista_susp_blocked);
+        list_add(lista_susp_blocked, pcb);
+        pthread_mutex_unlock(&mutex_lista_susp_blocked);
+        
+        // Cambiar estado del proceso
+        cambiar_estado(pcb, SUSP_BLOCKED);
+        
+        // Notificar a memoria para suspender el proceso
+        avisoParaMemoria(pcb->PID);
+        log_info(kernel_logger, "Suspensión del proceso %d confirmada por memoria", pcb->PID);
+        
+        // Activar planificador de largo plazo para potencialmente admitir nuevos procesos
+        planificador_largo_plazo();
+        
+    } else {
+        // El proceso ya no está bloqueado (fue desbloqueado antes del tiempo límite)
+        pthread_mutex_unlock(&mutex_lista_blocked);
+        log_info(kernel_logger, "Proceso %d ya fue desbloqueado antes del tiempo límite - hilo terminando", pid);
+    }
+    
+    // Liberar memoria de los datos
+    free(datos);
+    
+    log_info(kernel_logger, "Hilo de suspensión para proceso %d terminado", pid);
+    return NULL;
+}
+
+t_pcb* buscar_proceso_en_blocked(int pid) {
+    // NOTA: Esta función debe ser llamada CON el mutex de lista_blocked ya tomado
+    for (int i = 0; i < list_size(lista_blocked); i++) {
+        t_pcb* pcb = list_get(lista_blocked, i);
+        if (pcb->PID == pid) {
+            return pcb;
+        }
+    }
+    return NULL;
+}
+
+int posicionDeProcesoEnLista (t_list* lista, int id) {
+    int i;
+    t_pcb* pcb;
+    for (i=0; i<list_size(lista); i++) {
+        pcb = list_get(lista,i);
+        if (pcb->PID==id) return i;
+    }
+    return -1;
+}
+
+
+void agregar_a_susp_ready(t_pcb* pcb) {
+    pthread_mutex_lock(&mutex_lista_susp_blocked);
+    int posicion = posicionDeProcesoEnLista(lista_susp_blocked, pcb->PID);
+    if (posicion != -1) {
+        list_remove(lista_susp_blocked, posicion);
+    }
+    pthread_mutex_unlock(&mutex_lista_susp_blocked);
+    
+    queue_push(cola_susp_ready, pcb);
+    cambiar_estado(pcb, SUSP_READY);
+    
+    log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY - activando planificador de largo plazo", pcb->PID);
+    
+    // Activar planificador de largo plazo inmediatamente para que el proceso pueda pasar a READY
+    // ya que SUSP_READY tiene prioridad sobre NEW
+    planificador_largo_plazo();
+}
+
+
+void avisoParaMemoria (int numeroProceso) {
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, numeroProceso);
+    t_paquete* paquete = crear_paquete(K_M_SUSPENDER_PROCESO, buffer);
+    enviar_paquete(paquete, socket_memoria);
+}
 
 void actualizar_estimacion(t_pcb* pcb) {
-    int64_t rafaga_actual = temporal_gettime(pcb->tiempo_ejecutado); // En milisegundos
+    int64_t rafaga_actual = temporal_gettime(pcb->tiempo_ejecutado_cpu); // En milisegundos
     
     // Calcular nueva estimación usando aritmética de punto flotante
     double nueva_estimacion = ALFA * (double)rafaga_actual + (1.0 - ALFA) * (double)pcb->estimacion_actual;
