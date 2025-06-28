@@ -424,6 +424,7 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
 * @return Puntero a la entrada encontrada o NULL si no existe.
 */
 t_entrada_cache* buscar_en_cache(int nro_pagina) {
+    usleep(1000 * atoi(retardo_cache()));
     for (int i = 0; i < list_size(lista_cache); i++) {
         t_entrada_cache* entrada = list_get(lista_cache, i);
         if (entrada->presente && 
