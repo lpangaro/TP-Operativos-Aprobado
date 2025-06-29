@@ -18,8 +18,9 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
         // o en realidad nunca se debería "llegar" a esta funcion syscall_init_proc si hay procesos en la cola de suspended ready
         // creo que este if es una validación que debería hacerse previo a la llamada de la syscall. pendiente revisar
     if(queue_is_empty(cola_susp_ready)){ 
-        crear_proceso(proximo_pid++, archivo, tamanio);
-        if(pid != 0) log_creacion_proceso(pid);
+        proximo_pid++;
+        crear_proceso(proximo_pid, archivo, tamanio);
+        if(pid != 0) log_creacion_proceso(proximo_pid);
         // El planificador de largo plazo se ejecuta automaticamente en su hilo
     }
 }
@@ -102,7 +103,7 @@ void syscall_exit(int pid){
 // ---------------------------------------- SYSCALL DUMP MEMORY ----------------------------------------
 
 
-void syscall_dump_memory(int pid){
+void syscall_dump_memory(int pid, int pc){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
     log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
@@ -112,12 +113,50 @@ void syscall_dump_memory(int pid){
     t_paquete* paquete = crear_paquete(K_M_MEMORY_DUMP, buffer);
     enviar_paquete(paquete, socket_memoria);
 
+    t_pcb* pcb = NULL;
+    t_cpu* cpu_encontrada = NULL;
+
+    void buscar_cpu_por_pid(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*)value;
+        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
+            cpu_encontrada = cpu;
+        }
+    }
+
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
+
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        return;
+    }
+
+    
+    pcb = cpu_encontrada->pcb;
+    cpu_encontrada->pcb = NULL;
+    pcb->PC = pc;
+    cambiar_estado(pcb, BLOCKED);
+
+    actualizar_estimacion(pcb);
+     
+
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_DUMP_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
-    } 
-
+        pthread_mutex_lock(&mutex_cola_ready);
+        queue_push(cola_ready, pcb);
+        pthread_mutex_unlock(&mutex_cola_ready);
+        cambiar_estado(pcb, READY);
+        return;
+    }else if (cod_op == M_K_DUMP_ERROR) {
+        log_error(kernel_logger, "Memoria no pudo completar el dump del proceso %d", pid);
+        cambiar_estado(pcb, EXIT_P);
+        log_info(kernel_logger, "## PID: %d - Pasa del estado BLOCKED al estado EXIT", pid);
+        free(pcb);
+        return;
+    }
 }
+
+
 
 
 

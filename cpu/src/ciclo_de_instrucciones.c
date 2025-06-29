@@ -260,11 +260,13 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             return 0;
             
             break;
-            
-            case DUMP_MEMORY:            
+            case DUMP_MEMORY:
+            cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
             log_debug(cpu_logger, "## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
             enviar_paquete(paquete_dump_memory, socket_kernel_dispatch);
+            
+            atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
             break;
             

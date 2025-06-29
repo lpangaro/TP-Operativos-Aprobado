@@ -13,7 +13,7 @@ extern void planificador_largo_plazo();
 
 void syscall_init_proc(int pid, char* archivo, int tamanio);
 void syscall_exit(int pid);
-void syscall_dump_memory(int pid);
+void syscall_dump_memory(int pid, int pc);
 void syscall_error(int pid);
 
 

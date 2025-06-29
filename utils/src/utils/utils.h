@@ -83,6 +83,7 @@ typedef enum {
     CPU_K_SOLICITAR_IO,           // syscall IO (PID + tiempo)
     CPU_K_INIT_PROC,              // syscall INIT_PROC (archivo + tamaño)
     CPU_K_DUMP_MEMORY,            // syscall DUMP_MEMORY
+    M_K_DUMP_ERROR,
     CPU_K_EXIT,                   // syscall EXIT
     CPU_K_SYSCALL_ERROR,          // error en syscall (enviar a EXIT)
     CPU_K_INTERRUPT_PROCESO,
