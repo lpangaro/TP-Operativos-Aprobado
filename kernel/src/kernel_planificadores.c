@@ -12,19 +12,10 @@
 void* hilo_planificador_largo_plazo(void* arg) {
     log_info(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
     
-    while (planificador_activo) {
-        pthread_mutex_lock(&mutex_cola_new);
-        bool hay_procesos_new = !queue_is_empty(cola_new);
-        pthread_mutex_unlock(&mutex_cola_new);
-        
-        if (hay_procesos_new) {
+    while (planificador_activo) {   
+        if (!queue_is_empty(cola_new)) {
             planificador_largo_plazo();
-            // Continuar inmediatamente si quedan más procesos
-            continue;
         }
-        
-        // Solo esperar cuando no hay procesos para planificar
-        usleep(50000); // 50ms - espera mínima para no sobrecargar CPU
     }
     
     log_info(kernel_logger, "Planificador de largo plazo terminado");
@@ -34,39 +25,9 @@ void* hilo_planificador_largo_plazo(void* arg) {
 void* hilo_planificador_corto_plazo(void* arg) {
     log_info(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
     
-    while (planificador_activo) {
-        pthread_mutex_lock(&mutex_cola_ready);
-        bool hay_procesos_ready = !queue_is_empty(cola_ready);
-        pthread_mutex_unlock(&mutex_cola_ready);
-        
-        if (hay_procesos_ready) {
-            // Verificar si hay CPUs libres o si el algoritmo permite desalojo
-            pthread_mutex_lock(&mutex_cpus);
-            bool hay_cpus_libres = false;
-            
-            void verificar_cpu_libre(char* key, void* value) {
-                t_cpu* cpu = (t_cpu*) value;
-                if (cpu->pcb == NULL) {
-                    hay_cpus_libres = true;
-                }
-            }
-            
-            dictionary_iterator(cpus, verificar_cpu_libre);
-            pthread_mutex_unlock(&mutex_cpus);
-            
-            // Solo ejecutar planificador si hay CPUs libres O si es SRT (que permite desalojo)
-            if (hay_cpus_libres || strcmp(ALGORITMO_CORTO_PLAZO, "SRT") == 0) {
-                planificador_corto_plazo();
-                // Pausa más corta si hay trabajo productivo
-                usleep(25000); // 25ms
-            } else {
-                // Si hay procesos en READY pero no hay CPUs libres y no se puede desalojar,
-                // esperar más tiempo
-                usleep(100000); // 100ms
-            }
-        } else {
-            // Pausa más larga si no hay trabajo
-            usleep(200000); // 200ms
+    while (planificador_activo) {     
+        if (!queue_is_empty(cola_ready)) {
+            planificador_corto_plazo();
         }
     }
     
@@ -124,17 +85,19 @@ void planificador_largo_plazo(){
         return;
     }
 
+    int socket_memoria_largo = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);          
+
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, pcb->archivo);
     cargar_int_al_buffer(buffer, pcb->tamanio);
     cargar_int_al_buffer(buffer, pcb->PID);
     
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    enviar_paquete(paquete, socket_memoria_largo);
 
-    int cod_op = recibir_operacion(socket_memoria);
+    int cod_op = recibir_operacion(socket_memoria_largo);
       if (cod_op == M_K_INIT_PROCESO_OK) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo);
         log_info(kernel_logger, "Memoria aceptó la creación del proceso");
         
         cambiar_estado(pcb, READY);
@@ -142,8 +105,10 @@ void planificador_largo_plazo(){
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
         
-        eliminar_buffer(buffer_resp);    } else if (cod_op == M_K_RESPUESTA_ERROR) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        eliminar_buffer(buffer_resp);    
+
+    } else if (cod_op == M_K_RESPUESTA_ERROR) {
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
         log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);

@@ -48,7 +48,7 @@ char* operacion_to_string(t_operacion op) {
         case INIT_PROC: return strdup("INIT_PROC");
         case IO: return strdup("I/O");
         case EXIT: return strdup("EXIT");
-        default: return strdup("OPERACIÓN DESCONOCIDA");
+        default: return strdup("OPERACIÓN DESCONCIDA");
     }
 }
 
@@ -103,17 +103,21 @@ void handle_init_proceso(int socket)
 
         dictionary_put(METRICAS, string_itoa(pid), metricas);
         log_debug(memoria_logger, "AGREGUE METRICAS A DICTIONARY GLOBAL");
-        log_destruccion_proceso(pid, metricas);
-
-        free(path);
     }
+
+    log_debug(memoria_logger, "Respuesta a Kernel: %s", rta_txt);
 
     // Envío respuesta a Kernel
     t_buffer* buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, (char*) rta_txt);
 
+    log_debug(memoria_logger, "Enviando respuesta a Kernel: %s", rta_txt);
+
     t_paquete* paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
+
+    log_debug(memoria_logger, "Respuesta enviada a Kernel");
+    
 }
 
 

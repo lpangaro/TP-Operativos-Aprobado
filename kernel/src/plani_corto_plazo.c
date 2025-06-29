@@ -23,16 +23,14 @@ t_cpu* cpu_libre_temp = NULL;
 
 
 void planificador_corto_plazo(){
+
+    log_debug(kernel_logger, "## Planificador de corto plazo ejecutándose");
     t_pcb* pcb = NULL;
     
     // ----- 1. Verificar si hay procesos en READY esperando a poder ejecutar -----
 
     // 1.1 No hay procesos en la cola READY -> No hay nada que hacer, return
     pthread_mutex_lock(&mutex_cola_ready);
-    if(queue_is_empty(cola_ready)){
-        pthread_mutex_unlock(&mutex_cola_ready);
-        return;
-    }
 
     // ----- 2. Verificar si hay CPUs libres ANTES de seleccionar proceso -----
     pthread_mutex_lock(&mutex_cpus);
@@ -62,8 +60,6 @@ void planificador_corto_plazo(){
 
     // ----- 3. Asignar CPU o intentar desalojo -----
     pthread_mutex_lock(&mutex_cpus);
-    cpu_libre_temp = NULL; // Resetear variable global
-    dictionary_iterator(cpus, buscar_cpu_libre); // Si hay CPU libre, se guarda en cpu_libre_temp
 
     // 3.1 Hay CPU libre
     if(cpu_libre_temp) {
@@ -200,7 +196,7 @@ bool verificar_desalojo_srt(t_pcb* nuevo_proceso) {
     
     // Si el nuevo proceso tiene menor estimación que el tiempo restante del proceso actual
     if (nuevo_proceso->estimacion_actual < tiempo_restante_actual) {
-        log_info(kernel_logger, "## SRT: Desalojando PID %d (tiempo restante: %d) por PID %d (estimación: %ld)", 
+        log_debug(kernel_logger, "## SRT: Desalojando PID %d (tiempo restante: %d) por PID %d (estimación: %ld)", 
                  cpu_desalojar->pcb->PID, tiempo_restante_actual, 
                  nuevo_proceso->PID, nuevo_proceso->estimacion_actual);
         

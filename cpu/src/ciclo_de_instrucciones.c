@@ -191,8 +191,9 @@ void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){ //TODO: eva
         log_info(cpu_logger, "## LLega interrupcion al puerto interrupt");
         //mandar pid y pc actualizado
         t_buffer* buffer_interrupt = crear_buffer();
-        cargar_int_al_buffer(buffer_interrupt, pc);
         cargar_int_al_buffer(buffer_interrupt, pid);
+        cargar_int_al_buffer(buffer_interrupt, pc);
+        
 
         t_paquete* paquete = crear_paquete(CPU_K_INTERRUPT_PROCESO, buffer_interrupt);
 
