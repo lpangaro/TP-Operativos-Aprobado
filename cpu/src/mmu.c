@@ -517,7 +517,7 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada , t_log* logger) {
                 
                 enviar_paquete(paquete, socket_memoria);
             }
-
+            
             list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void (*)(void*)) destruir_entrada_cache);
             avanzar_puntero();  // Mover a la próxima posición
             break;
@@ -568,12 +568,13 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada , t_log* logger) {
               
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 enviar_paquete(paquete, socket_memoria);
+            }
 
                 list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void (*)(void*)) destruir_entrada_cache);
                 avanzar_puntero();
                 reemplazo_realizado = true;
                 return;
-            }
+            
 
             actual->bit_uso = false;
             avanzar_puntero();

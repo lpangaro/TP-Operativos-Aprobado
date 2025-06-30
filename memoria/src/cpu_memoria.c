@@ -277,12 +277,6 @@ void handle_escribir_pagina_completa(int socket) {
     for (int i = 0; i < tam_pagina(); i++)
         printf("%02X ", ((unsigned char*)base_memoria)[i]);
     printf("\n");
-
-    t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
-    
-    t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
-    enviar_paquete(paquete, socket);
     
     free(contenido);
 
