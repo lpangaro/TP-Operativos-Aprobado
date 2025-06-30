@@ -84,7 +84,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
     int direccion_fisica;
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
-            usleep(500000); // 500ms 
+            usleep(1000000); // 1000ms 
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
         break;
 
