@@ -121,6 +121,13 @@ void planificador_largo_plazo(){
         log_info(kernel_logger, "## Planificador Largo Plazo: Seleccionando proceso de SUSP_READY - PID: %d", pcb->PID);
         
         // Notificar a memoria para reanudar el proceso (moverlo de SWAP a memoria principal)
+        //Tengo que crear de nuevo la conexion con memoria porque es efimera
+        socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+        if (socket_memoria == -1) {
+            log_error(kernel_logger, "Fallo al conectar con Memoria");
+            return;
+        }
+        
         t_buffer* buffer = crear_buffer();
         cargar_int_al_buffer(buffer, pcb->PID);
         t_paquete* paquete = crear_paquete(K_M_REANUDAR_PROCESO, buffer);
@@ -128,23 +135,35 @@ void planificador_largo_plazo(){
         
         int cod_op = recibir_operacion(socket_memoria);
         if (cod_op == M_K_PROCESO_REANUDADO) {
-            log_info(kernel_logger, "## Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
+
+            t_buffer* buffer_rta = recibir_buffer(socket_memoria);
+            int se_pudo_reanudar = extraer_int_del_buffer(buffer_rta);
+            eliminar_buffer(buffer_rta);
+
+            if (se_pudo_reanudar == OK) {
+                log_info(kernel_logger, "## Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
+                
+                // Cambiar estado a READY y agregarlo a la cola READY
+                cambiar_estado(pcb, READY);
+                pthread_mutex_lock(&mutex_cola_ready);
+                queue_push(cola_ready, pcb);
+                pthread_mutex_unlock(&mutex_cola_ready);
+                
+                // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
+                // para que el proceso sea ejecutado sin delay
+                log_info(kernel_logger, "## Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
+                planificador_corto_plazo();
+            }
+            else {
+                log_error(kernel_logger, "Error al reanudar proceso %d desde SWAP", pcb->PID);
+                // En caso de error, volver a encolar en SUSP_READY
+                queue_push(cola_susp_ready, pcb);
+            }
             
-            // Cambiar estado a READY y agregarlo a la cola READY
-            cambiar_estado(pcb, READY);
-            pthread_mutex_lock(&mutex_cola_ready);
-            queue_push(cola_ready, pcb);
-            pthread_mutex_unlock(&mutex_cola_ready);
-            
-            // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
-            // para que el proceso sea ejecutado sin delay
-            log_info(kernel_logger, "## Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
-            planificador_corto_plazo();
             
         } else {
-            log_error(kernel_logger, "Error al reanudar proceso %d desde SWAP", pcb->PID);
-            // En caso de error, volver a encolar en SUSP_READY
-            queue_push(cola_susp_ready, pcb);
+            log_error(kernel_logger, "Operacion No Esperada");
+
         }
         return;
     }
@@ -395,16 +414,32 @@ void agregar_a_susp_ready(t_pcb* pcb) {
 
 
 void avisoParaMemoria (int numeroProceso) {
+    //Tengo que crear de nuevo la conexion con memoria porque es efimera
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria == -1) {
+        log_error(kernel_logger, "Fallo al conectar con Memoria");
+        return;
+    }
+    
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, numeroProceso);
     t_paquete* paquete = crear_paquete(K_M_SUSPENDER_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria);
     
     int cod_op = recibir_operacion(socket_memoria);
-    if (cod_op == M_K_PROCESO_SUSPENDIDO) {
-        log_info(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);
+    if (cod_op == M_K_PROCESO_SUSPENDIDO) { 
+        t_buffer* buffer_rta = recibir_buffer(socket_memoria);
+        int respuesta = extraer_int_del_buffer(buffer_rta);
+        eliminar_buffer(buffer_rta);
+        
+        if (respuesta == OK) {
+            log_info(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);
+        }
+        else {
+            log_error(kernel_logger, "Error al suspender proceso %d en memoria", numeroProceso);
+        }
     } else {
-        log_error(kernel_logger, "Error al suspender proceso %d en memoria", numeroProceso);
+        log_error(kernel_logger, "Operacion No Esperada");
     }
 }
 

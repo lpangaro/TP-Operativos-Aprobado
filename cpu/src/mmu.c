@@ -507,10 +507,12 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada , t_log* logger) {
                 log_info(logger, "PID: %d - Memory Update - Pagina %d - Frame: %d", pid, actual->numero_pagina, actual->marco);
                 
                 t_buffer* buffer_escritura = crear_buffer();
-                int direccion_fisica = (actual->marco) * tam_pagina;
 
+                cargar_int_al_buffer(buffer_escritura, pid);
+                int direccion_fisica = (actual->marco) * tam_pagina;
                 cargar_int_al_buffer(buffer_escritura, direccion_fisica); 
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
+               
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 
                 enviar_paquete(paquete, socket_memoria);
@@ -559,8 +561,11 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada , t_log* logger) {
             if (!actual->bit_uso && actual->bit_modificado) {
                 //escribir en memroia el contenido de la pagina
                 t_buffer* buffer_escritura = crear_buffer();
+
+                cargar_int_al_buffer(buffer_escritura, pid);
                 cargar_int_al_buffer(buffer_escritura, (actual->marco)*tam_pagina); // numero de pagina
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
+              
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
                 enviar_paquete(paquete, socket_memoria);
 

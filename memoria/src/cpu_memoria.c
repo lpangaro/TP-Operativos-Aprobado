@@ -116,7 +116,6 @@ void handle_solicitar_instruccion(int socket_cpu) {
     eliminar_buffer(buffer);
 
     // 4. Actualizar métricas
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SOLICITAR INSTRUCCION");
     actualizar_metrica(pid, instrSolicitadas, 1);
 }
 
@@ -154,7 +153,6 @@ void handle_acceso_tabla_paginas(int socket){
     }
 
     // Actualizar métricas
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE ACCESO A TABLA DE PAGINAS");
     actualizar_metrica(pid, accesoTP, cantidad_niveles());
 
     t_buffer* buffer = crear_buffer();
@@ -186,7 +184,6 @@ void handle_leer_memoria(int socket){
     enviar_paquete(paquete, socket);
 
     // Actualizar métricas
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE LEER MEMORIA");
     actualizar_metrica(pid, lecturas, 1);
 }
 
@@ -195,6 +192,7 @@ void handle_leer_memoria(int socket){
 void handle_escribir_memoria(int socket){
 
     t_buffer* buffer = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer);
     int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
@@ -215,8 +213,6 @@ void handle_escribir_memoria(int socket){
     free(datos);
 
     // Actualizar métricas
-    int pid = 0; // PENDING CPU tiene que enviar pid cuando quiere leer memoria
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE ESCRIBIR MEMORIA, falta que mande el pid");
     actualizar_metrica(pid, escrituras, 1);
 }
 
@@ -247,12 +243,15 @@ void handle_leer_pagina_completa(int socket){
     enviar_paquete(paquete, socket);
 
     // Actualizar métricas
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE LEER PAGINA COMPLETA");
     actualizar_metrica(pid, lecturas, 1);
 }
 
+
+
+
 void handle_escribir_pagina_completa(int socket) {
     t_buffer* buffer = recibir_buffer(socket);
+    int pid = extraer_int_del_buffer(buffer);
     int direccion_fisica = extraer_int_del_buffer(buffer);
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
@@ -272,4 +271,15 @@ void handle_escribir_pagina_completa(int socket) {
         printf("%02X ", ((unsigned char*)base_memoria)[i]);
     printf("\n");
 
+
+    t_buffer* buffer_rta = crear_buffer();
+    cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
+    
+    t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
+    enviar_paquete(paquete, socket);
+    free(contenido);
+    eliminar_buffer(buffer);
+
+    // Actualizar métricas
+    actualizar_metrica(pid, escrituras, 1);
 }
