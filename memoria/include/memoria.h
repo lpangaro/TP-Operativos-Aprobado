@@ -1,5 +1,6 @@
 #ifndef MEMORIA_H_
 #define MEMORIA_H_
+#define _GNU_SOURCE
 
 #include <stdio.h>
 #include <stdlib.h>

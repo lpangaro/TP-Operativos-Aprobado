@@ -134,13 +134,15 @@ void planificador_largo_plazo(){
         enviar_paquete(paquete, socket_memoria);
         
         int cod_op = recibir_operacion(socket_memoria);
+        printf("\n op code: %d\n", cod_op);
         if (cod_op == M_K_PROCESO_REANUDADO) {
 
             t_buffer* buffer_rta = recibir_buffer(socket_memoria);
             int se_pudo_reanudar = extraer_int_del_buffer(buffer_rta);
+            printf("\nSe pudo reanudar VALOR: %d\n", se_pudo_reanudar);
             eliminar_buffer(buffer_rta);
 
-            if (se_pudo_reanudar == OK) {
+            if (se_pudo_reanudar == true) {
                 log_info(kernel_logger, "## Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
                 
                 // Cambiar estado a READY y agregarlo a la cola READY
@@ -354,7 +356,7 @@ void* hilo_suspension_proceso(void* arg) {
         
         // Notificar a memoria para suspender el proceso
         avisoParaMemoria(pcb->PID);
-        log_info(kernel_logger, "Suspensión del proceso %d confirmada por memoria", pcb->PID);
+        // log_info(kernel_logger, "Suspensión del proceso %d confirmada por memoria", pcb->PID);
         
         // Activar planificador de largo plazo para potencialmente admitir nuevos procesos
         planificador_largo_plazo();
@@ -405,7 +407,7 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     queue_push(cola_susp_ready, pcb);
     cambiar_estado(pcb, SUSP_READY);
     
-    log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY - activando planificador de largo plazo", pcb->PID);
+    // log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY - activando planificador de largo plazo", pcb->PID);
     
     // Activar planificador de largo plazo inmediatamente para que el proceso pueda pasar a READY
     // ya que SUSP_READY tiene prioridad sobre NEW

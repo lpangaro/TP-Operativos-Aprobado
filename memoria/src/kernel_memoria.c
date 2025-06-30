@@ -136,10 +136,11 @@ void handle_reanudar_proceso(int socket)
      // Loguear métrica
     log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
     actualizar_metrica(pid, subidasMP, 1);
-    
-    printf("\nPROCESO RESTAURADO. Result = %d\n true = %d - false = %d", result, true, false);
+
+    printf("\nPROCESO RESTAURADO. Result = %d | true = %d - false = %d\n", result, true, false);
     t_buffer *buffer_rta = crear_buffer();
     cargar_int_al_buffer(buffer_rta, result);
+    printf("VOY A ENVIAR A M_K_PROCESO_REANUDADO = %d, el int %d", M_K_PROCESO_REANUDADO, result);
     t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
     enviar_paquete(paquete, socket);
 

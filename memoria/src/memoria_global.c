@@ -20,6 +20,7 @@ void* handle_connection(void* arg) {
 
         manejar_operacion_kernel(operacion, client_socket);
         close(client_socket);
+        printf("\nSOCKET DE MEMORIA CERRADO\n");
 
     // Si el que se conectó es una CPU --> Conexión persistente
     } else if (operacion >= CPU_M_HANDSHAKE && operacion <= CPU_M_ELIMINAR_CACHE_POR_PROCESO) {

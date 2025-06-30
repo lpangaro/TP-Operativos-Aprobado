@@ -143,10 +143,11 @@ bool restaurar_proceso_desde_swap(int pid) {
     snprintf(fin_tag, sizeof(fin_tag), "FIN_%d\n", pid);
 
     char* inicio = strstr(contenido_total, inicio_tag);
-    char* fin = strstr(contenido_total, fin_tag);
+    // char* fin = strstr(contenido_total, fin_tag);
+    char* fin = memmem(contenido_total, tam_archivo, fin_tag, strlen(fin_tag));
 
     if (!inicio || !fin) {
-        log_warning(memoria_logger, "No se encontraron datos en swap para el proceso PID %d", pid);
+        log_warning(memoria_logger, "No se encontraron datos en swap para el proceso PID %d\n inicio: %s - fin: %s", pid, inicio, fin);
         free(contenido_total);
         fclose(archivo);
         return false;
