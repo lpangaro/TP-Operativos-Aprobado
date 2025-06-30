@@ -116,6 +116,7 @@ void syscall_dump_memory(int pid, int pc){
     t_pcb* pcb = NULL;
     t_cpu* cpu_encontrada = NULL;
 
+
     void buscar_cpu_por_pid(char* key, void* value) {
     t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
@@ -133,12 +134,19 @@ void syscall_dump_memory(int pid, int pc){
     
     pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
+    
     pcb->PC = pc;
     cambiar_estado(pcb, BLOCKED);
 
     actualizar_estimacion(pcb);
-     
 
+    pthread_t hilo_dump;
+    pthread_create(&hilo_dump, NULL, (void*)recibir_dump, pcb);
+    pthread_detach(hilo_dump);
+
+}
+
+void recibir_dump(t_pcb* pcb) {
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_DUMP_FINALIZADO) {
         log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
@@ -148,15 +156,11 @@ void syscall_dump_memory(int pid, int pc){
         cambiar_estado(pcb, READY);
         return;
     }else if (cod_op == M_K_DUMP_ERROR) {
-        log_error(kernel_logger, "Memoria no pudo completar el dump del proceso %d", pid);
         cambiar_estado(pcb, EXIT_P);
-        log_info(kernel_logger, "## PID: %d - Pasa del estado BLOCKED al estado EXIT", pid);
         free(pcb);
         return;
     }
 }
-
-
 
 
 
@@ -213,6 +217,13 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     t_pcb* pcb = NULL;
     t_cpu* cpu_encontrada = NULL;
 
+    if (pcb_io == NULL) {
+        log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
+        return;
+    }
+
+    pthread_mutex_lock(&mutex_cpus);
+    
     void buscar_cpu_por_pid(char* key, void* value) {
     t_cpu* cpu = (t_cpu*)value;
         if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
@@ -222,12 +233,8 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     dictionary_iterator(cpus, buscar_cpu_por_pid);
 
-    if (pcb_io == NULL) {
-        log_error(kernel_logger, "Fallo al reservar memoria para PCB IO");
-        return;
-    }
-
     if (cpu_encontrada == NULL) {
+        pthread_mutex_unlock(&mutex_cpus);
         log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
         free(pcb_io);
         return;
@@ -237,6 +244,8 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
+    
+    pthread_mutex_unlock(&mutex_cpus);
 
     actualizar_estimacion(pcb);
 

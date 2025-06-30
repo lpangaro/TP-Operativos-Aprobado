@@ -84,7 +84,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
     int direccion_fisica;
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
-            usleep(500);
+            usleep(500000); // 500ms 
             log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
         break;
 
@@ -188,16 +188,18 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
 */
 void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){ //TODO: evaluar si el incremento de pc se puede hacer por fuera, asi me evito pasarle la instruccion por parametro
     if (hay_alguna_interrupcion()){
+        interrupt = false; //reseteo la interrupcion
+        
         log_info(cpu_logger, "## LLega interrupcion al puerto interrupt");
         //mandar pid y pc actualizado
         t_buffer* buffer_interrupt = crear_buffer();
-        cargar_int_al_buffer(buffer_interrupt, pid);
         cargar_int_al_buffer(buffer_interrupt, pc);
-        
-
+    
         t_paquete* paquete = crear_paquete(CPU_K_INTERRUPT_PROCESO, buffer_interrupt);
 
         enviar_paquete(paquete, socket_kernel_interrupt);
+        
+        atender_kernel_cpu_dispatch(cpu_logger);
     }
 
     if (instruccion->operacion != GOTO){

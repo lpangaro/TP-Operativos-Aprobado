@@ -15,6 +15,8 @@ void syscall_init_proc(int pid, char* archivo, int tamanio);
 void syscall_exit(int pid);
 void syscall_dump_memory(int pid, int pc);
 void syscall_error(int pid);
+void crear_proceso(int pid, char* archivo, int tamanio);
+void recibir_dump(t_pcb* pcb);
 
 
 //-----------------Entrada Salida---------------------
