@@ -256,13 +256,20 @@ void handle_escribir_pagina_completa(int socket) {
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
-    int size = strlen(contenido) + 1;
-
     // Log: dirección física y contenido a escribir
     log_info(memoria_logger, "[ESCRIBIR PAGINA] Dirección física: %d", direccion_fisica);
     log_info(memoria_logger, "[ESCRIBIR PAGINA] Contenido a escribir: '%s'", contenido);
 
     void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+    
+    // Limpiar la página completa primero
+    memset(base_memoria, 0, tam_pagina());
+    
+    // Copiar el contenido (máximo el tamaño de la página)
+    int size = strlen(contenido);
+    if (size > tam_pagina() - 1) {
+        size = tam_pagina() - 1;
+    }
     memcpy(base_memoria, contenido, size);
 
     // Log: contenido escrito como bytes hexadecimales
@@ -271,14 +278,13 @@ void handle_escribir_pagina_completa(int socket) {
         printf("%02X ", ((unsigned char*)base_memoria)[i]);
     printf("\n");
 
-
     t_buffer* buffer_rta = crear_buffer();
     cargar_string_al_buffer(buffer_rta, "Página escrita correctamente");
     
     t_paquete* paquete = crear_paquete(M_CPU_ESCRIBIR_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
+    
     free(contenido);
-    eliminar_buffer(buffer);
 
     // Actualizar métricas
     actualizar_metrica(pid, escrituras, 1);

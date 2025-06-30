@@ -114,7 +114,7 @@ void detener_planificadores() {
 
 void planificador_largo_plazo(){
     t_pcb* pcb = NULL;
-
+    int socketsito = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     // Prioridad 1: Procesos en SUSP_READY (tienen prioridad sobre NEW)
     if (!queue_is_empty(cola_susp_ready)) {
         pcb = queue_pop(cola_susp_ready);
@@ -122,8 +122,8 @@ void planificador_largo_plazo(){
         
         // Notificar a memoria para reanudar el proceso (moverlo de SWAP a memoria principal)
         //Tengo que crear de nuevo la conexion con memoria porque es efimera
-        socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-        if (socket_memoria == -1) {
+        
+        if (socketsito == -1) {
             log_error(kernel_logger, "Fallo al conectar con Memoria");
             return;
         }
@@ -131,13 +131,13 @@ void planificador_largo_plazo(){
         t_buffer* buffer = crear_buffer();
         cargar_int_al_buffer(buffer, pcb->PID);
         t_paquete* paquete = crear_paquete(K_M_REANUDAR_PROCESO, buffer);
-        enviar_paquete(paquete, socket_memoria);
+        enviar_paquete(paquete, socketsito);
         
-        int cod_op = recibir_operacion(socket_memoria);
+        int cod_op = recibir_operacion(socketsito);
         printf("\n op code: %d\n", cod_op);
         if (cod_op == M_K_PROCESO_REANUDADO) {
 
-            t_buffer* buffer_rta = recibir_buffer(socket_memoria);
+            t_buffer* buffer_rta = recibir_buffer(socketsito);
             int se_pudo_reanudar = extraer_int_del_buffer(buffer_rta);
             printf("\nSe pudo reanudar VALOR: %d\n", se_pudo_reanudar);
             eliminar_buffer(buffer_rta);
@@ -191,11 +191,10 @@ void planificador_largo_plazo(){
     cargar_int_al_buffer(buffer, pcb->PID);
     
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
-
-    int cod_op = recibir_operacion(socket_memoria);
+    enviar_paquete(paquete, socketsito);
+    int cod_op = recibir_operacion(socketsito);
     if (cod_op == M_K_INIT_PROCESO_OK) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        t_buffer* buffer_resp = recibir_buffer(socketsito);
         log_info(kernel_logger, "Memoria aceptó la creación del proceso");
         
         cambiar_estado(pcb, READY);
@@ -205,7 +204,7 @@ void planificador_largo_plazo(){
         
         eliminar_buffer(buffer_resp);
     } else if (cod_op == M_K_RESPUESTA_ERROR) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        t_buffer* buffer_resp = recibir_buffer(socketsito);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
         log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
@@ -417,8 +416,8 @@ void agregar_a_susp_ready(t_pcb* pcb) {
 
 void avisoParaMemoria (int numeroProceso) {
     //Tengo que crear de nuevo la conexion con memoria porque es efimera
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-    if (socket_memoria == -1) {
+    int socketsito = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socketsito == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
         return;
     }
@@ -426,11 +425,11 @@ void avisoParaMemoria (int numeroProceso) {
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, numeroProceso);
     t_paquete* paquete = crear_paquete(K_M_SUSPENDER_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    enviar_paquete(paquete, socketsito);
     
-    int cod_op = recibir_operacion(socket_memoria);
+    int cod_op = recibir_operacion(socketsito);
     if (cod_op == M_K_PROCESO_SUSPENDIDO) { 
-        t_buffer* buffer_rta = recibir_buffer(socket_memoria);
+        t_buffer* buffer_rta = recibir_buffer(socketsito);
         int respuesta = extraer_int_del_buffer(buffer_rta);
         eliminar_buffer(buffer_rta);
         

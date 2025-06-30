@@ -200,28 +200,38 @@ bool restaurar_proceso_desde_swap(int pid) {
         ENTRADA_TP* entrada = obtener_entrada_tp(pid, camino_tablas);
         if (!entrada) {
             log_error(memoria_logger, "No se encontró entrada de página lógica %d para PID %d", i, pid);
+            free(camino_tablas);
             continue;
         }
 
         entrada->presente = true;
         entrada->link.nroFrame = frame;
+        free(camino_tablas);
     }
 
     // FALTA: CERRAR SEMAFORO
 
     // Eliminar bloque del swapfile
+    char* inicio_bloque = inicio - strlen(inicio_tag); // Volver al inicio del tag
     char* pos_fin = fin + strlen(fin_tag);
-    size_t tam_total = tam_archivo - (pos_fin - contenido_total);
+    size_t tam_bloque_completo = pos_fin - inicio_bloque;
+    size_t tam_restante = tam_archivo - (pos_fin - contenido_total);
 
-    // Mover el contenido restante al principio del bloque eliminado
-    memmove(inicio_tag, pos_fin, tam_total);
+    // Mover el contenido restante para eliminar el bloque del proceso
+    memmove(inicio_bloque, pos_fin, tam_restante);
+    
+    // Calcular nuevo tamaño del archivo
+    long nuevo_tam_archivo = tam_archivo - tam_bloque_completo;
 
-    // Reescribir archivo
-    freopen(path, "w+b", archivo);
-    fwrite(contenido_total, 1, tam_archivo - (pos_fin - inicio_tag), archivo);
+    // Reescribir archivo con el nuevo contenido
+    fclose(archivo);
+    archivo = fopen(path, "w+b");
+    if (archivo && nuevo_tam_archivo > 0) {
+        fwrite(contenido_total, 1, nuevo_tam_archivo, archivo);
+    }
 
     free(contenido_total);
-    fclose(archivo);
+    if (archivo) fclose(archivo);
 
     log_info(memoria_logger, "Proceso PID %d restaurado correctamente desde swap", pid);
     return true;
