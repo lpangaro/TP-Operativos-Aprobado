@@ -22,7 +22,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* b_handshake_respuesta = crear_buffer();
 
                 if (hand_recibido == HAND_CPU_KERNEL_DIS) {
-                    log_info(kernel_logger, "HANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
+                    log_info(kernel_logger, "\x1b[35mHANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
 
                     t_cpu* cpu = dictionary_get(cpus, cpu_id);
 
@@ -94,9 +94,10 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_DUMP_MEMORY: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 int pid = extraer_int_del_buffer(buffer);
+                int pc = extraer_int_del_buffer(buffer);
 
-                syscall_dump_memory(pid);
-                
+                syscall_dump_memory(pid, pc);
+
                 eliminar_buffer(buffer);
                 break;
             }

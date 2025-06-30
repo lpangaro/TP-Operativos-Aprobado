@@ -22,10 +22,12 @@ void* hilo_planificador_largo_plazo(void* arg) {
         
         if (hay_procesos_susp_ready || hay_procesos_new) {
             planificador_largo_plazo();
+            // Continuar inmediatamente si quedan más procesos
+            continue;
         }
         
-        // Pausa más larga para el planificador de largo plazo
-        usleep(500000); // 500ms
+        // Solo esperar cuando no hay procesos para planificar
+        usleep(50000); // 50ms - espera mínima para no sobrecargar CPU
     }
     
     log_info(kernel_logger, "Planificador de largo plazo terminado");

@@ -250,7 +250,7 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
         return;
     }
     
-    log_info(kernel_logger, "## SRT: Enviando interrupción a CPU para desalojar PID %d", 
+    log_debug(kernel_logger, "## SRT: Enviando interrupción a CPU para desalojar PID %d", 
              proceso_desalojado->PID);
     
     // Enviar interrupción a la CPU
@@ -280,6 +280,6 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     // Iniciar la rafaga del nuevo proceso
     nuevo_proceso->tiempo_ejecutado_cpu = temporal_create();
 
-    log_info(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
+    log_debug(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
              nuevo_proceso->PID, proceso_desalojado->PID);
 }

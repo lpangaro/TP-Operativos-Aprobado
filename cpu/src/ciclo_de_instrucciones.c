@@ -85,13 +85,13 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
             usleep(500);
-            log_info(cpu_logger, "## PID: %d - Ejecutando: NOOP", pid);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: NOOP", pid);
         break;
 
         case READ: {
             char* direccion_logica = instruccion->parametros[0];
             int tamanio = atoi(instruccion->parametros[1]);
-            log_info(cpu_logger, "\x1b[33m## PID: %d - Ejecutando: READ - Direccion Logica: %s - Tamanio: %d", pid, direccion_logica, tamanio);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: READ - Direccion Logica: %s - Tamanio: %d", pid, direccion_logica, tamanio);
 
             if(cache_habilitada()) {
                 // intentar leer desde la cahce directamente
@@ -127,7 +127,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             {
             char* direccion = instruccion->parametros[0];
             char* datos = instruccion->parametros[1];
-            log_info(cpu_logger, "\x1b[35m## PID: %d - Ejecutando: WRITE - Direccion Logica: %s - Datos: %s", pid, direccion, datos);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: WRITE - Direccion Logica: %s - Datos: %s", pid, direccion, datos);
 
 
             if(cache_habilitada()) {
@@ -169,7 +169,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             int valor = atoi(instruccion->parametros[0]);
             pc = valor; //se actualiza el pc por direccion de memoria
             
-            log_info(cpu_logger, "## PID: %d - Ejecutando: GOTO - %d", pid, valor);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: GOTO - %d", pid, valor);
             }
         break;
 
@@ -253,18 +253,20 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
         case INIT_PROC:
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //archivo de instrucciones
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //tamaño
-            log_debug(cpu_logger, "## PID: %d - SYSCALL: INIT_PROC enviada a Kernel - Archivo:%s - Tamanio: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
+            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: INIT_PROC enviada a Kernel - Archivo: %s - Tamanio: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
             
             t_paquete* paquete_init_proc = crear_paquete(CPU_K_INIT_PROC, buffer);
             enviar_paquete(paquete_init_proc, socket_kernel_dispatch);
             return 0;
             
             break;
-            
-            case DUMP_MEMORY:            
+            case DUMP_MEMORY:
+            cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
-            log_debug(cpu_logger, "## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
+            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
             enviar_paquete(paquete_dump_memory, socket_kernel_dispatch);
+            
+            atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
             break;
             
@@ -273,7 +275,7 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //Tiempo
             cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             
-            log_debug(cpu_logger, "## PID: %d - SYSCALL: IO enviada a Kernel - Dispositivo:%s - Tiempo: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
+            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: IO enviada a Kernel - Dispositivo: %s - Tiempo: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
             
             t_paquete* paquete_io = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
             enviar_paquete(paquete_io, socket_kernel_dispatch);
@@ -284,7 +286,7 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             
             case EXIT:
             t_paquete* paquete_exit = crear_paquete(CPU_K_EXIT, buffer);
-            log_debug(cpu_logger, "## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
+            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
             enviar_paquete(paquete_exit, socket_kernel_dispatch);
             return 1;
         break;

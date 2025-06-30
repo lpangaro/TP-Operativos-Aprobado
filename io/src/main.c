@@ -35,7 +35,7 @@ int main(int argc, char* argv[]) {
 
     // Conectarse al Kernel
     socket_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL);
-    log_info(io_logger, "Conectado a KERNEL");
+    log_info(io_logger, "\x1b[35mConectado a KERNEL");
 
     // Enviar handshake inicial con el nombre identificador
     log_info(io_logger, "Nombre de dispositivo a enviar: %s", nombre_dispositivo);

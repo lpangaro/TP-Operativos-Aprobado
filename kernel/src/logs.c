@@ -5,7 +5,7 @@ void log_syscall_recibida(int pid, char* syscall){
 }
 
 void log_creacion_proceso(int pid){
-    log_info(kernel_logger, "## (<%d>) Se crea el proceso - Estado: NEW”", pid);
+    log_info(kernel_logger, "## (<%d>) Se crea el proceso - Estado: NEW", pid);
 }
 
 void log_cambio_estado(int pid, char* anterior, char* actual){

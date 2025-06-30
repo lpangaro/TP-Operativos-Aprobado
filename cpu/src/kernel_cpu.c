@@ -21,7 +21,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             int respuesta = extraer_int_del_buffer(b_handshake_recv);
             
             if(respuesta == RESULT_OK) {
-                log_info(cpu_logger, "HANDSHAKE OK");
+                log_info(cpu_logger, "\x1b[35mHANDSHAKE OK");
             }
             else {
                 log_error(cpu_logger, "FALLO en HANDSHAKE");
@@ -35,8 +35,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
                 pid = extraer_int_del_buffer(buffer);
                 pc = extraer_int_del_buffer(buffer);
 
-                log_trace(cpu_logger, "PID recibido: %d", pid);
-                log_trace(cpu_logger, "PC recibido: %d", pc);
+                log_trace(cpu_logger, "KERNEL me envio PID: %d y PC %d", pid, pc);
 
                 fetch(cpu_logger); 
                             
@@ -69,7 +68,7 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
             int respuesta = extraer_int_del_buffer(b_handshake_recv);
             
             if(respuesta == RESULT_OK) {
-                log_info(cpu_logger, "HANDSHAKE OK");
+                log_info(cpu_logger, "\x1b[35mHANDSHAKE OK");
             }
             else {
                 log_error(cpu_logger, "FALLO en HANDSHAKE");
