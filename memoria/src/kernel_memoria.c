@@ -123,13 +123,21 @@ void handle_suspender_proceso(int socket)
 
 // ------------------------------------------------ HANDLE DES-SUSPENDER PROCESO ------------------------------------------------
 
-// TODO planificador mediano plazo
 void handle_reanudar_proceso(int socket)
 {
     // Recibir PID de proceso a reanudar
     t_buffer *buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
+
+    if (pid <= 0) {
+        log_error(memoria_logger, "PID inválido recibido para reanudar proceso: %d", pid);
+        t_buffer *buffer_rta = crear_buffer();
+        cargar_int_al_buffer(buffer_rta, false);
+        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
+        enviar_paquete(paquete, socket);
+        return;
+    }
 
     int result = restaurar_proceso_desde_swap(pid);
 
@@ -141,6 +149,7 @@ void handle_reanudar_proceso(int socket)
     t_buffer *buffer_rta = crear_buffer();
     cargar_int_al_buffer(buffer_rta, result);
     printf("VOY A ENVIAR A M_K_PROCESO_REANUDADO = %d, el int %d", M_K_PROCESO_REANUDADO, result);
+
     t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
     enviar_paquete(paquete, socket);
 

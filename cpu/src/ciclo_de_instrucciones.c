@@ -9,7 +9,6 @@ int cant_interrupciones;
 * @return Ninguno
 */
 void fetch(t_log* cpu_logger) {
-
     log_info(cpu_logger, "## PID: %d - FETCH - Program Counter: %d", pid, pc);
     
     /*  Le mando el PID y PC a memoria para que me devuelva la instruccion*/
@@ -21,13 +20,22 @@ void fetch(t_log* cpu_logger) {
     enviar_paquete(paquete, socket_memoria);
 
     int cod_op = recibir_operacion(socket_memoria);
+    if (cod_op == -1) {
+        log_error(cpu_logger, "Memoria se desconectó durante fetch");
+        return;
+    }
 
     if (cod_op == M_CPU_RESPUESTA_INSTRUCCION) {
-		
         t_buffer* buffer_respuesta = recibir_buffer(socket_memoria); //Instruccion recibida
         
         /*   ETAPA DECODE   */
         t_instruccion* instruccion = decode(buffer_respuesta);  
+        if (instruccion == NULL) {
+            log_error(cpu_logger, "Error al decodificar instrucción");
+            eliminar_buffer(buffer_respuesta);
+            return;
+        }
+
         t_operacion operacion = instruccion -> operacion;
         
         eliminar_buffer(buffer_respuesta);
@@ -38,14 +46,12 @@ void fetch(t_log* cpu_logger) {
             destruir_instruccion(instruccion);
             fetch(cpu_logger);
         }
-
         else if (!es_syscall(instruccion)) { // es GOTO o NOOP
             execute (instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
             fetch(cpu_logger);
         }
-
         else { // es una SYSCALL
             int fin_del_archivo = enviar_instruccion_a_kernel(instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
@@ -55,9 +61,12 @@ void fetch(t_log* cpu_logger) {
             }
             else {
                 log_debug(cpu_logger, "Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
+                // NO hacer más fetch después de EXIT
+                return;
             }
         }
-
+    } else {
+        log_error(cpu_logger, "Memoria respondió con código de operación inesperado: %d", cod_op);
     }
 }
 
@@ -226,12 +235,29 @@ bool hay_alguna_interrupcion(){
 t_instruccion* decode(t_buffer* buffer) {
     t_instruccion* instruccion_deserializada = malloc(sizeof(t_instruccion));
 
+    if (instruccion_deserializada == NULL) {
+        return NULL;
+    }
+
     instruccion_deserializada->operacion = extraer_int_del_buffer(buffer);
     instruccion_deserializada->cantidad_parametros = extraer_int_del_buffer(buffer);
 
     instruccion_deserializada->parametros = malloc(instruccion_deserializada->cantidad_parametros * sizeof(char*));
+    if (instruccion_deserializada->parametros == NULL) {
+        free(instruccion_deserializada);
+        return NULL;
+    }
+
     for (int i = 0; i < instruccion_deserializada->cantidad_parametros; i++) {
         instruccion_deserializada->parametros[i] = extraer_string_del_buffer(buffer);
+        if (instruccion_deserializada->parametros[i] == NULL) {
+            for (int j = 0; j < i; j++) {
+                free(instruccion_deserializada->parametros[j]);
+            }
+            free(instruccion_deserializada->parametros);
+            free(instruccion_deserializada);
+            return NULL;
+        }
     }
 
     return instruccion_deserializada;

@@ -304,26 +304,56 @@ void* extraer_contenido_del_buffer2(t_buffer* un_buffer, int* desplazamiento)
 
 void* extraer_contenido_del_buffer(t_buffer* un_buffer)
 {
+	if (un_buffer == NULL) {
+		printf("\n[ERROR] Buffer NULL recibido\n\n");
+		return NULL;
+	}
+
 	if (un_buffer->size == 0)
 	{
-		printf("\n[ERROR] Al intentar extrar contenido de un t_buffer vacio \n\n");
-		exit(EXIT_FAILURE);
-
+		printf("\n[ERROR] Al intentar extraer contenido de un t_buffer vacio \n\n");
+		return NULL;
 	}
 	
 	if (un_buffer->size < 0)
 	{
 		printf("\n[ERROR] Esto es raro. El t_buffer contiene un size negativo \n\n");
-		exit(EXIT_FAILURE);
+		return NULL;
+	}
+
+	if (un_buffer->stream == NULL) {
+		printf("\n[ERROR] Buffer stream es NULL\n\n");
+		return NULL;
+	}
+
+	if (un_buffer->size < sizeof(int)) {
+		printf("\n[ERROR] Buffer muy pequeño para contener tamaño\n\n");
+		return NULL;
 	}
 	
 	int tamanio_contenido;
 	memcpy(&tamanio_contenido, un_buffer->stream, sizeof(int));
+
+	if (tamanio_contenido < 0) {
+		printf("\n[ERROR] Tamaño de contenido negativo: %d\n\n", tamanio_contenido);
+		return NULL;
+	}
+
+	if (tamanio_contenido > un_buffer->size - sizeof(int)) {
+		printf("\n[ERROR] Tamaño de contenido (%d) mayor que buffer disponible (%d)\n\n", 
+			   tamanio_contenido, un_buffer->size - (int)sizeof(int));
+		return NULL;
+	}
+
 	void* contenido = malloc(tamanio_contenido);
+	if (!contenido) {
+		printf("\n[ERROR] No se pudo reservar memoria para contenido\n\n");
+		return NULL;
+	}
+
 	memcpy(contenido, un_buffer->stream + sizeof(int), tamanio_contenido);
 
 	int nuevo_tamanio = un_buffer->size - sizeof(int) - tamanio_contenido;
-
 
 	if (nuevo_tamanio == 0)
 	{
@@ -335,18 +365,24 @@ void* extraer_contenido_del_buffer(t_buffer* un_buffer)
 	
 	if (nuevo_tamanio < 0)
 	{
-		perror("\n[ERROR] Buffer con tamanio negativo");
-		exit(EXIT_FAILURE);
+		printf("\n[ERROR] Buffer con tamanio negativo calculado: %d\n", nuevo_tamanio);
+		free(contenido);
+		return NULL;
 	}
 	
 	void* nuevo_stream = malloc(nuevo_tamanio);
+	if (!nuevo_stream) {
+		printf("\n[ERROR] No se pudo reservar memoria para nuevo stream\n\n");
+		free(contenido);
+		return NULL;
+	}
+
 	memcpy(nuevo_stream, un_buffer->stream + sizeof(int) + tamanio_contenido, nuevo_tamanio);
 	free(un_buffer->stream);
 	un_buffer->size = nuevo_tamanio;
 	un_buffer->stream = nuevo_stream;
 
 	return contenido;
-
 }
 
 
@@ -354,6 +390,10 @@ void* extraer_contenido_del_buffer(t_buffer* un_buffer)
 int extraer_int_del_buffer(t_buffer* un_buffer)
 {
 	int* valor_int = extraer_contenido_del_buffer(un_buffer);
+	if (valor_int == NULL) {
+		printf("\n[ERROR] No se pudo extraer int del buffer\n\n");
+		return -1; // Valor de error
+	}
 	int valor_retorno = *valor_int;
 	free(valor_int);
 	return valor_retorno;
@@ -363,6 +403,10 @@ int extraer_int_del_buffer(t_buffer* un_buffer)
 char* extraer_string_del_buffer(t_buffer* un_buffer)
 {
 	char* valor_string = extraer_contenido_del_buffer(un_buffer);
+	if (valor_string == NULL) {
+		printf("\n[ERROR] No se pudo extraer string del buffer\n\n");
+		return NULL;
+	}
 	return valor_string;
 }
 
@@ -370,6 +414,10 @@ char* extraer_string_del_buffer(t_buffer* un_buffer)
 uint32_t extraer_uint32_del_buffer(t_buffer* un_buffer)
 {
 	uint32_t* valor_uint = extraer_contenido_del_buffer(un_buffer);
+	if (valor_uint == NULL) {
+		printf("\n[ERROR] No se pudo extraer uint32 del buffer\n\n");
+		return 0; // Valor de error
+	}
 	uint32_t valor_retorno = *valor_uint;
 	free(valor_uint);
 	return valor_retorno;
