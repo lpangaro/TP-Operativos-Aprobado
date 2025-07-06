@@ -32,7 +32,8 @@ void* atender_io_kernel(void* arg){
                 t_buffer* buffer = recibir_buffer(socket);
                 atender_fin_io(socket); //Solo atiendo la finalizacion
                 // El planificador de corto plazo se ejecuta automaticamente en su hilo
-                free(buffer);
+
+                eliminar_buffer(buffer);
                 break;
             }
             case -1: {
@@ -41,7 +42,7 @@ void* atender_io_kernel(void* arg){
                 break;
             }
             default: {
-                log_warning(kernel_logger, "Operacion desconocida de IO: %d", cod_op);
+                log_error(kernel_logger, "Operacion desconocida de IO: %d", cod_op);
                 break;
             }
         }

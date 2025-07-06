@@ -43,6 +43,7 @@ void handle_init_proceso(int socket)
     char *nombre_archivo = extraer_string_del_buffer(buffer_in);
     int tamanio = extraer_int_del_buffer(buffer_in);
     int pid = extraer_int_del_buffer(buffer_in);
+    eliminar_buffer(buffer_in);
 
     // Verifico espacio disponible
     char *rta_txt = "OK";
@@ -118,7 +119,6 @@ void handle_suspender_proceso(int socket)
     cargar_int_al_buffer(buffer_rta, OK);
     t_paquete *paquete = crear_paquete(M_K_PROCESO_SUSPENDIDO, buffer_rta);
     enviar_paquete(paquete, socket);
-    // ...
 }
 
 // ------------------------------------------------ HANDLE DES-SUSPENDER PROCESO ------------------------------------------------

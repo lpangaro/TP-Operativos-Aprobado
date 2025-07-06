@@ -90,6 +90,8 @@ void conectar_memoria(t_log* cpu_logger) {
             tam_memoria = extraer_int_del_buffer(buffer); // recibo el tamaño de memoria
             entradas_tabla = extraer_int_del_buffer(buffer); // recibo las entradas por tabla
             cantidad_niveles = extraer_int_del_buffer(buffer); // recibo la cantidad de niveles
+
+            eliminar_buffer(buffer);
         }
     }
 }

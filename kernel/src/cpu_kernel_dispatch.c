@@ -50,8 +50,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_paquete* paquete = crear_paquete(HANDSHAKE, b_handshake_respuesta);
                 enviar_paquete(paquete, socket_cpu_dispatch);
 
-                //libero memoria
-                //eliminar_buffer(b_handshake_recv);
+                eliminar_buffer(b_handshake_recv);
                 free(cpu_id);
                 
                 break;
@@ -121,12 +120,12 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             }
 
             case -1:
-                log_warning(kernel_logger, "El CPU (socket %d) se desconectó.", socket_cpu_dispatch);
+                log_error(kernel_logger, "El CPU (socket %d) se desconectó.", socket_cpu_dispatch);
                 control_key = false;
                 break;
 
             default:
-                log_warning(kernel_logger, "Operacion desconocida de CPU Dispatch (socket %d).", socket_cpu_dispatch);
+                log_error(kernel_logger, "Operacion desconocida de CPU Dispatch (socket %d).", socket_cpu_dispatch);
                 break;
         }
     }

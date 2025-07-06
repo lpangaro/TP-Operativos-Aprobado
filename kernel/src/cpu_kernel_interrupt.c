@@ -18,6 +18,7 @@ void* atender_cpu_kernel_interrupt(void* arg) {
             t_buffer* b_handshake_recv = recibir_buffer(socket_cpu_interrupt);
             int hand_recibido = extraer_int_del_buffer(b_handshake_recv);
             char* cpu_id = extraer_string_del_buffer(b_handshake_recv);
+            eliminar_buffer(b_handshake_recv);
 
             t_buffer* b_handshake_respuesta = crear_buffer();
 
