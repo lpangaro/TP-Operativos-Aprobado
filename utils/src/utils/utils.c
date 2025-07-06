@@ -228,7 +228,7 @@ int iniciar_servidor(char* puerto, t_log* un_logger, char* mensaje_server)
 	listen(socket_servidor, SOMAXCONN);
 
 	freeaddrinfo(servinfo);
-	log_info(un_logger, "\x1b[35mServer: %s", mensaje_server);
+	log_debug(un_logger, "\x1b[35mServer: %s", mensaje_server);
 
 	return socket_servidor;
 }
@@ -238,11 +238,11 @@ int esperar_cliente(int socket_servidor, t_log* un_logger, char* mensaje) {
     int socket_cliente = accept(socket_servidor, NULL, NULL);
 
     if (socket_cliente == -1) {
-        log_error(un_logger, "Falló al aceptar cliente en: %s", mensaje);
+        log_debug(un_logger, "Falló al aceptar cliente en: %s", mensaje);
         return -1;
     }
 
-    log_info(un_logger, "\x1b[35mSe conectó el cliente: %s", mensaje);
+    log_debug(un_logger, "\x1b[35mSe conectó el cliente: %s", mensaje);
     return socket_cliente;
 }
 
