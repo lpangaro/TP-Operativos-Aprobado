@@ -310,7 +310,9 @@ void ejecutar_siguiente(char* nombre_io) {
     t_pcb_io* pcb_io = queue_pop(io->procesos);
     pthread_mutex_unlock(&mutex_ios);
 
-    t_dispositivo_io* dispositivo_libre = dictionary_get(dispositivos, string_itoa(socket_libre));
+    char* socket_str = string_itoa(socket_libre);
+    t_dispositivo_io* dispositivo_libre = dictionary_get(dispositivos, socket_str);
+    free(socket_str);
     dispositivo_libre->pcb_io = pcb_io;
     pthread_mutex_unlock(&mutex_dispositivos);
 
@@ -322,7 +324,9 @@ void ejecutar_siguiente(char* nombre_io) {
 void atender_fin_io(int socket) {
     pthread_mutex_lock(&mutex_dispositivos);
     //Me traigo el dispositivo que terminó
-    t_dispositivo_io* dispositivo = dictionary_get(dispositivos, string_itoa(socket));
+    char* socket_str = string_itoa(socket);
+    t_dispositivo_io* dispositivo = dictionary_get(dispositivos, socket_str);
+    free(socket_str);
     if (dispositivo == NULL || dispositivo->pcb_io == NULL) {
         pthread_mutex_unlock(&mutex_dispositivos);
         return;
@@ -369,7 +373,9 @@ void atender_fin_io(int socket) {
 
 void atender_desconexion_io(int socket) {
     pthread_mutex_lock(&mutex_dispositivos);
-    t_dispositivo_io* dispositivo = dictionary_get(dispositivos, string_itoa(socket));
+    
+    char* socket_str = string_itoa(socket);
+    t_dispositivo_io* dispositivo = dictionary_get(dispositivos, socket_str);
     if (dispositivo == NULL) {
         pthread_mutex_unlock(&mutex_dispositivos);
         log_error(kernel_logger, "Dispositivo IO no encontrado");
@@ -387,7 +393,7 @@ void atender_desconexion_io(int socket) {
         log_info(kernel_logger, "## (%d) - Finaliza por desconexión de IO (%s)", pcb_io->pcb->PID, dispositivo->nombre_io);
     }
 
-    dictionary_remove(dispositivos, string_itoa(socket));
+    dictionary_remove(dispositivos, socket_str);
     pthread_mutex_unlock(&mutex_dispositivos);
 
     pthread_mutex_lock(&mutex_ios);
@@ -401,6 +407,7 @@ void atender_desconexion_io(int socket) {
     }
     pthread_mutex_unlock(&mutex_ios);
 
+    free(socket_str);
     free(nombre_io);
 }
 

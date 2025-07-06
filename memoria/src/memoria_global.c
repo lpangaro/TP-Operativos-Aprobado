@@ -98,7 +98,9 @@ t_metricas* inicializar_metricas() {
 void actualizar_metrica(int pid, int metrica, int valor){
 
     // Busco proceso en el dictionary global METRICAS
-    t_metricas *metricas = dictionary_get(METRICAS, string_itoa(pid));
+    char* pid_str = string_itoa(pid);
+    t_metricas *metricas = dictionary_get(METRICAS, pid_str);
+    free(pid_str);
 
     if(!metricas){
         log_error(memoria_logger, "No se encontró el dictionary de métricas para el proceso %d", pid);

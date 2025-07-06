@@ -190,7 +190,9 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
  */
 int obtener_numero_marco(int pid, int *camino_tabla_paginas)
 {    
-    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, string_itoa(pid));
+    char* pid_str = string_itoa(pid);
+    TABLA_PAGINAS *raiz = dictionary_get(PROCESO_TABLAS, pid_str);
+    free(pid_str);
 
     if (raiz == NULL){
         log_error(memoria_logger, "No existe tabla de páginas raíz asociada al PID %d", pid);  
@@ -235,22 +237,34 @@ TABLA_PAGINAS* obtenerTablaRaiz(int pid) {
 }
 
 
-// Libera recursivamente la tabla de páginas y sus subniveles
+
 void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
     if (!tabla) return;
+
     int entradas = entradas_por_tabla();
+    bool es_hoja = (nivel == cantidad_niveles());
+
     for (int i = 0; i < entradas; i++) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
-        if (entrada->presente && !entrada->es_hoja && entrada->link.sgteTP) {
-            destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
-            free(entrada);
-        }    
-        // Si es hoja y tiene un frame asignado, se libera el frame
-        // liberar_frame(entrada->link.nroFrame); esta linea da segmentation fault 
+
+        if (entrada->presente) {
+            if (!es_hoja && entrada->link.sgteTP != NULL) {
+                destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
+            }
+
+            // Si es hoja, opcionalmente liberar el frame (si usás gestión de frames dinámica)
+            // ⚠️ Asegurate de que nroFrame sea válido antes de liberar
+            // if (es_hoja && entrada->link.nroFrame != -1)
+            //     liberar_frame(entrada->link.nroFrame);
+        }
     }
 
-    free(tabla);
+    free(tabla->entradas); // ✅ Liberar el array de entradas
+    free(tabla);           // ✅ Liberar la estructura principal
 }
+
+
+
 
 // --------------------------------------- FUNCIONES DE BITMAP  ---------------------------------------
 

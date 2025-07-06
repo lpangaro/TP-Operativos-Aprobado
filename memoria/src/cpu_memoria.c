@@ -57,6 +57,7 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 void handle_handshake_cpu(int socket) {
     t_buffer* b_hand = recibir_buffer(socket);
     int hand = extraer_int_del_buffer(b_hand);
+    free(b_hand);
 
     if (hand == RESULT_OK) {
 

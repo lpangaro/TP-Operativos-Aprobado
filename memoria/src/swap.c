@@ -82,6 +82,7 @@ void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
 
             // Escribimos el contenido de la página al archivo swap
             fwrite(contenido, 1, tamanio_pagina, swapfile);
+            free(contenido);
 
         } else if (entrada->link.sgteTP != NULL) {
             // Si no es hoja, seguir recursivamente
@@ -256,7 +257,9 @@ void calcular_camino_tabla(int nro_pagina, int* camino_tabla){
 
 
 ENTRADA_TP* obtener_entrada_tp(int pid, int* camino_tabla_paginas) {
-    TABLA_PAGINAS* raiz = dictionary_get(PROCESO_TABLAS, string_itoa(pid));
+    char* pid_str = string_itoa(pid);
+    TABLA_PAGINAS* raiz = dictionary_get(PROCESO_TABLAS, pid_str);
+    free(pid_str);
     
     if (raiz == NULL) {
         log_error(memoria_logger, "No existe tabla de páginas raíz asociada al PID %d", pid);

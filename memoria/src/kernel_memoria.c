@@ -73,7 +73,9 @@ void handle_init_proceso(int socket)
         TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
 
         // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
-        dictionary_put(PROCESO_TABLAS, string_itoa(pid), raiz);
+        char* pid_str = string_itoa(pid);
+        dictionary_put(PROCESO_TABLAS, pid_str, raiz);
+        free(raiz);
 
         // 3 - Carga instrucciones a memoria
         leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
@@ -88,9 +90,13 @@ void handle_init_proceso(int socket)
 
         // 5 - Creo y cargo las métricas del proceso
         t_metricas *metricas = inicializar_metricas();
-        dictionary_put(METRICAS, string_itoa(pid), metricas);
+        dictionary_put(METRICAS, pid_str, metricas);
+        free(metricas);
 
+        free(pid_str);
         free(path);
+        free(nombre_archivo);
+        free(rta_txt);
     }
 
     // Envío respuesta a Kernel
@@ -153,9 +159,6 @@ void handle_reanudar_proceso(int socket)
     t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
     enviar_paquete(paquete, socket);
 
-   
-
-    // ...
 }
 
 // ------------------------------------------------ HANDLE MEMORY DUMP ------------------------------------------------
@@ -265,6 +268,8 @@ void handle_finalizar_proceso(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
+    char* pid_str = string_itoa(pid);
+
     // Obtener la tabla raíz del proceso
     TABLA_PAGINAS *raiz = obtenerTablaRaiz(pid);
     if (raiz != NULL)
@@ -273,7 +278,7 @@ void handle_finalizar_proceso(int socket)
         destruir_tabla_paginas_recursiva(raiz, 1);
 
         // Log de métricas de proceso
-        t_metricas *metricas = dictionary_get(METRICAS, string_itoa(pid));
+        t_metricas *metricas = dictionary_get(METRICAS, pid_str);
         log_destruccion_proceso(pid, metricas);
     }
     else
@@ -282,13 +287,36 @@ void handle_finalizar_proceso(int socket)
     }
 
     // Eliminar proceso de diccionarios
-    dictionary_remove(procesos, string_itoa(pid));       // Instrucciones
-    dictionary_remove(PROCESO_TABLAS, string_itoa(pid)); // Tablas de páginas
-    dictionary_remove(METRICAS, string_itoa(pid));       // Métricas
+    t_info_p* info = dictionary_remove(procesos, pid_str);       // Instrucciones    
+    dictionary_remove(PROCESO_TABLAS, pid_str); // Tablas de procesos
+    dictionary_remove(METRICAS, pid_str);       // Métricas
+    
+    if (info != NULL){
+        destruir_info_proceso(info);
+    }
+    
+    free(pid_str);
 
     // Enviar confirmación a Kernel
     t_buffer *buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, "OK");
     t_paquete *paquete = crear_paquete(M_K_PROCESO_FINALIZADO, buffer_out);
     enviar_paquete(paquete, socket);
+}
+
+
+void destruir_info_proceso(t_info_p* info) {
+    if (!info) return;
+
+    void destruir_instruccion(void* elem) {
+        t_instruccion* inst = (t_instruccion*) elem;
+        for (int i = 0; i < inst->cantidad_parametros; i++) {
+            free(inst->parametros[i]);
+        }
+        free(inst->parametros);
+        free(inst);
+    }
+
+    list_destroy_and_destroy_elements(info->lista_instrucciones, destruir_instruccion);
+    free(info);
 }
