@@ -1,4 +1,4 @@
-#include "kernel_planificadores.h"
+#include "../../include/kernel_planificadores.h"
 #include <commons/collections/queue.h>
 #include <commons/collections/dictionary.h>
 #include <commons/collections/list.h>
@@ -8,8 +8,6 @@
 
 // Variable global temporal para utilizar la función de búsqueda de CPU libre
 t_cpu* cpu_libre_temp = NULL;
-
-
 
 /**
  * @brief Busca una CPU libre. Es una función a ser llamada con dictionary_iterator().
@@ -21,6 +19,8 @@ t_cpu* cpu_libre_temp = NULL;
     }
 }
 
+
+// ---------------------------------------- FUNCION PRINCIPAL -----------------------------------------
 
 void planificador_corto_plazo(){
     t_pcb* pcb = NULL;
@@ -128,6 +128,11 @@ void planificador_corto_plazo(){
 }
 
 
+
+
+// ---------------------------------------- FUNCIONES AUXILIARES -----------------------------------------
+
+
 t_pcb* siguiente_exec_fifo() {
     // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_ready
     if (queue_is_empty(cola_ready)) {
@@ -137,6 +142,7 @@ t_pcb* siguiente_exec_fifo() {
     t_pcb* pcb = queue_pop(cola_ready);
     return pcb;
 }
+
 
 
 t_pcb* siguiente_exec_sjf() {
@@ -211,6 +217,8 @@ bool verificar_desalojo_srt(t_pcb* nuevo_proceso) {
     return false;
 }
 
+
+
 t_cpu* encontrar_cpu_con_mayor_tiempo_restante() {
     t_cpu* cpu_mayor_tiempo = NULL;
     int mayor_tiempo_restante = -1;
@@ -230,6 +238,8 @@ t_cpu* encontrar_cpu_con_mayor_tiempo_restante() {
     return cpu_mayor_tiempo;
 }
 
+
+
 int calcular_tiempo_restante(t_pcb* pcb) {
     if (pcb == NULL || pcb->tiempo_ejecutado_cpu == NULL) {
         return 0;
@@ -240,6 +250,8 @@ int calcular_tiempo_restante(t_pcb* pcb) {
     
     return (tiempo_restante > 0) ? (int)tiempo_restante : 0;
 }
+
+
 
 void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     t_pcb* proceso_desalojado = cpu_a_desalojar->pcb;

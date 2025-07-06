@@ -56,7 +56,7 @@ int main(int argc, char* argv[]) {
     printf("Presione ENTER para terminar el kernel...\n");
     getchar();
 
-    // ------------------------- FINALIZAR  -------------------------
+    // ---------------------------------------- FINALIZAR  ----------------------------------------
 
     // Detener planificadores
     detener_planificadores();
