@@ -96,14 +96,14 @@ t_metricas* inicializar_metricas() {
  * @param valor La cantidad a adicionar
 */
 void actualizar_metrica(int pid, int metrica, int valor){
-
     // Busco proceso en el dictionary global METRICAS
     char* pid_str = string_itoa(pid);
     t_metricas *metricas = dictionary_get(METRICAS, pid_str);
     free(pid_str);
-
+    
     if(!metricas){
         log_error(memoria_logger, "No se encontró el dictionary de métricas para el proceso %d", pid);
+        return; // ← AGREGAR RETURN PARA SALIR DE LA FUNCIÓN
     }
     
     switch(metrica){
@@ -130,5 +130,9 @@ void actualizar_metrica(int pid, int metrica, int valor){
         case escrituras:
             metricas->escrituras += valor;
             break;
-        }
+        
+        default:
+            log_warning(memoria_logger, "Métrica desconocida: %d para proceso %d", metrica, pid);
+            break;
+    }
 }

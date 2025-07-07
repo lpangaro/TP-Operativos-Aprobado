@@ -7,16 +7,43 @@
 
 void serializar_instruccion(t_instruccion *instruccion, t_buffer *buffer)
 {    
+    // Validar que la instrucción no sea NULL
+    if (instruccion == NULL) {
+        log_error(memoria_logger, "Error: Instrucción NULL en serializar_instruccion");
+        return;
+    }
+
+    // Validar que la operación sea válida
+    if (instruccion->operacion < 0 || instruccion->operacion > 7) {
+        log_error(memoria_logger, "Error: Operación inválida (%d) en serializar_instruccion", instruccion->operacion);
+        return;
+    }
+
+    // Validar cantidad de parámetros
+    if (instruccion->cantidad_parametros < 0) {
+        log_error(memoria_logger, "Error: Cantidad de parámetros inválida (%d) en serializar_instruccion", instruccion->cantidad_parametros);
+        return;
+    }
 
     cargar_int_al_buffer(buffer, instruccion->operacion); 
     cargar_int_al_buffer(buffer, instruccion->cantidad_parametros); 
     
-    char** parametros = malloc(sizeof(char*) * instruccion->cantidad_parametros);
-    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
-        cargar_string_al_buffer(buffer, instruccion->parametros[i]);
+    // Validar que si hay parámetros, el array no sea NULL
+    if (instruccion->cantidad_parametros > 0) {
+        if (instruccion->parametros == NULL) {
+            log_error(memoria_logger, "Error: Array de parámetros es NULL pero cantidad_parametros > 0");
+            return;
+        }
+        
+        for (int i = 0; i < instruccion->cantidad_parametros; i++) {
+            if (instruccion->parametros[i] == NULL) {
+                log_error(memoria_logger, "Error: Parámetro %d es NULL", i);
+                cargar_string_al_buffer(buffer, ""); // Cargar string vacío como fallback
+            } else {
+                cargar_string_al_buffer(buffer, instruccion->parametros[i]);
+            }
+        }
     }
-
-    free(parametros); 
 }
 
 /**

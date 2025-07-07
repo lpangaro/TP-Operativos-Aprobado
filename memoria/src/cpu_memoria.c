@@ -57,10 +57,9 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 void handle_handshake_cpu(int socket) {
     t_buffer* b_hand = recibir_buffer(socket);
     int hand = extraer_int_del_buffer(b_hand);
-    free(b_hand);
+    eliminar_buffer(b_hand); // Usar eliminar_buffer en lugar de free
 
     if (hand == RESULT_OK) {
-
         t_buffer* bufferEntrega = crear_buffer();
         cargar_int_al_buffer(bufferEntrega, tam_pagina()); // Envio el tamaño de página
         cargar_int_al_buffer(bufferEntrega, tam_memoria()); // Envio el tamaño de memoria
@@ -91,9 +90,7 @@ void handle_solicitar_instruccion(int socket_cpu) {
     // 2. Buscar la info del proceso en el diccionario
     char* pid_key = string_itoa(pid);
     t_info_p* info = dictionary_get(procesos, pid_key);
-    free(pid_key);
-
-    log_debug(memoria_logger, "a ver donde falla");
+    free(pid_key); // Corregir memory leak
 
     if(info == NULL || info->lista_instrucciones == NULL) {
         log_info(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
@@ -101,26 +98,38 @@ void handle_solicitar_instruccion(int socket_cpu) {
         return;
     }
 
-log_debug(memoria_logger, "a ver donde falla 2");
     // Chequear rango de PC
     if(pc < 0 || pc >= list_size(info->lista_instrucciones)){
         log_error(memoria_logger, "Error: program_counter fuera de rango para PID %d.", pid);
         eliminar_buffer(buffer);
         return;
     }
-log_debug(memoria_logger, "a ver donde falla3");
+
     // 3. Obtener la instrucción y enviarla a CPU
     t_instruccion* instruccion_enviar = list_get(info->lista_instrucciones, pc);
+    
+    // Validar que la instrucción extraída sea válida
+    if (instruccion_enviar == NULL) {
+        log_error(memoria_logger, "Error: Instrucción NULL para PID %d, PC %d", pid, pc);
+        eliminar_buffer(buffer);
+        return;
+    }
 
-log_debug(memoria_logger, "a ver donde falla4");
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); 
+    
+    // Verificar que la serialización fue exitosa (buffer no vacío)
+    if (buffer_instruccion->size == 0) {
+        log_error(memoria_logger, "Error: Fallo en serialización de instrucción para PID %d, PC %d", pid, pc);
+        eliminar_buffer(buffer);
+        eliminar_buffer(buffer_instruccion);
+        return;
+    }
 
-log_debug(memoria_logger, "a ver donde falla5");
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, socket_cpu);
     eliminar_buffer(buffer);
-log_debug(memoria_logger, "a ver donde falla6");
+
     // 4. Actualizar métricas
     actualizar_metrica(pid, instrSolicitadas, 1);
 }

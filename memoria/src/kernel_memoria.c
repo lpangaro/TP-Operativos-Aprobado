@@ -75,7 +75,7 @@ void handle_init_proceso(int socket)
         // 2 - Agrega la referencia a la tabla de páginas raíz al diccionario PROCESO_TABLAS
         char* pid_str = string_itoa(pid);
         dictionary_put(PROCESO_TABLAS, pid_str, raiz);
-        free(raiz);
+        // NO liberar raiz aquí, está siendo usada por el diccionario
 
         // 3 - Carga instrucciones a memoria
         leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
@@ -91,12 +91,10 @@ void handle_init_proceso(int socket)
         // 5 - Creo y cargo las métricas del proceso
         t_metricas *metricas = inicializar_metricas();
         dictionary_put(METRICAS, pid_str, metricas);
-        free(metricas);
+        // NO liberar metricas aquí, está siendo usada por el diccionario
 
         free(pid_str);
         free(path);
-        //free(nombre_archivo);
-        //free(rta_txt);
     }
 
     // Envío respuesta a Kernel
