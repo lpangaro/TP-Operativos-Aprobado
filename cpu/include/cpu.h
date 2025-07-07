@@ -40,7 +40,7 @@ char* log_level();
 
 /* FUNCIONES */
 void leer_config();
-void inicializar_configCPU();
+void inicializar_configCPU(char* id);
 t_log* inicializar_logger(char* nombre);
 void cerrar_cpu(t_log* cpu_logger);
 void conexiones(char* cpu_id,t_log* cpu_logger);
