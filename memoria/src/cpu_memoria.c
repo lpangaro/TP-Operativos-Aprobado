@@ -93,29 +93,34 @@ void handle_solicitar_instruccion(int socket_cpu) {
     t_info_p* info = dictionary_get(procesos, pid_key);
     free(pid_key);
 
+    log_debug(memoria_logger, "a ver donde falla");
+
     if(info == NULL || info->lista_instrucciones == NULL) {
         log_info(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
         eliminar_buffer(buffer);
         return;
     }
 
+log_debug(memoria_logger, "a ver donde falla 2");
     // Chequear rango de PC
     if(pc < 0 || pc >= list_size(info->lista_instrucciones)){
         log_error(memoria_logger, "Error: program_counter fuera de rango para PID %d.", pid);
         eliminar_buffer(buffer);
         return;
     }
-
+log_debug(memoria_logger, "a ver donde falla3");
     // 3. Obtener la instrucción y enviarla a CPU
     t_instruccion* instruccion_enviar = list_get(info->lista_instrucciones, pc);
 
+log_debug(memoria_logger, "a ver donde falla4");
     t_buffer* buffer_instruccion = crear_buffer();
     serializar_instruccion(instruccion_enviar, buffer_instruccion); 
-    
+
+log_debug(memoria_logger, "a ver donde falla5");
     t_paquete *paquete = crear_paquete(M_CPU_RESPUESTA_INSTRUCCION, buffer_instruccion); 
     enviar_paquete(paquete, socket_cpu);
     eliminar_buffer(buffer);
-
+log_debug(memoria_logger, "a ver donde falla6");
     // 4. Actualizar métricas
     actualizar_metrica(pid, instrSolicitadas, 1);
 }

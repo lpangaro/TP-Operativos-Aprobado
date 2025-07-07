@@ -51,5 +51,7 @@ void* handle_connection(void* arg);
 void aplicar_retardo_memoria(int operacion);
 void actualizar_metrica(int pid, int metrica, int valor);
 
+void destruir_info_proceso(t_info_p*);
+
 
 #endif

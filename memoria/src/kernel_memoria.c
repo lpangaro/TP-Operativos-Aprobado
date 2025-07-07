@@ -95,8 +95,8 @@ void handle_init_proceso(int socket)
 
         free(pid_str);
         free(path);
-        free(nombre_archivo);
-        free(rta_txt);
+        //free(nombre_archivo);
+        //free(rta_txt);
     }
 
     // Envío respuesta a Kernel
@@ -306,7 +306,6 @@ void handle_finalizar_proceso(int socket)
 
 
 void destruir_info_proceso(t_info_p* info) {
-    if (!info) return;
 
     void destruir_instruccion(void* elem) {
         t_instruccion* inst = (t_instruccion*) elem;
