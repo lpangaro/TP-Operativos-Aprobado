@@ -82,6 +82,8 @@ void planificador_largo_plazo(){
 
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, pcb->archivo);
+    printf("\nNOMBRE DEL ARCHIVO: %s\n", pcb->archivo);
+
     cargar_int_al_buffer(buffer, pcb->tamanio);
     cargar_int_al_buffer(buffer, pcb->PID);
     

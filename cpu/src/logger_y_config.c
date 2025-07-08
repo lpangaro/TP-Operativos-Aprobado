@@ -70,27 +70,36 @@ t_log* inicializar_logger(char *nombre) {
 }
 
 void inicializar_configCPU(char* id) {
+    char* nombre_base = "CPU";
+    char* extension = ".config";
 
-    size_t longitud = strlen("CPU") + strlen(id) + strlen(".config") + 1;
+    size_t longitud;
+
+    // Si el ID es "0", no lo agregamos al nombre
+    if (strcmp(id, "0") == 0) {
+        longitud = strlen(nombre_base) + strlen(extension) + 1;
+    } else {
+        longitud = strlen(nombre_base) + strlen(id) + strlen(extension) + 1;
+    }
+
     char* nombre_con_extension = malloc(longitud);
     if (nombre_con_extension == NULL) {
-        printf("Error al asignar memoria para el nombre del config.\n");
+        fprintf(stderr, "Error: No se pudo asignar memoria para el nombre del archivo de configuración.\n");
         exit(EXIT_FAILURE);
     }
 
-    strcpy(nombre_con_extension, "CPU");
-    strcat(nombre_con_extension, id);       // Copio el nombre base
-    strcat(nombre_con_extension, ".config");       // Le agrego la extensión
-
+    // Construir el nombre completo
+    if (strcmp(id, "0") == 0) {
+        snprintf(nombre_con_extension, longitud, "%s%s", nombre_base, extension);
+    } else {
+        snprintf(nombre_con_extension, longitud, "%s%s%s", nombre_base, id, extension);
+    }
 
     cpu_config = config_create(nombre_con_extension);
-
     free(nombre_con_extension);
 
-    if(cpu_config == NULL){
-        perror("Fallo en CPU config: no se pudo crear. ");
+    if (cpu_config == NULL) {
+        fprintf(stderr, "Error: No se pudo cargar el archivo de configuración %s.\n", nombre_con_extension);
         exit(EXIT_FAILURE);
     }
 }
-
-
