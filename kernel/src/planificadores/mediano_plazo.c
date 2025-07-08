@@ -13,13 +13,13 @@ void* hilo_suspension_proceso(void* arg) {
     int pid = datos->pid;
     int tiempo_suspension = datos->tiempo_suspension;
     
-    log_info(kernel_logger, "Hilo de suspensión iniciado para proceso %d - esperando %d ms", 
+    log_debug(kernel_logger, "Hilo de suspensión iniciado para proceso %d - esperando %d ms", 
              pid, tiempo_suspension);
     
     // Esperar el tiempo de suspensión (sin espera activa)
     usleep(tiempo_suspension * 1000);
     
-    log_info(kernel_logger, "Tiempo de suspensión cumplido para proceso %d - verificando estado", pid);
+    log_debug(kernel_logger, "Tiempo de suspensión cumplido para proceso %d - verificando estado", pid);
     
     // Verificar si el proceso sigue bloqueado usando mutex para thread safety
     pthread_mutex_lock(&mutex_lista_blocked);
@@ -27,7 +27,7 @@ void* hilo_suspension_proceso(void* arg) {
     
     if (pcb != NULL) {
         // El proceso sigue bloqueado -> suspenderlo
-        log_info(kernel_logger, "El proceso %d se suspende por exceso de tiempo bloqueado", pid);
+        log_debug(kernel_logger, "El proceso %d se suspende por exceso de tiempo bloqueado", pid);
         
         // Remover de lista_blocked
         int posicion = posicionDeProcesoEnLista(lista_blocked, pid);
@@ -54,13 +54,13 @@ void* hilo_suspension_proceso(void* arg) {
     } else {
         // El proceso ya no está bloqueado (fue desbloqueado antes del tiempo límite)
         pthread_mutex_unlock(&mutex_lista_blocked);
-        log_info(kernel_logger, "Proceso %d ya fue desbloqueado antes del tiempo límite - hilo terminando", pid);
+        log_debug(kernel_logger, "Proceso %d ya fue desbloqueado antes del tiempo límite - hilo terminando", pid);
     }
     
     // Liberar memoria de los datos
     free(datos);
     
-    log_info(kernel_logger, "Hilo de suspensión para proceso %d terminado", pid);
+    log_debug(kernel_logger, "Hilo de suspensión para proceso %d terminado", pid);
     return NULL;
 }
 
@@ -129,7 +129,7 @@ void avisoParaMemoria (int numeroProceso) {
         eliminar_buffer(buffer_rta);
         
         if (respuesta == OK) {
-            log_info(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);
+            log_debug(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);
         }
         else {
             log_error(kernel_logger, "Error al suspender proceso %d en memoria", numeroProceso);

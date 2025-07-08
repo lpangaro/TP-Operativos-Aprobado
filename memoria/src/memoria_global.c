@@ -20,7 +20,7 @@ void* handle_connection(void* arg) {
 
         manejar_operacion_kernel(operacion, client_socket);
         close(client_socket);
-        printf("\nSOCKET DE MEMORIA CERRADO\n");
+        log_debug(memoria_logger, "\nManejé operación de Kernel, socket cerrado.\n");
 
     // Si el que se conectó es una CPU --> Conexión persistente
     } else if (operacion >= CPU_M_HANDSHAKE && operacion <= CPU_M_ELIMINAR_CACHE_POR_PROCESO) {
@@ -32,7 +32,7 @@ void* handle_connection(void* arg) {
 
             int bytes = recv(client_socket, &operacion, sizeof(op_code_t), 0);
             if (bytes <= 0) {
-                log_info(memoria_logger, "CPU desconectada.");
+                log_warning(memoria_logger, "CPU desconectada.");
                 break;
             }
 

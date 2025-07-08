@@ -93,7 +93,7 @@ void handle_solicitar_instruccion(int socket_cpu) {
     free(pid_key); // Corregir memory leak
 
     if(info == NULL || info->lista_instrucciones == NULL) {
-        log_info(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
+        log_debug(memoria_logger, "No se encontraron instrucciones para el PID %d", pid);
         eliminar_buffer(buffer);
         return;
     }

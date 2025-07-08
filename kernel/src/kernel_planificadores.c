@@ -23,12 +23,12 @@ void iniciar_planificadores() {
         return;
     }
     
-    log_info(kernel_logger, "Planificadores iniciados en hilos separados");
+    log_debug(kernel_logger, "Planificadores iniciados en hilos separados");
 }
 
 
 void* hilo_planificador_largo_plazo(void* arg) {
-    log_info(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
+    log_debug(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
     
     while (planificador_activo) {
         // Verificar si hay procesos en SUSP_READY (prioridad 1) o NEW (prioridad 2)
@@ -48,13 +48,13 @@ void* hilo_planificador_largo_plazo(void* arg) {
         usleep(50000); // 50ms - espera mínima para no sobrecargar CPU
     }
     
-    log_info(kernel_logger, "Planificador de largo plazo terminado");
+    log_debug(kernel_logger, "Planificador de largo plazo terminado");
     return NULL;
 }
 
 
 void* hilo_planificador_corto_plazo(void* arg) {
-    log_info(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
+    log_debug(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
     
     while (planificador_activo) {
         pthread_mutex_lock(&mutex_cola_ready);
@@ -92,7 +92,7 @@ void* hilo_planificador_corto_plazo(void* arg) {
         }
     }
     
-    log_info(kernel_logger, "Planificador de corto plazo terminado");
+    log_debug(kernel_logger, "Planificador de corto plazo terminado");
     return NULL;
 }
 
@@ -104,7 +104,7 @@ void detener_planificadores() {
         pthread_join(hilo_plp, NULL);
         pthread_join(hilo_pcp, NULL);
         
-        log_info(kernel_logger, "Planificadores detenidos");
+        log_debug(kernel_logger, "Planificadores detenidos");
     }
 }
 
@@ -115,7 +115,7 @@ void planificador_mediano_plazo(t_pcb* pcb) {
     datos->pid = pcb->PID;
     datos->tiempo_suspension = TIEMPO_SUSPENSION;
     
-    log_info(kernel_logger, "Creando hilo de suspensión para el proceso %d", pcb->PID);
+    log_debug(kernel_logger, "Creando hilo de suspensión para el proceso %d", pcb->PID);
     
     // Crear hilo que manejará la suspensión de este proceso específico
     pthread_t hilo_suspension;

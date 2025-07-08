@@ -23,7 +23,7 @@ void* atender_cpu_kernel_interrupt(void* arg) {
             t_buffer* b_handshake_respuesta = crear_buffer();
 
             if (hand_recibido == HAND_CPU_KERNEL_INT) {
-                log_info(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
+                log_debug(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
 
                 t_cpu* cpu = dictionary_get(cpus, cpu_id);
 

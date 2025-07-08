@@ -94,7 +94,7 @@ void syscall_exit(int pid){
     
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        log_debug(kernel_logger, "Memoria confirmó finalización del proceso");
         // El planificador de corto plazo se ejecuta automaticamente en su hilo
     } 
 }
@@ -141,7 +141,7 @@ void syscall_dump_memory(int pid, int pc){
 
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_DUMP_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó que el dump fue completado");
+        log_debug(kernel_logger, "Memoria confirmó que el dump fue completado");
         pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
@@ -192,7 +192,7 @@ void syscall_error(int pid){
 
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
-        log_info(kernel_logger, "Memoria confirmó finalización del proceso");
+        log_debug(kernel_logger, "Memoria confirmó finalización del proceso");
         // El planificador de corto plazo se ejecuta automaticamente en su hilo
     } 
 }
@@ -318,7 +318,7 @@ void ejecutar_siguiente(char* nombre_io) {
 
     //Ejecuto el proceso del respectivo dispositivo
     enviar_peticion_io(socket_libre, pcb_io->pcb->PID, pcb_io->tiempo_io);
-    log_info(kernel_logger, "Se envió el proceso %d al dispositivo IO (%s)", pcb_io->pcb->PID, nombre_io);
+    log_debug(kernel_logger, "Se envió el proceso %d al dispositivo IO (%s)", pcb_io->pcb->PID, nombre_io);
 }
 
 void atender_fin_io(int socket) {
@@ -439,7 +439,7 @@ void recibir_io(char* nombre_io, int socket) {
     io->conectados++;
     pthread_mutex_unlock(&mutex_ios);
 
-    log_info(kernel_logger, "Dispositivo I/O conectado: %s", nombre_io);
+    log_debug(kernel_logger, "Dispositivo I/O conectado: %s", nombre_io);
 }
 
 void enviar_peticion_io(int socket, int PID, int tiempo) {

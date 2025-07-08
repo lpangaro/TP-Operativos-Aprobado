@@ -167,7 +167,7 @@ void handle_memory_dump(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
-    log_info(memoria_logger, "Memory dump solicitado para PID %d", pid);
+    log_debug(memoria_logger, "Memory dump solicitado para PID %d", pid);
 
     // Buscar info del proceso en el diccionario global
     char *pid_key = string_itoa(pid);

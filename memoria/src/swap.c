@@ -11,7 +11,7 @@ void crear_swapfile() {
     if (archivo) {
         // El archivo ya existe, no hace falta crearlo
         fclose(archivo);
-        log_info(memoria_logger, "Archivo swapfile.bin ya existente en: %s", path);
+        log_debug(memoria_logger, "Archivo swapfile.bin ya existente en: %s", path);
         return;
     }
 
@@ -23,7 +23,7 @@ void crear_swapfile() {
     }
 
     fclose(archivo);
-    log_info(memoria_logger, "Archivo swapfile.bin creado correctamente en: %s", path);
+    log_debug(memoria_logger, "Archivo swapfile.bin creado correctamente en: %s", path);
 }
 
 
@@ -234,7 +234,7 @@ bool restaurar_proceso_desde_swap(int pid) {
     free(contenido_total);
     if (archivo) fclose(archivo);
 
-    log_info(memoria_logger, "Proceso PID %d restaurado correctamente desde swap", pid);
+    log_debug(memoria_logger, "Proceso PID %d restaurado correctamente desde swap", pid);
     return true;
 }
 
