@@ -25,3 +25,5 @@ t_list* lista_tlb;
 t_list* lista_cache;
 int desplazamiento;
 int frame;
+
+bool corriendo_hilos = true;

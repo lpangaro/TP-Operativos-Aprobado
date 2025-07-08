@@ -8,6 +8,8 @@
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: INIT_PROC", pid);
+
     
     if (socket_memoria == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
@@ -151,7 +153,7 @@ void syscall_dump_memory(int pid, int pc){
     }else if (cod_op == M_K_DUMP_ERROR) {
         log_error(kernel_logger, "Memoria no pudo completar el dump del proceso %d", pid);
         cambiar_estado(pcb, EXIT_P);
-        log_info(kernel_logger, "## PID: %d - Pasa del estado BLOCKED al estado EXIT", pid);
+        // log_info(kernel_logger, "## PID: %d - Pasa del estado BLOCKED al estado EXIT", pid);
         free(pcb);
         return;
     }
@@ -271,7 +273,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     queue_push(io->procesos, pcb_io);
 
     log_info(kernel_logger, "PID: %d - Bloqueado por IO: %s", pcb->PID, nombre_io);
-    log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE\033[0m al estado \x1b[34mBLOCKED", pcb->PID);
+    // log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE\033[0m al estado \x1b[34mBLOCKED", pcb->PID);
 
     ejecutar_siguiente(nombre_io);
 }

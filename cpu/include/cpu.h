@@ -83,4 +83,6 @@ extern int desplazamiento;
 
 extern t_list* lista_tlb;
 extern t_list* lista_cache;
+
+extern bool corriendo_hilos;
 #endif
