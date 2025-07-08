@@ -368,7 +368,6 @@ void atender_fin_io(int socket) {
         planificador_corto_plazo();
     }
     
-    log_info(kernel_logger, "PID: %d finalizó IO y pasa a \x1b[34mREADY", pcb_io->pcb->PID);
 
     //Ejecuto el siguiente en la espera de su IO
     ejecutar_siguiente(dispositivo->nombre_io);

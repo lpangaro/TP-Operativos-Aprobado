@@ -12,35 +12,33 @@
 void planificador_largo_plazo(){
     t_pcb* pcb = NULL;
 
+    // Notificar a memoria para reanudar el proceso (moverlo de SWAP a memoria principal)
+    //Tengo que crear de nuevo la conexion con memoria porque es efimera
+    int socket_memoria_largo_plazo = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria_largo_plazo == -1) {
+        log_error(kernel_logger, "Fallo al conectar con Memoria");
+        return;
+    }
+    
     // Prioridad 1: Procesos en SUSP_READY (tienen prioridad sobre NEW)
     if (!queue_is_empty(cola_susp_ready)) {
         pcb = queue_pop(cola_susp_ready);
-        log_info(kernel_logger, "## Planificador Largo Plazo: Seleccionando proceso de SUSP_READY - PID: %d", pcb->PID);
-        
-        // Notificar a memoria para reanudar el proceso (moverlo de SWAP a memoria principal)
-        //Tengo que crear de nuevo la conexion con memoria porque es efimera
-        int socket_memoria2 = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-        if (socket_memoria2 == -1) {
-            log_error(kernel_logger, "Fallo al conectar con Memoria");
-            return;
-        }
+        log_debug(kernel_logger, "Planificador Largo Plazo: Seleccionando proceso de SUSP_READY - PID: %d", pcb->PID);
         
         t_buffer* buffer = crear_buffer();
         cargar_int_al_buffer(buffer, pcb->PID);
         t_paquete* paquete = crear_paquete(K_M_REANUDAR_PROCESO, buffer);
-        enviar_paquete(paquete, socket_memoria2);
+        enviar_paquete(paquete, socket_memoria_largo_plazo);
         
-        int cod_op = recibir_operacion(socket_memoria2);
-        printf("\n op code: %d\n", cod_op);
+        int cod_op = recibir_operacion(socket_memoria_largo_plazo);
         if (cod_op == M_K_PROCESO_REANUDADO) {
 
-            t_buffer* buffer_rta = recibir_buffer(socket_memoria2);
+            t_buffer* buffer_rta = recibir_buffer(socket_memoria_largo_plazo);
             int se_pudo_reanudar = extraer_int_del_buffer(buffer_rta);
-            printf("\nSe pudo reanudar VALOR: %d\n", se_pudo_reanudar);
             eliminar_buffer(buffer_rta);
 
             if (se_pudo_reanudar == true) {
-                log_info(kernel_logger, "## Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
+                log_debug(kernel_logger, "Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
                 
                 // Cambiar estado a READY y agregarlo a la cola READY
                 cambiar_estado(pcb, READY);
@@ -50,7 +48,7 @@ void planificador_largo_plazo(){
                 
                 // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
                 // para que el proceso sea ejecutado sin delay
-                log_info(kernel_logger, "## Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
+                log_debug(kernel_logger, "Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
                 planificador_corto_plazo();
             }
             else {
@@ -80,7 +78,7 @@ void planificador_largo_plazo(){
         return;
     }
 
-    log_info(kernel_logger, "## Planificador Largo Plazo: Seleccionando proceso de NEW - PID: %d", pcb->PID);
+    log_info(kernel_logger, "Planificador Largo Plazo: Seleccionando proceso de NEW - PID: %d", pcb->PID);
 
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, pcb->archivo);
@@ -88,11 +86,11 @@ void planificador_largo_plazo(){
     cargar_int_al_buffer(buffer, pcb->PID);
     
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    enviar_paquete(paquete, socket_memoria_largo_plazo);
 
-    int cod_op = recibir_operacion(socket_memoria);
+    int cod_op = recibir_operacion(socket_memoria_largo_plazo);
     if (cod_op == M_K_INIT_PROCESO_OK) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         log_info(kernel_logger, "Memoria aceptó la creación del proceso");
         
         cambiar_estado(pcb, READY);
@@ -102,7 +100,7 @@ void planificador_largo_plazo(){
         
         eliminar_buffer(buffer_resp);
     } else if (cod_op == M_K_RESPUESTA_ERROR) {
-        t_buffer* buffer_resp = recibir_buffer(socket_memoria);
+        t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
         log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);

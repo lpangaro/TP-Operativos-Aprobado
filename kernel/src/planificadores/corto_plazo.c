@@ -13,10 +13,13 @@ t_cpu* cpu_libre_temp = NULL;
  * @brief Busca una CPU libre. Es una función a ser llamada con dictionary_iterator().
 */
  void buscar_cpu_libre(char* key, void* value) {
+    if (cpu_libre_temp != NULL) return; 
+
     t_cpu* cpu = (t_cpu*) value;
     if (cpu->pcb == NULL) {
         cpu_libre_temp = cpu;
     }
+
 }
 
 

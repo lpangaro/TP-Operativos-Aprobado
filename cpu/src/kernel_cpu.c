@@ -7,11 +7,8 @@
  @brief Función específica para manejar las operaciones recibidas desde el socket de despacho del kernel.
  */
 
-
-
 void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
-    bool control_key = 1;
-    while (control_key) {
+    while (corriendo_hilos) {
         int cod_op = recibir_operacion(socket_kernel_dispatch);
 
         switch (cod_op) {
@@ -45,7 +42,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             
             case -1:
                 log_error(cpu_logger, "El kernel (%d) se desconecto. Terminando servidor", socket_kernel_dispatch);
-                control_key = 0;
+                corriendo_hilos = false;
             break;
 
             default:
@@ -53,6 +50,8 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
             break;
         }
     }
+
+    log_debug(cpu_logger, "FINALIZO HILO DISPATCH");
 }
 
 /**
@@ -60,8 +59,7 @@ void atender_kernel_cpu_dispatch(t_log* cpu_logger) {
  @brief Función específica para manejar las operaciones recibidas desde el socket de interrupciones del kernel.
  */
 void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
-    bool control_key = 1;
-    while (control_key) {
+    while (corriendo_hilos) {
         int cod_op = recibir_operacion(socket_kernel_interrupt);
         switch (cod_op) {
             case HANDSHAKE:
@@ -86,7 +84,7 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
 
             case -1:
                 log_error(cpu_logger, "El kernel (%d) se desconecto. Terminando servidor", socket_kernel_interrupt);
-                control_key = 0;
+                corriendo_hilos = false;
             break;
             
             default:
@@ -94,6 +92,8 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
             break;
         }
     }
+
+    log_debug(cpu_logger, "FINALIZO HILO INTERRUPT");
 }
 
 

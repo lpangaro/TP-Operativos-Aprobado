@@ -6,6 +6,7 @@
 void* atender_cpu_kernel_interrupt(void* arg) {
     int socket_cpu_interrupt = *((int*)arg);
     free(arg);
+    
     bool control_key = 1;
     while (control_key) {
         int cod_op = recibir_operacion(socket_cpu_interrupt);
@@ -61,7 +62,7 @@ void* atender_cpu_kernel_interrupt(void* arg) {
                 break;
             case -1:
                 log_warning(kernel_logger, "El CPU se desconecto");
-                control_key = 0;
+                control_key = false;
                 break;
             default:
                 log_warning(kernel_logger,"Operacion desconocida de CPU Interrupt.");

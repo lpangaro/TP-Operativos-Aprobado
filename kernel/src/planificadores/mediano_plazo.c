@@ -111,8 +111,8 @@ void agregar_a_susp_ready(t_pcb* pcb) {
 
 void avisoParaMemoria (int numeroProceso) {
     //Tengo que crear de nuevo la conexion con memoria porque es efimera
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-    if (socket_memoria == -1) {
+    int socketcito = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socketcito == -1) {
         log_error(kernel_logger, "Fallo al conectar con Memoria");
         return;
     }
@@ -120,15 +120,21 @@ void avisoParaMemoria (int numeroProceso) {
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, numeroProceso);
     t_paquete* paquete = crear_paquete(K_M_SUSPENDER_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
+    enviar_paquete(paquete, socketcito);
     
-    int cod_op = recibir_operacion(socket_memoria);
+    int cod_op = recibir_operacion(socketcito);
+
+    log_debug(kernel_logger, "codigo de operacion que mando memoria a mediano plazo: %d", cod_op);
     if (cod_op == M_K_PROCESO_SUSPENDIDO) { 
-        t_buffer* buffer_rta = recibir_buffer(socket_memoria);
+
+        t_buffer* buffer_rta = recibir_buffer(socketcito);
+        log_debug(kernel_logger, "ANTES DE extraer respuesta int de M_K_PROCESO_SUSPENDIDO");
         int respuesta = extraer_int_del_buffer(buffer_rta);
         eliminar_buffer(buffer_rta);
+
+        log_debug(kernel_logger, "DESPUES DE EXTRAER INT - respuesta de memoria a mediano plazo: %d", respuesta);
         
-        if (respuesta == OK) {
+        if (respuesta == 0) {
             log_debug(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);
         }
         else {

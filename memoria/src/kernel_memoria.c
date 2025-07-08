@@ -120,7 +120,10 @@ void handle_suspender_proceso(int socket)
     actualizar_metrica(pid, bajadasSWAP, 1);
 
     t_buffer *buffer_rta = crear_buffer();
-    cargar_int_al_buffer(buffer_rta, OK);
+    cargar_int_al_buffer(buffer_rta, 0);
+
+    printf("mensaje de memoria para kernel M_K_PROCESO_SUSPENDIDO - buffer size: %d - buffer stream: %d", buffer_rta->size, (int)buffer_rta->stream);
+    
     t_paquete *paquete = crear_paquete(M_K_PROCESO_SUSPENDIDO, buffer_rta);
     enviar_paquete(paquete, socket);
 }
@@ -137,7 +140,7 @@ void handle_reanudar_proceso(int socket)
     if (pid <= 0) {
         log_error(memoria_logger, "PID inválido recibido para reanudar proceso: %d", pid);
         t_buffer *buffer_rta = crear_buffer();
-        cargar_int_al_buffer(buffer_rta, false);
+        cargar_int_al_buffer(buffer_rta, 0);
         t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
         enviar_paquete(paquete, socket);
         return;
