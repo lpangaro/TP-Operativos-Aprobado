@@ -97,12 +97,17 @@ void handle_init_proceso(int socket)
         free(path);
     }
 
+    log_debug(memoria_logger, "Respuesta a Kernel: %s", rta_txt);
+
     // Envío respuesta a Kernel
     t_buffer *buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, (char *)rta_txt);
 
     t_paquete *paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
+
+    log_debug(memoria_logger, "Respuesta enviada a Kernel");
+    
 }
 
 // ------------------------------------------------ HANDLE SUSPENDER PROCESO ------------------------------------------------

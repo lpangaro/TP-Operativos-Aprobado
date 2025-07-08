@@ -66,8 +66,6 @@ int main(int argc, char* argv[]) {
     pthread_detach(hilo_interrupt);
     pthread_join(hilo_io, NULL);
 
-
-    liberar_conexion(socket_memoria);
     liberar_conexion(socket_kernel_io);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);

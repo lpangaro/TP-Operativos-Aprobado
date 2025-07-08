@@ -57,9 +57,49 @@ void* escuchar_cpu_interrupt() {
         int* socket_ptr = malloc(sizeof(int));
         *socket_ptr = socket_nuevo;
 
-        pthread_t hilo_cpu;
-        pthread_create(&hilo_cpu, NULL, atender_cpu_kernel_interrupt, socket_ptr);
-        pthread_detach(hilo_cpu);
+        int cod_op = recibir_operacion(socket_nuevo);
+        if (cod_op == HANDSHAKE) {
+
+            t_buffer* b_handshake_recv = recibir_buffer(socket_nuevo);
+            int hand_recibido = extraer_int_del_buffer(b_handshake_recv);
+            char* cpu_id = extraer_string_del_buffer(b_handshake_recv);
+
+            t_buffer* b_handshake_respuesta = crear_buffer();
+
+            if (hand_recibido == HAND_CPU_KERNEL_INT) {
+                log_info(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
+
+                t_cpu* cpu = dictionary_get(cpus, cpu_id);
+
+                if (cpu == NULL) {
+                    // No existe aún, la creamos
+                    cpu = malloc(sizeof(t_cpu));
+                    cpu->pcb = NULL;
+                    dictionary_put(cpus, cpu_id, cpu); // Agregamos al diccionario
+                }
+
+                // Ya sea nueva o existente, actualizamos el socket de interrupt
+                cpu->socket_interrupt = socket_nuevo;
+
+                cargar_int_al_buffer(b_handshake_respuesta, RESULT_OK);
+            }
+
+            else {
+                log_error(kernel_logger, "No se pudo completar el HANDSHAKE con la CPU: %s", cpu_id);
+                log_error(kernel_logger, "Valor de HANDSHAKE recibido: %d, se esperaba: %d", hand_recibido, HAND_CPU_KERNEL_INT);
+
+                cargar_int_al_buffer(b_handshake_respuesta, RESULT_ERROR);
+            }
+
+            //Envio la respuesta del HAND
+            t_paquete* paquete = crear_paquete(HANDSHAKE, b_handshake_respuesta);
+            enviar_paquete(paquete, socket_nuevo);
+
+            //libero memoria
+            free(cpu_id);
+        } 
+
+        
     }
 }
 
