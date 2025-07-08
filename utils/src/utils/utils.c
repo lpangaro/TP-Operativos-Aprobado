@@ -301,7 +301,7 @@ void* extraer_contenido_del_buffer2(t_buffer* un_buffer, int* desplazamiento)
 }
 
 
-/*
+
 void* extraer_contenido_del_buffer(t_buffer* un_buffer)
 {
 	if (un_buffer == NULL) {
@@ -384,7 +384,7 @@ void* extraer_contenido_del_buffer(t_buffer* un_buffer)
 
 	return contenido;
 }
-*/
+
 
 //Extrae del buffer el valor si es del tipo int
 int extraer_int_del_buffer(t_buffer* un_buffer)
