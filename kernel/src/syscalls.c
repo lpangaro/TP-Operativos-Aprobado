@@ -66,7 +66,7 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
 void syscall_exit(int pid){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
     
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: EXIT", pid);
+    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: EXIT", pid);
 
     t_cpu* cpu_encontrada = NULL;
 
@@ -106,7 +106,7 @@ void syscall_exit(int pid){
 void syscall_dump_memory(int pid, int pc){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
+    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
     
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -233,7 +233,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         return;
     }
 
-    log_info(kernel_logger, "## PID: %d - Solicitó syscall: I/O", pid);
+    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: I/O", pid);
 
     pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
@@ -242,9 +242,9 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
-        log_error(kernel_logger, "## (%d) - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
+        log_error(kernel_logger, "PID: %d - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
         pcb->estado_actual = EXIT_P;
-        log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado EXIT", pid);
+        log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE \033[0mal estado \x1b[34mEXIT", pid);
         free(pcb);
         free(pcb_io);
         return;
@@ -269,8 +269,8 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     t_io* io = dictionary_get(ios, nombre_io);
     queue_push(io->procesos, pcb_io);
 
-    log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pcb->PID, nombre_io);
-    log_info(kernel_logger, "## (%d) Pasa del estado EXECUTE al estado BLOCKED", pcb->PID);
+    log_info(kernel_logger, "PID: %d - Bloqueado por IO: %s", pcb->PID, nombre_io);
+    log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE\033[0m al estado \x1b[34mBLOCKED", pcb->PID);
 
     ejecutar_siguiente(nombre_io);
 }
@@ -361,11 +361,11 @@ void atender_fin_io(int socket) {
         
         // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
         // para que el proceso continúe ejecutando sus instrucciones sin delay
-        log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY - activando planificador de corto plazo", pcb_io->pcb->PID);
+        log_info(kernel_logger, "PID: %d finalizó IO y pasa a \x1b[34mREADY\033[0m - activando planificador de corto plazo", pcb_io->pcb->PID);
         planificador_corto_plazo();
     }
     
-    log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pcb_io->pcb->PID);
+    log_info(kernel_logger, "PID: %d finalizó IO y pasa a \x1b[34mREADY", pcb_io->pcb->PID);
 
     //Ejecuto el siguiente en la espera de su IO
     ejecutar_siguiente(dispositivo->nombre_io);
@@ -390,7 +390,7 @@ void atender_desconexion_io(int socket) {
     if (pcb_io != NULL) {
         //Si dispositivo estaba ejecutando un proceso => lo mando a EXIT
         pcb_io->pcb->estado_actual = EXIT;
-        log_info(kernel_logger, "## (%d) - Finaliza por desconexión de IO (%s)", pcb_io->pcb->PID, dispositivo->nombre_io);
+        log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pcb_io->pcb->PID, dispositivo->nombre_io);
     }
 
     dictionary_remove(dispositivos, socket_str);
