@@ -106,11 +106,11 @@ void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPAT
     pthread_t hilo_cpu_interrupt;
     pthread_t hilo_cpu_dispatch;
 
-    if(pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_kernel_cpu_dispatch, cpu_logger) != 0){
+    if(pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_kernel_cpu_dispatch, cpu_logger) != 0){ //LINEA 109
         log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel dispatch");
     }
     
-    if(pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_kernel_cpu_interrupt, cpu_logger) != 0){
+    if(pthread_create(&hilo_cpu_interrupt, NULL, (void*) atender_kernel_cpu_interrupt, cpu_logger) != 0){ 
         log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel interrupt");
     }
     

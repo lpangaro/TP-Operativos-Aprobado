@@ -42,6 +42,7 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
     nuevo_pcb->archivo = strdup(archivo);
     nuevo_pcb->tamanio = tamanio;
     nuevo_pcb->tiempo_ejecutado_cpu = NULL;
+    nuevo_pcb->tiempo_en_blocked = NULL;
 
     for (int i = 0; i < NUM_ESTADOS; i++) {
         nuevo_pcb->ME[i] = 0;
@@ -209,7 +210,7 @@ pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
 
 void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
-    t_pcb_io* pcb_io = malloc(sizeof(t_pcb_io));
+    t_pcb_io* pcb_io = malloc(sizeof(t_pcb_io)); //lina 212
     t_pcb* pcb = NULL;
     t_cpu* cpu_encontrada = NULL;
 
@@ -252,7 +253,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     // Bloquear la pcb y la encolo en el io solicitado
     cambiar_estado(pcb, BLOCKED);  //inicio un timer dentro de la funcion
-    if (pcb->tiempo_en_blocked != NULL) {
+    if (pcb->tiempo_en_blocked != NULL) { //ESTA ES LA LINEA 255
         temporal_stop(pcb->tiempo_en_blocked);
         temporal_destroy(pcb->tiempo_en_blocked);
     }
@@ -430,9 +431,12 @@ void recibir_io(char* nombre_io, int socket) {
     dispositivo->nombre_io = strdup(nombre_io);
     dispositivo->pcb_io = NULL;
 
+    char* clave = string_itoa(socket);
     pthread_mutex_lock(&mutex_dispositivos);
-    dictionary_put(dispositivos, string_itoa(socket), dispositivo);
+    dictionary_put(dispositivos, strdup(clave), dispositivo);
+    // dictionary_put(dispositivos, string_itoa(socket), dispositivo);
     pthread_mutex_unlock(&mutex_dispositivos);
+    free(clave);
 
     pthread_mutex_lock(&mutex_ios);
     io = dictionary_get(ios, nombre_io);

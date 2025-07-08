@@ -85,6 +85,8 @@ void inicializar_configCPU(char* id) {
 
     cpu_config = config_create(nombre_con_extension);
 
+    free(nombre_con_extension);
+
     if(cpu_config == NULL){
         perror("Fallo en CPU config: no se pudo crear. ");
         exit(EXIT_FAILURE);
