@@ -31,7 +31,7 @@ void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
     }
     else { //HANDSHAKE
         
-        log_info(cpu_logger, "\x1b[35mConectado a KERNEL DISPATCH");
+        log_debug(cpu_logger, "\x1b[35mConectado a KERNEL DISPATCH");
 
         t_buffer* b_handshake_envio = crear_buffer();
         cargar_int_al_buffer(b_handshake_envio, HAND_CPU_KERNEL_DIS);
@@ -51,7 +51,7 @@ void conectar_kernel(char* cpu_id, t_log* cpu_logger) {
         exit(-1);
     }
     else { //HANDSHAKE
-        log_info(cpu_logger, "\x1b[35mConectado a KERNEL INTERRUPT");
+        log_debug(cpu_logger, "\x1b[35mConectado a KERNEL INTERRUPT");
         t_buffer* b_handshake_envio_int = crear_buffer();
         cargar_int_al_buffer(b_handshake_envio_int, HAND_CPU_KERNEL_INT);
         cargar_string_al_buffer(b_handshake_envio_int, cpu_id);
@@ -74,7 +74,7 @@ void conectar_memoria(t_log* cpu_logger) {
         exit(-1);
     }
     else {
-        log_info(cpu_logger, "\x1b[35mConectado a MEMORIA");
+        log_debug(cpu_logger, "\x1b[35mConectado a MEMORIA");
         //Pedirle a memoria que nos envie los datos
         t_buffer* pedir_datos = crear_buffer();
         cargar_int_al_buffer(pedir_datos, RESULT_OK);

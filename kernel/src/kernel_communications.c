@@ -63,11 +63,12 @@ void* escuchar_cpu_interrupt() {
             t_buffer* b_handshake_recv = recibir_buffer(socket_nuevo);
             int hand_recibido = extraer_int_del_buffer(b_handshake_recv);
             char* cpu_id = extraer_string_del_buffer(b_handshake_recv);
+            free(b_handshake_recv);
 
             t_buffer* b_handshake_respuesta = crear_buffer();
 
             if (hand_recibido == HAND_CPU_KERNEL_INT) {
-                log_info(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
+                log_debug(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
 
                 t_cpu* cpu = dictionary_get(cpus, cpu_id);
 

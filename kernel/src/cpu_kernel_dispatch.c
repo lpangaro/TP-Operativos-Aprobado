@@ -76,12 +76,14 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 char* archivo = extraer_string_del_buffer(buffer);
 
                 log_debug(kernel_logger, "extraer tamanio (int) de buffer de CPU_K_INIT_PROC");
-                int tamanio = atoi(extraer_string_del_buffer(buffer));
+                char* tamanio_str = extraer_string_del_buffer(buffer);
+                int tamanio = atoi(tamanio_str);
 
                 syscall_init_proc(pid, archivo, tamanio);
                 
                 eliminar_buffer(buffer);
                 free(archivo);
+                free(tamanio_str);
                 break;
             }
 
@@ -95,7 +97,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 char* dispositivo = extraer_string_del_buffer(buffer);
 
                 log_debug(kernel_logger, "extraer tiempo (string) de buffer de CPU_K_SOLICITAR_IO");
-                int tiempo = atoi(extraer_string_del_buffer(buffer));
+                char* tiempo_str = extraer_string_del_buffer(buffer);
+                int tiempo = atoi(tiempo_str);
                 
                 log_debug(kernel_logger, "extraer pc (int) de buffer de CPU_K_SOLICITAR_IO");
                 int pc = extraer_int_del_buffer(buffer);
@@ -105,6 +108,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 
                 eliminar_buffer(buffer);
                 free(dispositivo);
+                free(tiempo_str);
                 break;
             }
 

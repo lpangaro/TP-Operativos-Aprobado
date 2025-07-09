@@ -35,10 +35,10 @@ int main(int argc, char* argv[]) {
 
     // Conectarse al Kernel
     socket_kernel = crear_conexion(IP_KERNEL, PUERTO_KERNEL);
-    log_info(io_logger, "\x1b[35mConectado a KERNEL");
+    log_debug(io_logger, "\x1b[35mConectado a KERNEL");
 
     // Enviar handshake inicial con el nombre identificador
-    log_info(io_logger, "Nombre de dispositivo a enviar: %s", nombre_dispositivo);
+    log_debug(io_logger, "Nombre de dispositivo a enviar: %s", nombre_dispositivo);
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, nombre_dispositivo); // nombre_dispositivo es un string
     t_paquete* paquete = crear_paquete(IO_K_HANDSHAKE, buffer);

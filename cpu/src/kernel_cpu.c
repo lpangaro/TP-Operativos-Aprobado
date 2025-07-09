@@ -68,7 +68,7 @@ void atender_kernel_cpu_interrupt(t_log* cpu_logger) {
                 eliminar_buffer(b_handshake_recv);
                 
                 if(respuesta == RESULT_OK) {
-                    log_info(cpu_logger, "\x1b[35mHANDSHAKE OK");
+                    log_debug(cpu_logger, "\x1b[35mHANDSHAKE OK");
                 }
                 else {
                     log_error(cpu_logger, "FALLO en HANDSHAKE");

@@ -1,4 +1,5 @@
 #include "../include/cpu.h"
+#include "../include/logs.h"
 
 int cant_interrupciones;
 
@@ -9,7 +10,7 @@ int cant_interrupciones;
 * @return Ninguno
 */
 void fetch(t_log* cpu_logger) {
-    log_info(cpu_logger, "## PID: %d - FETCH - Program Counter: %d", pid, pc);
+    log_fetch_instruccion(cpu_logger, pid, pc);
     
     /*  Le mando el PID y PC a memoria para que me devuelva la instruccion*/
     t_buffer* buffer = crear_buffer();

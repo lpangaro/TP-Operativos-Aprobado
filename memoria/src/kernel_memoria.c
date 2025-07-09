@@ -109,6 +109,7 @@ void handle_init_proceso(int socket)
 
     log_debug(memoria_logger, "Respuesta enviada a Kernel");
     
+    free(nombre_archivo);
 }
 
 // ------------------------------------------------ HANDLE SUSPENDER PROCESO ------------------------------------------------

@@ -1,5 +1,7 @@
-#include "mmu.h"
+#include "../include/mmu.h"
+#include "../include/logs.h"
 #include <stdbool.h>
+
 void destruir_entrada_cache(t_entrada_cache* entrada) {
     if (entrada->contenido != NULL) free(entrada->contenido);
     free(entrada);
@@ -87,13 +89,17 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
     int marco;
 
     if(entrada_tlb_aux != NULL){ //Existe la pagina en t_entrada_TLB
-        log_info(cpu_logger, "PID: %d - TLB HIT - Pagina: %d", pid, nro_pagina);
+
+        log_tlb_hit(cpu_logger, pid, nro_pagina);
+
         entrada_tlb_aux->time_usado = time(NULL);
         
         marco = entrada_tlb_aux->marco;
     }
     else { //No esta en la t_entrada_TLB
-        log_info(cpu_logger, "PID: %d - TLB MISS - Pagina: %d", pid, nro_pagina);
+
+        log_tlb_miss(cpu_logger, pid, nro_pagina);
+
         entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
         marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
         
@@ -103,7 +109,9 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
         entrada_tlb_aux->time_usado =time(NULL);
         actualizar_TLB(entrada_tlb_aux);    
     }
-    log_info(cpu_logger, "PID: %d - OBTENER MARCO - Pagina: %d - Marco: %d", pid, nro_pagina, marco);
+
+    log_obtener_marco(cpu_logger, pid, nro_pagina, marco);
+
     return marco;
 }
 
@@ -380,11 +388,15 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
     
     t_entrada_cache* entrada_cache = buscar_en_cache(nro_pagina);
     if (entrada_cache != NULL) { // HIT en cache
-        log_info(cpu_logger, "PID: %d - Cache Hit - Pagina %d", pid, nro_pagina);
+
+        log_cache_hit(cpu_logger, pid, nro_pagina);
+
         entrada_cache->bit_uso = true; // Para CLOCK/CLOCK-M        
     }
     else { // MISS en CACHE
-        log_info(cpu_logger, "PID: %d - Cache Miss - Pagina %d", pid, nro_pagina);
+
+        log_cache_miss(cpu_logger, pid, nro_pagina);
+
         int vec[cantidad_niveles];
         calcular_indices_tablas(nro_pagina, vec);
 
@@ -396,7 +408,8 @@ void cargar_contenido_cache(t_log* cpu_logger, int direccion_logica, int operaci
         }
        
         actualizar_entrada_cache(nueva_entrada, cpu_logger); //actualizar me libera la entrada
-        log_info(cpu_logger, "PID: %d - Cache Add - Pagina: %d", pid, nro_pagina);
+
+        log_cache_add(cpu_logger, pid, nro_pagina);
 
         //Actualizar_entrada_cache me libera nueva_entrada. Si es el caso de WRITE la voy a necesitar, asique la vuelvo a buscar en la cache
         entrada_cache = buscar_en_cache(nro_pagina);
@@ -504,7 +517,8 @@ void reemplazar_cache_CLOCK(t_entrada_cache* nueva_entrada , t_log* logger) {
 
         if (!actual->bit_uso) {
              if (actual->bit_modificado) {
-                log_info(logger, "PID: %d - Memory Update - Pagina %d - Frame: %d", pid, actual->numero_pagina, actual->marco);
+
+                log_memory_update(logger, pid, actual->numero_pagina, actual->marco);
                 
                 t_buffer* buffer_escritura = crear_buffer();
 
