@@ -85,9 +85,10 @@ int traducir_dir_logica(int direccion_logica, t_log* logger) {
 * @return Número de marco correspondiente.
 */
 int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
-    t_entrada_TLB* entrada_tlb_aux = buscar_en_TLB(nro_pagina);
     int marco;
-
+    if(tlb_habilitada()){
+    t_entrada_TLB* entrada_tlb_aux = buscar_en_TLB(nro_pagina);
+    
     if(entrada_tlb_aux != NULL){ //Existe la pagina en t_entrada_TLB
 
         log_tlb_hit(cpu_logger, pid, nro_pagina);
@@ -99,7 +100,7 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
     else { //No esta en la t_entrada_TLB
 
         log_tlb_miss(cpu_logger, pid, nro_pagina);
-
+        //log_debug(cpu_logger, "No se usa TLB. Se obtuvo el marco %d desde memoria", marco);
         entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
         marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
         
@@ -108,10 +109,10 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
         entrada_tlb_aux->time_creado = time(NULL);
         entrada_tlb_aux->time_usado =time(NULL);
         actualizar_TLB(entrada_tlb_aux);    
-    }
-
+    }}
+    else{
+    marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);}
     log_obtener_marco(cpu_logger, pid, nro_pagina, marco);
-
     return marco;
 }
 
@@ -575,11 +576,13 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada , t_log* logger) {
         }
 
         //(U=0, M=1)
-        for (int i = 0; i < entradas; i++) {
+        for(int i = 0; i < entradas; i++) {
             t_entrada_cache* actual = list_get(lista_cache, clock_pointer);
-
+            //printf("Reemplazo CLOCK-M: Revisando entrada en posición %d\n", clock_pointer);
             if (!actual->bit_uso && actual->bit_modificado) {
                 //escribir en memroia el contenido de la pagina
+                log_memory_update(logger, pid, actual->numero_pagina, actual->marco);
+                //printf("PID: <%d> - Memory Update - Página: <%d> - Frame: <%d>", pid, actual->numero_pagina, actual->marco);
                 t_buffer* buffer_escritura = crear_buffer();
 
                 cargar_int_al_buffer(buffer_escritura, pid);
@@ -587,14 +590,13 @@ void reemplazar_cache_CLOCK_M(t_entrada_cache* nueva_entrada , t_log* logger) {
                 cargar_string_al_buffer(buffer_escritura, actual->contenido); // contenido a escribir
               
                 t_paquete* paquete = crear_paquete(CPU_M_ESCRIBIR_PAGINA_COMPLETA, buffer_escritura);
+                
                 enviar_paquete(paquete, socket_memoria);
-            }
-
                 list_replace_and_destroy_element(lista_cache, clock_pointer, nueva_entrada, (void (*)(void*)) destruir_entrada_cache);
                 avanzar_puntero();
                 reemplazo_realizado = true;
                 return;
-            
+            }
 
             actual->bit_uso = false;
             avanzar_puntero();
