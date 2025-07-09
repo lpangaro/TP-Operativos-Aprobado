@@ -418,6 +418,7 @@ void atender_desconexion_io(int socket) {
     }
     pthread_mutex_unlock(&mutex_ios);
 
+    syscall_exit(pcb_io->pcb->PID);
     free(socket_str);
     free(nombre_io);
 }
