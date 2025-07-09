@@ -62,7 +62,7 @@ void escribir_proceso_en_swap(int pid) {
     fclose(swapfile);
     // FALTA: CERRAR SEMAFORO
 
-    printf("\nEscribí en SWAP\n");
+    //printf("\nEscribí en SWAP\n");
 }
 
 

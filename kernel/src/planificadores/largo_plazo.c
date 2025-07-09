@@ -82,10 +82,12 @@ void planificador_largo_plazo(){
 
     t_buffer* buffer = crear_buffer();
     cargar_string_al_buffer(buffer, pcb->archivo);
-    printf("\nNOMBRE DEL ARCHIVO: %s\n", pcb->archivo);
+    //printf("\nNOMBRE DEL ARCHIVO: %s\n", pcb->archivo);
 
     cargar_int_al_buffer(buffer, pcb->tamanio);
     cargar_int_al_buffer(buffer, pcb->PID);
+
+    log_debug(kernel_logger, "PLANI LARGO PLAZO: Quiero iniciar proceso %d con tamaño %d, le pregunto a Memoria si se puede", pcb->PID, pcb->tamanio);
     
     t_paquete* paquete = crear_paquete(K_M_INIT_PROCESO, buffer);
     enviar_paquete(paquete, socket_memoria_largo_plazo);

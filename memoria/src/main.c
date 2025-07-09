@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
         if(client_socket < 0){
             log_error(memoria_logger, "Error aceptando conexión con cliente nuevo.");
         } else{
-            log_debug(memoria_logger, "Nuevo cliente aceptado.");
+            //log_debug(memoria_logger, "Nuevo cliente aceptado.");
         }
 
         // Crear un hilo para gestionar la conexión

@@ -35,6 +35,45 @@ int manejar_operacion_kernel(op_code_t operacion, int socket)
 
 // ------------------------------------------------ HANDLE INIT PROCESO ------------------------------------------------
 
+void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int nivel_actual, int indent, int pid) {
+    if (!tabla) return;
+
+    int cant_entradas = entradas_por_tabla();
+
+    for (int i = 0; i < cant_entradas; i++) {
+        ENTRADA_TP *entrada = &tabla->entradas[i];
+
+        char linea[256];  // Línea del log
+        char indentacion[64] = {0};  // Para espacios
+
+        // Armar la indentación
+        for (int j = 0; j < indent && j < 32; j++) {
+            strcat(indentacion, "  ");
+        }
+
+        if (entrada->es_hoja) {
+            snprintf(linea, sizeof(linea), "%sPID %d | Nivel %d - Entrada %d | Hoja | Página: %d | Presente: %s | Frame: %d",
+                     indentacion, pid, nivel_actual, i,
+                     entrada->nroPag,
+                     entrada->presente ? "sí" : "no",
+                     entrada->link.nroFrame);
+        } else {
+            snprintf(linea, sizeof(linea), "%sPID %d | Nivel %d - Entrada %d | Intermedia | Presente: %s",
+                     indentacion, pid, nivel_actual, i,
+                     entrada->presente ? "sí" : "no");
+        }
+
+        log_debug(memoria_logger, "%s", linea);
+
+        // Recursión si es tabla intermedia presente
+        if (!entrada->es_hoja && entrada->presente && entrada->link.sgteTP != NULL) {
+            imprimir_tabla_paginas(entrada->link.sgteTP, nivel_actual + 1, indent + 1, pid);
+        }
+    }
+}
+
+
+
 void handle_init_proceso(int socket)
 {
     // Recibo mensaje de Kernel
@@ -46,30 +85,45 @@ void handle_init_proceso(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
+    log_debug(memoria_logger, "Kernel me pide inicializar proceso %d de tamanio %d", pid, tamanio);
+
     // Verifico espacio disponible
-    char *rta_txt = "OK";
+    char rta_txt[256];
     op_code_t rta_code = M_K_INIT_PROCESO_OK;
 
     char *path = string_new();
     string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
     FILE *nuevo_archivo = fopen(path, "r");
 
-    if (tamanio > memoria_disponible())
-    {
-        rta_txt = "Memoria insuficiente";
+    pthread_mutex_lock(&mutex_reservar_memoria);
+    
+    // Caso 1: archivo no encontrado
+    if (nuevo_archivo == NULL) {
+        snprintf(rta_txt, sizeof(rta_txt),
+                "Archivo no encontrado: %s", path);
         rta_code = M_K_RESPUESTA_ERROR;
     }
 
-    if (nuevo_archivo == NULL)
-    {
-        free(path);
-        rta_txt = "Archivo no encontrado";
+    // Caso 2: memoria insuficiente
+    else if (tamanio > memoria_disponible()) {
+        
+        snprintf(rta_txt, sizeof(rta_txt),
+                "Memoria insuficiente. Kernel me pidió %d y yo tengo %d",
+                tamanio, memoria_disponible());
+
+        pthread_mutex_unlock(&mutex_reservar_memoria);
+        
         rta_code = M_K_RESPUESTA_ERROR;
     }
 
     // Si el pedido de memoria fue exitoso
     if (rta_code == M_K_INIT_PROCESO_OK)
     {
+        // 0 - Registro memoria en uso
+        registrar_uso_memoria(tamanio);
+
+        pthread_mutex_unlock(&mutex_reservar_memoria);
+
         // 1 - Crea tabla de páginas para proceso PID
         TABLA_PAGINAS *raiz = crear_tabla_paginas(1);
 
@@ -82,12 +136,17 @@ void handle_init_proceso(int socket)
         leer_instrucciones_desde_archivo(nuevo_archivo, pid, tamanio);
 
         // 4 - Mapea y asigna frames a las páginas del proceso
-        int paginas = tamanio / tam_pagina();
+        int paginas = (tamanio + tam_pagina() - 1) / tam_pagina();
+
         for (int i = 0; i < paginas; i++)
         {
             int frame = reservar_frame_libre();
             mapear_pagina(raiz, i, frame, 1);
         }
+
+        log_info(memoria_logger, "PID %d: Se mapearon %d páginas", pid, paginas);
+
+        imprimir_tabla_paginas(raiz, 1, 1, pid);
 
         // 5 - Creo y cargo las métricas del proceso
         t_metricas *metricas = inicializar_metricas();
@@ -123,7 +182,7 @@ void handle_suspender_proceso(int socket)
     escribir_proceso_en_swap(pid);
 
     // Loguear métrica
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SUSPENDER PROCESO");
+    //log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SUSPENDER PROCESO");
     actualizar_metrica(pid, bajadasSWAP, 1);
 
     t_buffer *buffer_rta = crear_buffer();
@@ -142,7 +201,7 @@ void handle_reanudar_proceso(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
-    if (pid <= 0) {
+    if (pid < 0) {
         log_error(memoria_logger, "PID inválido recibido para reanudar proceso: %d", pid);
         t_buffer *buffer_rta = crear_buffer();
         cargar_int_al_buffer(buffer_rta, 0);
@@ -154,7 +213,7 @@ void handle_reanudar_proceso(int socket)
     int result = restaurar_proceso_desde_swap(pid);
 
      // Loguear métrica
-    log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
+    //log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
     actualizar_metrica(pid, subidasMP, 1);
 
     t_buffer *buffer_rta = crear_buffer();

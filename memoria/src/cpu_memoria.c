@@ -158,6 +158,21 @@ void handle_acceso_tabla_paginas(int socket){
     eliminar_buffer(buffer_recibido);
 
     // Log del PID y camino recibido (en una sola línea)
+    char camino_str[128] = {0};
+    strcat(camino_str, "[");
+
+    for (int i = 0; i < cantidad_niveles(); i++) {
+        char num[12];
+        snprintf(num, sizeof(num), "%d", camino_tabla_paginas[i]);
+        strcat(camino_str, num);
+        if (i != cantidad_niveles() - 1) {
+            strcat(camino_str, ", ");
+        }
+    }
+    strcat(camino_str, "]");
+
+    log_debug(memoria_logger, "[ACCESO TABLA] PID: %d, Camino recibido: %s", pid, camino_str);
+
     int nroMarco = obtener_numero_marco(pid, camino_tabla_paginas);
 
     // Log del resultado

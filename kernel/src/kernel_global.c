@@ -41,7 +41,7 @@ t_dictionary * cpus_ocupadas = NULL;
 t_dictionary* cpus = NULL;
 
 // WIP me parece que esto no va, porque el pid nos lo pasa CPU. pendiente revisar
-int proximo_pid = 0;
+int proximo_pid = -1;
 
 // Diccionario de IOS
 t_dictionary * ios = NULL;

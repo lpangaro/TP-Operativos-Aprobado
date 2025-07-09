@@ -13,6 +13,7 @@ int MAX_PROCESOS = 0;
 t_dictionary *PROCESO_TABLAS = NULL;
 
 pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_reservar_memoria = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
 
 
@@ -129,9 +130,6 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
 
     log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
 
-    // Registro memoria en uso
-    registrar_uso_memoria(sizeof(TABLA_PAGINAS) + entradas_por_tabla() * sizeof(ENTRADA_TP));
-
     bool es_hoja = (nivel == cantidad_niveles());
 
     for (uint32_t i = 0; i < entradas_por_tabla(); i++) {
@@ -174,6 +172,8 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
         e->presente = true;
         e->es_hoja  = true;
         e->link.nroFrame = nro_frame;
+
+        log_debug(memoria_logger, "Mapeando página %d → frame %d (nivel %d)", nro_pag, nro_frame, nivel_actual);
         return;
     }
 
@@ -184,6 +184,7 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
         e->es_hoja  = false;
         e->link.sgteTP = crear_tabla_paginas(nivel_actual + 1);
     }
+
 
     /* Bajar un nivel */
     mapear_pagina(e->link.sgteTP, nro_pag, nro_frame, nivel_actual + 1);
@@ -291,9 +292,9 @@ int reservar_frame_libre(void)
 
     for (int f = 0; f < CANTIDAD_MARCOS; ++f) {
 
+        pthread_mutex_lock(&mutex_bitmap);
         if (frame_libre(f)) {
             
-            pthread_mutex_lock(&mutex_bitmap);
             ocupar_frame(f);
             pthread_mutex_unlock(&mutex_bitmap);
         
@@ -302,10 +303,13 @@ int reservar_frame_libre(void)
             pthread_mutex_unlock(&mutex_memoria);
             
             return f;
+
+        } else {
+            pthread_mutex_unlock(&mutex_bitmap);
         }
     }
 
-    return -1;   // memoria llena
+    return -1;
 }
 
 // Retorna true si el bit está en 1 (ocupado), false si está en 0 (libre)

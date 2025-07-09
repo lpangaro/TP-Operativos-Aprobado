@@ -31,6 +31,7 @@ extern int socket_server;
 
 // MUTEX
 extern pthread_mutex_t mutex_memoria;
+extern pthread_mutex_t mutex_reservar_memoria;
 extern pthread_mutex_t mutex_bitmap;
 
 

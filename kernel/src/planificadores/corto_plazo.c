@@ -98,6 +98,10 @@ void planificador_corto_plazo(){
         cargar_int_al_buffer(buffer, pcb->PC);
 
         t_paquete* paquete = crear_paquete(K_CPU_EXEC_PROCESO, buffer);
+
+        log_debug(kernel_logger, "CPU libre encontrada: %p - socket_dispatch = %d", 
+          cpu_libre_temp, cpu_libre_temp->socket_dispatch);
+
         enviar_paquete(paquete, cpu_libre_temp->socket_dispatch);
 
         return;
