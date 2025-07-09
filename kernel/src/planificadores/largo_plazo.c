@@ -105,7 +105,7 @@ void planificador_largo_plazo(){
         t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
-        log_error(kernel_logger, "Error al crear el proceso: %s", mensaje_error);
+        log_warning(kernel_logger, "No se puede crear el proceso: %s", mensaje_error);
         
         // Si hay error, devolver el proceso a NEW
         pthread_mutex_lock(&mutex_cola_new);

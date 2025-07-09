@@ -12,6 +12,9 @@ int PAGINAS_TOTALES_PROCESO = 1;
 int MAX_PROCESOS = 0;
 t_dictionary *PROCESO_TABLAS = NULL;
 
+pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
+
 
 /** Reserva bytes para la memoria de usuario.
  * El tamaño está explícito en configuración: TAM_MEMORIA.
@@ -71,25 +74,37 @@ void inicializar_PROCESO_TABLAS()
 
 /** Bytes de la memoria de usuario en uso */
 int memoria_usada(void){
-    return MEMORIA_USUARIO_EN_USO;
+    pthread_mutex_lock(&mutex_memoria);
+    int memoria_usada = MEMORIA_USUARIO_EN_USO;
+    pthread_mutex_unlock(&mutex_memoria);
+
+    return memoria_usada;
 }
 
 
 /** Bytes de la memoria de usuario disponibles */
 int memoria_disponible(void){
-    return (tam_memoria() - MEMORIA_USUARIO_EN_USO);
+    pthread_mutex_lock(&mutex_memoria);
+    int memoria_disponible = (tam_memoria() - MEMORIA_USUARIO_EN_USO);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    return memoria_disponible;
 }
 
 
 void registrar_uso_memoria(int memoria_usada){
+    pthread_mutex_lock(&mutex_memoria);
     MEMORIA_USUARIO_EN_USO += memoria_usada;
+    pthread_mutex_unlock(&mutex_memoria);
 
     log_debug(memoria_logger, "Se reservaron %d bytes de memoria, quedan %d bytes disponibles", memoria_usada, memoria_disponible());
 }
 
 
 void registrar_disponibilidad_memoria(int memoria_liberada){
+    pthread_mutex_lock(&mutex_memoria);
     MEMORIA_USUARIO_EN_USO -= memoria_liberada;
+    pthread_mutex_unlock(&mutex_memoria);
 
     log_debug(memoria_logger, "Se liberaron %d bytes de memoria, quedan %d bytes disponibles", memoria_liberada, memoria_disponible());
 }
@@ -273,19 +288,34 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
 /* Devuelve un índice de frame libre o -1 si no hay espacio */
 int reservar_frame_libre(void)
 {
+
     for (int f = 0; f < CANTIDAD_MARCOS; ++f) {
+
         if (frame_libre(f)) {
+            
+            pthread_mutex_lock(&mutex_bitmap);
             ocupar_frame(f);
+            pthread_mutex_unlock(&mutex_bitmap);
+        
+            pthread_mutex_lock(&mutex_memoria);
             MEMORIA_USUARIO_EN_USO += tam_pagina();
+            pthread_mutex_unlock(&mutex_memoria);
+            
             return f;
         }
     }
+
     return -1;   // memoria llena
 }
 
+// Retorna true si el bit está en 1 (ocupado), false si está en 0 (libre)
 bool esta_ocupado(int frame) {
-    // Retorna true si el bit está en 1 (ocupado), false si está en 0 (libre)
-    return (BITMAP_MARCOS[frame / 8] & (1u << (frame % 8))) != 0;
+
+    pthread_mutex_lock(&mutex_bitmap);
+    bool esta_ocupado = (BITMAP_MARCOS[frame / 8] & (1u << (frame % 8))) != 0;
+    pthread_mutex_unlock(&mutex_bitmap);
+
+    return esta_ocupado;
 }
 
 

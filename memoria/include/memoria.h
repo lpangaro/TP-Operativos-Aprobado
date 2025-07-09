@@ -29,6 +29,11 @@ extern t_dictionary* METRICAS;
 /* File Descriptors */
 extern int socket_server;
 
+// MUTEX
+extern pthread_mutex_t mutex_memoria;
+extern pthread_mutex_t mutex_bitmap;
+
+
 /* FUNCIONES */
 
 void inicializar_config(); 

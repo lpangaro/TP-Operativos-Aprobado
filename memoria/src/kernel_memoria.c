@@ -41,7 +41,7 @@ void handle_init_proceso(int socket)
     t_buffer *buffer_in = recibir_buffer(socket);
 
     char *nombre_archivo = extraer_string_del_buffer(buffer_in);
-    printf("\nNOMBRE DEL ARCHIVO: %s\n", nombre_archivo);
+    //printf("\nNOMBRE DEL ARCHIVO: %s\n", nombre_archivo);
     int tamanio = extraer_int_del_buffer(buffer_in);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
