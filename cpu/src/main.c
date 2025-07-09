@@ -42,7 +42,9 @@ int main(int argc, char* argv[]) {
     if(cache_habilitada()) {
         inicializar_cache();
     }
-	iniciar_TLB();
+    if(tlb_habilitada()) {
+        iniciar_TLB();
+    }
     conexiones(cpu_id, logger);
     cerrar_cpu(logger);
     log_debug(cpu_logger, "Recursos liberados y CPU cerrada.\n");

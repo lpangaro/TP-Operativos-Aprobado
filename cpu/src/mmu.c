@@ -294,6 +294,7 @@ void inicializar_cache() {
     }
 }
 
+
 /**
 * @fn     bool cache_habilitada(void)
 * @brief  Indica si la caché está habilitada y tiene entradas disponibles. Devuelve true si la caché está habilitada, false en caso contrario.
@@ -302,6 +303,11 @@ void inicializar_cache() {
 */
 bool cache_habilitada() {
     return (entradas_cache() > 0);
+}
+
+
+bool tlb_habilitada() {
+    return(entradas_tlb() > 0);
 }
 
 /**

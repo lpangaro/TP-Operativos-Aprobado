@@ -40,6 +40,7 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger);
 
 void inicializar_cache(void);
 bool cache_habilitada(void);
+bool tlb_habilitada(void);
 
 void calcular_indices_tablas(int nro_pagina, int vec[]);
 t_entrada_cache* crear_entrada_cache(int marco, int nro_pagina, t_log* logger);
