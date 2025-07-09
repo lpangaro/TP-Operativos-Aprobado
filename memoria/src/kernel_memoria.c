@@ -35,7 +35,7 @@ int manejar_operacion_kernel(op_code_t operacion, int socket)
 
 // ------------------------------------------------ HANDLE INIT PROCESO ------------------------------------------------
 
-void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int nivel_actual, int indent, int pid) {
+void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int indent, int pid) {
     if (!tabla) return;
 
     int cant_entradas = entradas_por_tabla();
@@ -43,7 +43,7 @@ void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int nivel_actual, int indent, 
     for (int i = 0; i < cant_entradas; i++) {
         ENTRADA_TP *entrada = &tabla->entradas[i];
 
-        char linea[256];  // Línea del log
+        char linea[256];           // Línea del log
         char indentacion[64] = {0};  // Para espacios
 
         // Armar la indentación
@@ -53,13 +53,13 @@ void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int nivel_actual, int indent, 
 
         if (entrada->es_hoja) {
             snprintf(linea, sizeof(linea), "%sPID %d | Nivel %d - Entrada %d | Hoja | Página: %d | Presente: %s | Frame: %d",
-                     indentacion, pid, nivel_actual, i,
+                     indentacion, pid, tabla->nivel, i,
                      entrada->nroPag,
                      entrada->presente ? "sí" : "no",
                      entrada->link.nroFrame);
         } else {
             snprintf(linea, sizeof(linea), "%sPID %d | Nivel %d - Entrada %d | Intermedia | Presente: %s",
-                     indentacion, pid, nivel_actual, i,
+                     indentacion, pid, tabla->nivel, i,
                      entrada->presente ? "sí" : "no");
         }
 
@@ -67,10 +67,11 @@ void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int nivel_actual, int indent, 
 
         // Recursión si es tabla intermedia presente
         if (!entrada->es_hoja && entrada->presente && entrada->link.sgteTP != NULL) {
-            imprimir_tabla_paginas(entrada->link.sgteTP, nivel_actual + 1, indent + 1, pid);
+            imprimir_tabla_paginas(entrada->link.sgteTP, indent + 1, pid);
         }
     }
 }
+
 
 
 
@@ -144,9 +145,9 @@ void handle_init_proceso(int socket)
             mapear_pagina(raiz, i, frame, 1);
         }
 
-        log_info(memoria_logger, "PID %d: Se mapearon %d páginas", pid, paginas);
+        log_debug(memoria_logger, "PID %d: Se mapearon %d páginas", pid, paginas);
 
-        imprimir_tabla_paginas(raiz, 1, 1, pid);
+        imprimir_tabla_paginas(raiz, 1, pid);
 
         // 5 - Creo y cargo las métricas del proceso
         t_metricas *metricas = inicializar_metricas();
@@ -157,16 +158,12 @@ void handle_init_proceso(int socket)
         free(path);
     }
 
-    log_debug(memoria_logger, "Respuesta a Kernel: %s", rta_txt);
-
     // Envío respuesta a Kernel
     t_buffer *buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, (char *)rta_txt);
 
     t_paquete *paquete = crear_paquete(rta_code, buffer_out);
     enviar_paquete(paquete, socket);
-
-    log_debug(memoria_logger, "Respuesta enviada a Kernel");
     
     free(nombre_archivo);
 }
@@ -179,15 +176,18 @@ void handle_suspender_proceso(int socket)
     t_buffer *buffer_in = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
+
+    // WIP mensaje de pid inválido
+    if(pid < 0){
+    }
+
     escribir_proceso_en_swap(pid);
 
     // Loguear métrica
-    //log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE SUSPENDER PROCESO");
     actualizar_metrica(pid, bajadasSWAP, 1);
 
     t_buffer *buffer_rta = crear_buffer();
     cargar_int_al_buffer(buffer_rta, 0);
-    
     t_paquete *paquete = crear_paquete(M_K_PROCESO_SUSPENDIDO, buffer_rta);
     enviar_paquete(paquete, socket);
 }
@@ -202,26 +202,32 @@ void handle_reanudar_proceso(int socket)
     eliminar_buffer(buffer_in);
 
     if (pid < 0) {
-        log_error(memoria_logger, "PID inválido recibido para reanudar proceso: %d", pid);
+        log_error(memoria_logger, "## handle_reanudar_proceso - PID <%d> inválido", pid);
         t_buffer *buffer_rta = crear_buffer();
         cargar_int_al_buffer(buffer_rta, 0);
-        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
+        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta); // WIP CAMBIAR
         enviar_paquete(paquete, socket);
         return;
     }
 
-    int result = restaurar_proceso_desde_swap(pid);
+    int success = restaurar_proceso_desde_swap(pid);
 
-     // Loguear métrica
-    //log_debug(memoria_logger, "Entra a actualizar metricas desde HANDLE REANUDAR PROCESO");
-    actualizar_metrica(pid, subidasMP, 1);
+    if(success){
+        // Loguear métrica
+        actualizar_metrica(pid, subidasMP, 1);
 
-    t_buffer *buffer_rta = crear_buffer();
-    cargar_int_al_buffer(buffer_rta, result);
+        t_buffer *buffer_rta = crear_buffer();
+        cargar_int_al_buffer(buffer_rta, success);
+        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
+        enviar_paquete(paquete, socket);
 
-    t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
-    enviar_paquete(paquete, socket);
-
+    } else {
+        // No se reanudó el proceso
+        t_buffer *buffer_rta = crear_buffer();
+        cargar_int_al_buffer(buffer_rta, success);
+        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta); // WIP CAMBIAR
+        enviar_paquete(paquete, socket);
+    }
 }
 
 // ------------------------------------------------ HANDLE MEMORY DUMP ------------------------------------------------

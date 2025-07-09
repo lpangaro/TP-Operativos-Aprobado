@@ -18,10 +18,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
              case HANDSHAKE: // Recibo nombre interfaz 
                 t_buffer* b_handshake_recv = recibir_buffer(socket_cpu_dispatch);
 
-                log_debug(kernel_logger, "extraer hand_recibido (int) de buffer de HANDSHAKE");
                 int hand_recibido = extraer_int_del_buffer(b_handshake_recv);
 
-                log_debug(kernel_logger, "extraer cpu_id (string) de buffer de HANDSHAKE");
                 char* cpu_id = extraer_string_del_buffer(b_handshake_recv);
                 
                 t_buffer* b_handshake_respuesta = crear_buffer();
@@ -68,14 +66,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             case CPU_K_INIT_PROC: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
                 
-                log_debug(kernel_logger, "extraer pid (int) de buffer de CPU_K_INIT_PROC");
-
                 int pid = extraer_int_del_buffer(buffer);
-
-                log_debug(kernel_logger, "extraer archivo (string) de buffer de CPU_K_INIT_PROC");
                 char* archivo = extraer_string_del_buffer(buffer);
-
-                log_debug(kernel_logger, "extraer tamanio (int) de buffer de CPU_K_INIT_PROC");
                 char* tamanio_str = extraer_string_del_buffer(buffer);
                 int tamanio = atoi(tamanio_str);
 
@@ -89,18 +81,10 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
             case CPU_K_SOLICITAR_IO: {
                 t_buffer* buffer = recibir_buffer(socket_cpu_dispatch);
-                
-                log_debug(kernel_logger, "extraer pid (int) de buffer de CPU_K_SOLICITAR_IO");
                 int pid = extraer_int_del_buffer(buffer);
-                
-                log_debug(kernel_logger, "extraer dispositivo (string) de buffer de CPU_K_SOLICITAR_IO");
                 char* dispositivo = extraer_string_del_buffer(buffer);
-
-                log_debug(kernel_logger, "extraer tiempo (string) de buffer de CPU_K_SOLICITAR_IO");
                 char* tiempo_str = extraer_string_del_buffer(buffer);
                 int tiempo = atoi(tiempo_str);
-                
-                log_debug(kernel_logger, "extraer pc (int) de buffer de CPU_K_SOLICITAR_IO");
                 int pc = extraer_int_del_buffer(buffer);
 
                 syscall_io(dispositivo, tiempo, pid, pc);

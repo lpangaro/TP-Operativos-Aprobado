@@ -1,77 +1,5 @@
 #include "../include/memoria.h"
 
-// --------------------------------------- INICIALIZACION ---------------------------------------
-
-// INICIALIZACION DE VARIABLES GLOBALES
-
-void *MEMORIA_USUARIO = NULL;
-int MEMORIA_USUARIO_EN_USO = 0;
-uint8_t *BITMAP_MARCOS = NULL;
-int CANTIDAD_MARCOS = 0;
-int PAGINAS_TOTALES_PROCESO = 1;
-int MAX_PROCESOS = 0;
-t_dictionary *PROCESO_TABLAS = NULL;
-
-pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_reservar_memoria = PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
-
-
-/** Reserva bytes para la memoria de usuario.
- * El tamaño está explícito en configuración: TAM_MEMORIA.
- * */
-void inicializar_MEMORIA_USUARIO(){
-
-    MEMORIA_USUARIO = calloc(1, tam_memoria());
-    if (!MEMORIA_USUARIO) {
-        perror("calloc USER_MEM");
-        exit(EXIT_FAILURE);
-    }
-    
-    log_debug(memoria_logger, "%d bytes reservados para MEMORIA_USUARIO", tam_memoria());
-}
-
-
-
-/** Reserva bytes para el bitmap de marcos.
- * El tamaño se calcula por configuración: TAM_MEMORIA / TAM_PAGINA.
-*/
-void inicializar_BITMAP_MARCOS() {
-    CANTIDAD_MARCOS = tam_memoria() / tam_pagina(); // Por ejemplo: 4096 / 64 = 64 marcos
-
-    // Cada bit representa un marco. Cantidad de bytes necesarios:
-    int bytes_bitmap = (CANTIDAD_MARCOS + 7) / 8; // Redondeo hacia arriba
-    BITMAP_MARCOS = calloc(bytes_bitmap, sizeof(uint8_t)); // Inicializa en 0 (todos libres)
-
-    if (!BITMAP_MARCOS) {
-        log_error(memoria_logger, "No se pudo reservar memoria para el bitmap.");
-        exit(EXIT_FAILURE);
-    }
-
-    log_debug(memoria_logger, "%d / %d = %d bytes reservados para el bitmap de marcos", tam_memoria(), tam_pagina(), bytes_bitmap);
-}
-
-
-/**inicializar_PROCESO_TABLAS
- * Utiliza la librería dictionary para llevar registro de los procesos y su tabla de página raíz.
- * key->value ==> pid->tabla_raiz 
-*/
-void inicializar_PROCESO_TABLAS()
-{
-    PROCESO_TABLAS = dictionary_create();
-
-    if (!PROCESO_TABLAS) {
-        log_error(memoria_logger, "dictionary_create");
-        exit(EXIT_FAILURE);
-    }
-
-    log_debug(memoria_logger, "Diccionario PROCESO_TABLAS creado");
-}
-
-
-// --------------------------------------- FUNCIONES DE MEMORIA ---------------------------------------
-
-
 
 /** Bytes de la memoria de usuario en uso */
 int memoria_usada(void){
@@ -128,11 +56,12 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
         exit(EXIT_FAILURE);
     }
 
-    log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
+    //log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
 
     bool es_hoja = (nivel == cantidad_niveles());
 
     for (uint32_t i = 0; i < entradas_por_tabla(); i++) {
+        tp->nivel = nivel;
         tp->entradas[i].nroPag = -1;
         tp->entradas[i].presente = false;
         tp->entradas[i].es_hoja = es_hoja;
@@ -173,7 +102,7 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
         e->es_hoja  = true;
         e->link.nroFrame = nro_frame;
 
-        log_debug(memoria_logger, "Mapeando página %d → frame %d (nivel %d)", nro_pag, nro_frame, nivel_actual);
+        //log_debug(memoria_logger, "Mapeando página %d → frame %d (nivel %d)", nro_pag, nro_frame, nivel_actual);
         return;
     }
 

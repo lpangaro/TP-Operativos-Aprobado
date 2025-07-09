@@ -1,10 +1,85 @@
 #include "../include/memoria.h"
 
+
+// --------------------------------------- VARIABLES GLOBALES ---------------------------------------
+
 t_log* memoria_logger = NULL;
 t_config* memoria_config = NULL;
 int socket_server = -1;
 t_dictionary* procesos = NULL; // Diccionario de instrucciones por PID
 t_dictionary* METRICAS = NULL; // Diccionario de métricas por proceso
+
+void *MEMORIA_USUARIO = NULL;
+int MEMORIA_USUARIO_EN_USO = 0;
+uint8_t *BITMAP_MARCOS = NULL;
+int CANTIDAD_MARCOS = 0;
+int PAGINAS_TOTALES_PROCESO = 1;
+int MAX_PROCESOS = 0;
+t_dictionary *PROCESO_TABLAS = NULL;
+
+pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_reservar_memoria = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_metricas = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_swap = PTHREAD_MUTEX_INITIALIZER;
+
+
+// --------------------------------------- INICIALIZACION ---------------------------------------
+
+/** Reserva bytes para la memoria de usuario.
+ * El tamaño está explícito en configuración: TAM_MEMORIA.
+ * */
+void inicializar_MEMORIA_USUARIO(){
+
+    MEMORIA_USUARIO = calloc(1, tam_memoria());
+    if (!MEMORIA_USUARIO) {
+        perror("calloc USER_MEM");
+        exit(EXIT_FAILURE);
+    }
+    
+    //log_debug(memoria_logger, "%d bytes reservados para MEMORIA_USUARIO", tam_memoria());
+}
+
+
+
+/** Reserva bytes para el bitmap de marcos.
+ * El tamaño se calcula por configuración: TAM_MEMORIA / TAM_PAGINA.
+*/
+void inicializar_BITMAP_MARCOS() {
+    CANTIDAD_MARCOS = tam_memoria() / tam_pagina(); // Por ejemplo: 4096 / 64 = 64 marcos
+
+    // Cada bit representa un marco. Cantidad de bytes necesarios:
+    int bytes_bitmap = (CANTIDAD_MARCOS + 7) / 8; // Redondeo hacia arriba
+    BITMAP_MARCOS = calloc(bytes_bitmap, sizeof(uint8_t)); // Inicializa en 0 (todos libres)
+
+    if (!BITMAP_MARCOS) {
+        log_error(memoria_logger, "No se pudo reservar memoria para el bitmap.");
+        exit(EXIT_FAILURE);
+    }
+
+    //log_debug(memoria_logger, "%d / %d = %d bytes reservados para el bitmap de marcos", tam_memoria(), tam_pagina(), bytes_bitmap);
+}
+
+
+/**inicializar_PROCESO_TABLAS
+ * Utiliza la librería dictionary para llevar registro de los procesos y su tabla de página raíz.
+ * key->value ==> pid->tabla_raiz 
+*/
+void inicializar_PROCESO_TABLAS()
+{
+    PROCESO_TABLAS = dictionary_create();
+
+    if (!PROCESO_TABLAS) {
+        log_error(memoria_logger, "dictionary_create");
+        exit(EXIT_FAILURE);
+    }
+
+    //log_debug(memoria_logger, "Diccionario PROCESO_TABLAS creado");
+}
+
+
+// --------------------------------------- HANDLE CONNECTIONS ---------------------------------------
+
 
 void* handle_connection(void* arg) {
     int client_socket = *((int*)arg);
@@ -39,7 +114,7 @@ void* handle_connection(void* arg) {
             manejar_operacion_cpu(operacion, client_socket);
         }
 
-    } else if (operacion = -1) {
+    } else if (operacion == -1) {
         log_warning(memoria_logger, "CPU desconectada");
 
     } else {    
@@ -61,7 +136,7 @@ void aplicar_retardo_memoria(int operacion){
 
     usleep(retardo);
 
-    float retardo_segundos = (float) retardo_memoria() / 1000;
+    //float retardo_segundos = (float) retardo_memoria() / 1000;
     //log_debug(memoria_logger, "Se aplicó retardo de memoria de %d milisegundos, o %f segundos", retardo_memoria(), retardo_segundos);
 }
 
@@ -103,9 +178,11 @@ void actualizar_metrica(int pid, int metrica, int valor){
     
     if(!metricas){
         log_error(memoria_logger, "No se encontró el dictionary de métricas para el proceso %d", pid);
-        return; // ← AGREGAR RETURN PARA SALIR DE LA FUNCIÓN
+        return;
     }
     
+    pthread_mutex_lock(&mutex_metricas);
+
     switch(metrica){
         case accesoTP:
             metricas->accesosTP += valor;
@@ -135,4 +212,6 @@ void actualizar_metrica(int pid, int metrica, int valor){
             log_warning(memoria_logger, "Métrica desconocida: %d para proceso %d", metrica, pid);
             break;
     }
+
+    pthread_mutex_unlock(&mutex_metricas);
 }

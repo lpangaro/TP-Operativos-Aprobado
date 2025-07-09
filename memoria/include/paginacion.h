@@ -5,6 +5,7 @@
 typedef struct ENTRADA_TP ENTRADA_TP;
 
 typedef struct {
+    int nivel;
     ENTRADA_TP *entradas; // Array dinámico de entradas
 } TABLA_PAGINAS;
 
@@ -17,8 +18,6 @@ struct ENTRADA_TP {
         TABLA_PAGINAS *sgteTP;     // Si no es hoja
     } link;
 };
-
-
 
 
 // --------------------------------------- VARIABLES GLOBALES ---------------------------------------

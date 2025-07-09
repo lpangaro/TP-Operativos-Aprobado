@@ -37,7 +37,8 @@ void escribir_proceso_en_swap(int pid) {
         return;
     }
 
-    // FALTA: ABRIR SEMAFORO
+    pthread_mutex_lock(&mutex_swap);
+    
     // Abrimos el archivo en modo append binario
     const char* path = path_swapfile();
     FILE* swapfile = fopen(path, "ab");
@@ -59,13 +60,15 @@ void escribir_proceso_en_swap(int pid) {
     snprintf(fin, sizeof(fin), "FIN_%d\n", pid);
     fwrite(fin, sizeof(char), strlen(fin), swapfile);
 
-    fclose(swapfile);
-    // FALTA: CERRAR SEMAFORO
+    fseek(swapfile, 0, SEEK_END);
+    long tam = ftell(swapfile);
+    log_debug(memoria_logger, "SWAP: Tamaño del archivo después de escribir PID %d: %ld bytes", pid, tam);
 
-    //printf("\nEscribí en SWAP\n");
+    fclose(swapfile);
+    pthread_mutex_unlock(&mutex_swap);
 }
 
-
+/* 
 void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
     if (!tabla) return;
 
@@ -86,6 +89,47 @@ void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
 
         } else if (entrada->link.sgteTP != NULL) {
             // Si no es hoja, seguir recursivamente
+            escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
+        }
+    }
+} */
+
+
+void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
+    if (!tabla) return;
+
+    int entradas = entradas_por_tabla();
+    for (int i = 0; i < entradas; i++) {
+        ENTRADA_TP* entrada = &tabla->entradas[i];
+
+        if (!entrada->presente)
+            continue;
+
+        // Si es hoja (último nivel)
+        if (tabla->nivel == cantidad_niveles() - 1) {
+
+            // Validar frame
+            int frame = entrada->link.nroFrame;
+            if (frame < 0 || frame >= CANTIDAD_MARCOS) {
+                log_warning(memoria_logger,
+                            "SWAP: Entrada %d en nivel %d tiene frame inválido (%d), se saltea.",
+                            i, tabla->nivel, frame);
+                continue;
+            }
+
+            void* contenido = obtener_contenido_de_frame(frame);
+            if (!contenido) {
+                log_warning(memoria_logger,
+                            "SWAP: No se pudo obtener contenido del frame %d (entrada %d, nivel %d)",
+                            frame, i, tabla->nivel);
+                continue;
+            }
+
+            fwrite(contenido, 1, tam_pagina(), swapfile);
+            log_debug(memoria_logger, "SWAP: Escribiendo frame %d (nivel %d)", frame, tabla->nivel);
+            free(contenido);
+
+        } else if (entrada->link.sgteTP != NULL) {
             escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
         }
     }
@@ -122,6 +166,10 @@ void* obtener_contenido_de_frame(int frame) {
 
 
 bool restaurar_proceso_desde_swap(int pid) {
+
+    pthread_mutex_lock(&mutex_swap);
+
+    // Validar que existe el archivo de SWAP
     const char* path = path_swapfile();
     FILE* archivo = fopen(path, "r+b");
     if (!archivo) {
@@ -146,7 +194,7 @@ bool restaurar_proceso_desde_swap(int pid) {
     char* fin = memmem(contenido_total, tam_archivo, fin_tag, strlen(fin_tag));
 
     if (!inicio || !fin) {
-        log_warning(memoria_logger, "No se encontraron datos en swap para el proceso PID %d", pid);
+        log_warning(memoria_logger, "No se encontraron datos en SWAP para el proceso PID %d", pid);
         free(contenido_total);
         fclose(archivo);
         return false;
@@ -154,18 +202,25 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     inicio += strlen(inicio_tag);
     size_t tam_bloque = fin - inicio;
-    int tam_pagina_bytes = tam_pagina();
-    int cantidad_paginas = tam_bloque / tam_pagina_bytes;
+    int cantidad_paginas = tam_bloque / tam_pagina();
+
+    log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d",
+        pid, (int)tam_bloque, cantidad_paginas);
+    
 
     // Verificar marcos libres suficientes
-    // FALTA: ABRIR SEMAFORO
+    pthread_mutex_lock(&mutex_bitmap);
     int marcos_libres = contar_marcos_libres();
 
     if (marcos_libres < cantidad_paginas) {
-        log_warning(memoria_logger, "No hay marcos suficientes para restaurar PID %d", pid);
-        free(contenido_total);
+        log_debug(memoria_logger, "No hay marcos suficientes para restaurar PID %d. Marcos libres %d/%d, marcos necesitados %d",
+            pid, marcos_libres, CANTIDAD_MARCOS, cantidad_paginas);
+
+        pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
-        // FALTA: CERRAR SEMAFORO
+        pthread_mutex_unlock(&mutex_swap);
+        free(contenido_total);
+
         return false;
     }
 
@@ -180,8 +235,8 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     // Restaurar contenido página por página
     for (int i = 0; i < cantidad_paginas; i++) {
-        void* datos_pagina = malloc(tam_pagina_bytes);
-        memcpy(datos_pagina, inicio + (i * tam_pagina_bytes), tam_pagina_bytes);
+        void* datos_pagina = malloc(tam_pagina());
+        memcpy(datos_pagina, inicio + (i * tam_pagina()), tam_pagina());
 
         int frame = reservar_frame_libre();
         if (frame == -1) {
@@ -210,7 +265,7 @@ bool restaurar_proceso_desde_swap(int pid) {
         free(camino_tablas);
     }
 
-    // FALTA: CERRAR SEMAFORO
+    pthread_mutex_unlock(&mutex_bitmap);
 
     // Eliminar bloque del swapfile
     char* inicio_bloque = inicio - strlen(inicio_tag); // Volver al inicio del tag
@@ -233,8 +288,10 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     free(contenido_total);
     if (archivo) fclose(archivo);
+    
+    pthread_mutex_unlock(&mutex_swap);
 
-    log_debug(memoria_logger, "Proceso PID %d restaurado correctamente desde swap", pid);
+    log_debug(memoria_logger, "PID %d restaurado desde SWAP", pid);
     return true;
 }
 
