@@ -34,6 +34,25 @@ void iniciar_TLB(void){
     }
 }
 
+
+void imprimir_tlb(int numero_pagina, int marco, int pid, time_t creado, time_t usado){
+    t_entrada_TLB* registro_tlb;
+
+    printf("\x1b[36m\n%-10s | %-10s | %-10s | %-10s | %-10s\n", "PAG", "FRAME", "PID", "CREADO", "USADO");
+    printf("\x1b[36m---------------------------------------------------------------\n");
+
+    for(int i = 0; i < list_size(lista_tlb); i++){
+        registro_tlb = list_get(lista_tlb, i);
+        
+        if(registro_tlb->numero_pagina == numero_pagina && registro_tlb->pid == pid){
+            printf("\x1b[35m%-10d | %-10d | %-10d | %-10ld | %-10ld\n\033[0m", registro_tlb->numero_pagina, registro_tlb->marco, registro_tlb->pid, registro_tlb->time_creado, registro_tlb->time_usado);
+        }
+        else
+            { printf("\x1b[36m%-10d | %-10d | %-10d | %-10ld | %-10ld\n\033[0m", registro_tlb->numero_pagina, registro_tlb->marco, registro_tlb->pid, registro_tlb->time_creado, registro_tlb->time_usado);
+        }
+    }
+    return; 
+}
 /**
 * @fn     t_entrada_TLB* buscar_en_TLB(int numero_pagina)
 * @brief  Busca una entrada en la TLB que corresponda al número de página solicitado. Recorre la lista de entradas y retorna un puntero a la entrada si la encuentra, o NULL si no existe.
@@ -42,10 +61,13 @@ void iniciar_TLB(void){
 */
 t_entrada_TLB* buscar_en_TLB(int numero_pagina){
     t_entrada_TLB* registro_tlb;
+
     for(int i = 0; i < list_size(lista_tlb); i++){
         registro_tlb = list_get(lista_tlb, i);
-        if(registro_tlb->numero_pagina == numero_pagina && registro_tlb->pid == pid)
+        
+        if(registro_tlb->numero_pagina == numero_pagina && registro_tlb->pid == pid){
             return registro_tlb;
+        }
     }
     return NULL; // No se encontro la pagina en la t_entrada_TLB
 }
@@ -87,31 +109,37 @@ int traducir_dir_logica(int direccion_logica, t_log* logger) {
 int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
     int marco;
     if(tlb_habilitada()){
-    t_entrada_TLB* entrada_tlb_aux = buscar_en_TLB(nro_pagina);
-    
-    if(entrada_tlb_aux != NULL){ //Existe la pagina en t_entrada_TLB
-
-        log_tlb_hit(cpu_logger, pid, nro_pagina);
-
-        entrada_tlb_aux->time_usado = time(NULL);
-        
-        marco = entrada_tlb_aux->marco;
+        t_entrada_TLB* entrada_tlb_aux = buscar_en_TLB(nro_pagina);
+            
+        sleep(1);
+        if(entrada_tlb_aux != NULL){ //Existe la pagina en t_entrada_TLB
+            
+            log_tlb_hit(cpu_logger, pid, nro_pagina);
+            imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
+            
+            entrada_tlb_aux->time_usado = time(NULL); //intenta "Resetear" el tiempo para que sea un valor mas chico
+            
+            marco = entrada_tlb_aux->marco;
+        }
+        else { //No esta en la t_entrada_TLB
+            
+            log_tlb_miss(cpu_logger, pid, nro_pagina);
+            //log_debug(cpu_logger, "No se usa TLB. Se obtuvo el marco %d desde memoria", marco);
+            entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
+            marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
+            
+            entrada_tlb_aux->marco = marco;
+            entrada_tlb_aux->numero_pagina = nro_pagina;
+            entrada_tlb_aux->time_creado = time(NULL); //Establece el tiempo de creado y usado en 0 y empiezan a correr 
+            entrada_tlb_aux->time_usado = time(NULL);
+            actualizar_TLB(entrada_tlb_aux);    
+            imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
+        }
     }
-    else { //No esta en la t_entrada_TLB
-
-        log_tlb_miss(cpu_logger, pid, nro_pagina);
-        //log_debug(cpu_logger, "No se usa TLB. Se obtuvo el marco %d desde memoria", marco);
-        entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
+    else {
         marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
-        
-        entrada_tlb_aux->marco = marco;
-        entrada_tlb_aux->numero_pagina = nro_pagina;
-        entrada_tlb_aux->time_creado = time(NULL);
-        entrada_tlb_aux->time_usado =time(NULL);
-        actualizar_TLB(entrada_tlb_aux);    
-    }}
-    else{
-    marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);}
+    }
+
     log_obtener_marco(cpu_logger, pid, nro_pagina, marco);
     return marco;
 }
