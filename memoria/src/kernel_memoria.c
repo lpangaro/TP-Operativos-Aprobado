@@ -35,6 +35,7 @@ int manejar_operacion_kernel(op_code_t operacion, int socket)
 
 // ------------------------------------------------ HANDLE INIT PROCESO ------------------------------------------------
 
+
 void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int indent, int pid) {
     if (!tabla) return;
 
@@ -43,29 +44,31 @@ void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int indent, int pid) {
     for (int i = 0; i < cant_entradas; i++) {
         ENTRADA_TP *entrada = &tabla->entradas[i];
 
-        char linea[256];           // Línea del log
-        char indentacion[64] = {0};  // Para espacios
+        char linea[512];              // Línea de log más larga por ASCII
+        char indentacion[64] = {0};   // Indentación ASCII
 
-        // Armar la indentación
+        // Crear indentación visual
         for (int j = 0; j < indent && j < 32; j++) {
-            strcat(indentacion, "  ");
+            strcat(indentacion, (j == indent - 1) ? "  └─" : "  │ ");
         }
 
         if (entrada->es_hoja) {
-            snprintf(linea, sizeof(linea), "%sPID %d | Nivel %d - Entrada %d | Hoja | Página: %d | Presente: %s | Frame: %d",
-                     indentacion, pid, tabla->nivel, i,
-                     entrada->nroPag,
-                     entrada->presente ? "sí" : "no",
-                     entrada->link.nroFrame);
+            snprintf(linea, sizeof(linea),
+                "%s[H] PID %d | Nivel %d | Entrada %2d | Página: %2d | Presente: %s | Frame: %2d",
+                indentacion, pid, tabla->nivel, i,
+                entrada->nroPag,
+                entrada->presente ? "sí" : "no",
+                entrada->link.nroFrame);
         } else {
-            snprintf(linea, sizeof(linea), "%sPID %d | Nivel %d - Entrada %d | Intermedia | Presente: %s",
-                     indentacion, pid, tabla->nivel, i,
-                     entrada->presente ? "sí" : "no");
+            snprintf(linea, sizeof(linea),
+                "%s[T] PID %d | Nivel %d | Entrada %2d | Tabla intermedia | Presente: %s",
+                indentacion, pid, tabla->nivel, i,
+                entrada->presente ? "sí" : "no");
         }
 
         log_debug(memoria_logger, "%s", linea);
 
-        // Recursión si es tabla intermedia presente
+        // Recorrer siguiente tabla si existe
         if (!entrada->es_hoja && entrada->presente && entrada->link.sgteTP != NULL) {
             imprimir_tabla_paginas(entrada->link.sgteTP, indent + 1, pid);
         }
