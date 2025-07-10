@@ -1,6 +1,23 @@
 #include "../include/mmu.h"
 #include "../include/logs.h"
 #include <stdbool.h>
+#include <pthread.h>
+
+
+static int contador_tiempo_global = 0;
+static pthread_mutex_t mutex_contador = PTHREAD_MUTEX_INITIALIZER;
+
+// Función para obtener el próximo timestamp
+int obtener_proximo_timestamp() {
+    int timestamp;
+    pthread_mutex_lock(&mutex_contador);
+    timestamp = contador_tiempo_global++;
+    pthread_mutex_unlock(&mutex_contador);
+
+    return timestamp;
+}
+
+
 
 void destruir_entrada_cache(t_entrada_cache* entrada) {
     if (entrada->contenido != NULL) free(entrada->contenido);
@@ -18,6 +35,10 @@ void destruir_entrada_cache(t_entrada_cache* entrada) {
 void iniciar_TLB(void){
     lista_tlb = list_create();
 
+    pthread_mutex_lock(&mutex_contador); //reseteo el contador global
+    contador_tiempo_global = 0;
+    pthread_mutex_unlock(&mutex_contador);
+
     for(int i = 0; i < entradas_tlb(); i++){
         t_entrada_TLB* registro_tlb = malloc(sizeof(t_entrada_TLB)); //realloc
         if (!registro_tlb) {
@@ -27,8 +48,8 @@ void iniciar_TLB(void){
         registro_tlb->pid = -1;
         registro_tlb->numero_pagina = -1;
         registro_tlb->marco = -1;
-        registro_tlb->time_creado = time(NULL);
-        registro_tlb->time_usado = time(NULL);
+        registro_tlb->time_creado = 0;
+        registro_tlb->time_usado = 0;
 
         list_add(lista_tlb, registro_tlb);
     }
@@ -111,13 +132,11 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
     if(tlb_habilitada()){
         t_entrada_TLB* entrada_tlb_aux = buscar_en_TLB(nro_pagina);
             
-        sleep(1);
         if(entrada_tlb_aux != NULL){ //Existe la pagina en t_entrada_TLB
             
             log_tlb_hit(cpu_logger, pid, nro_pagina);
+            entrada_tlb_aux->time_usado = obtener_proximo_timestamp(); //intenta "Resetear" el tiempo para que sea un valor mas chico
             imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
-            
-            entrada_tlb_aux->time_usado = time(NULL); //intenta "Resetear" el tiempo para que sea un valor mas chico
             
             marco = entrada_tlb_aux->marco;
         }
@@ -128,10 +147,13 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
             entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
             marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
             
+            // mutex
+            int timestamp_actual = obtener_proximo_timestamp();
+            //mutex
             entrada_tlb_aux->marco = marco;
             entrada_tlb_aux->numero_pagina = nro_pagina;
-            entrada_tlb_aux->time_creado = time(NULL); //Establece el tiempo de creado y usado en 0 y empiezan a correr 
-            entrada_tlb_aux->time_usado = time(NULL);
+            entrada_tlb_aux->time_creado = timestamp_actual; //Establece el tiempo de creado y usado en 0 y empiezan a correr 
+            entrada_tlb_aux->time_usado = timestamp_actual;
             actualizar_TLB(entrada_tlb_aux);    
             imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
         }
@@ -152,12 +174,11 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
 */
 void actualizar_TLB(t_entrada_TLB* registro_tlb_nuevo){
     registro_tlb_nuevo->pid = pid;
-    registro_tlb_nuevo->time_usado = time(NULL);
+    // registro_tlb_nuevo->time_usado = time(NULL);
 
 
     int indice = existe_entrada_con_marco(registro_tlb_nuevo);
     if(indice != -1){
-
         list_replace_and_destroy_element(lista_tlb, indice, registro_tlb_nuevo, (void*)free);
    
     }
@@ -195,7 +216,8 @@ void reemplazar_TLB_FIFO(t_entrada_TLB* registro_tlb_nuevo){
 
         entrada_tlb_aux = list_get(lista_tlb, i);
 
-        if(difftime(registro_tlb_mas_viejo -> time_creado, entrada_tlb_aux -> time_creado) > 0){
+     // if(difftime(registro_tlb_mas_viejo -> time_creado, entrada_tlb_aux -> time_creado) > 0){
+        if(entrada_tlb_aux->time_creado < registro_tlb_mas_viejo->time_creado){
             indice_registro_tlb_mas_viejo = i;
             registro_tlb_mas_viejo = entrada_tlb_aux;
         }
@@ -221,7 +243,8 @@ void reemplazar_TLB_LRU(t_entrada_TLB* registro_tlb_nuevo){
 
         entrada_tlb_aux = list_get(lista_tlb, i);
 
-        if(difftime(tlb_mas_viejo -> time_usado, entrada_tlb_aux -> time_usado) > 0){
+     // if(difftime(tlb_mas_viejo -> time_usado, entrada_tlb_aux -> time_usado) > 0){
+        if(entrada_tlb_aux->time_usado < tlb_mas_viejo->time_usado){
             indice_mas_viejo_tlb = i;
             tlb_mas_viejo = entrada_tlb_aux;
         }
@@ -296,6 +319,11 @@ int buscar_marco_en_memoria(int vec[], t_log* cpu_logger, int nro_pagina) { //MM
     else {
         log_error(cpu_logger, "Memoria me contestó otra cosa");
         marco = -1; // Si no se pudo obtener el marco, retornar un valor de error
+    }
+
+    if (marco == -1){
+        log_error(cpu_logger, "Marco obtenido -1");
+        return;
     }
     return marco;
 }
