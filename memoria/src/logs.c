@@ -49,8 +49,8 @@ void log_obtener_instruccion(int pid, int PC, char* instruccion){
 
 //Escritura / lectura en espacio de usuario
 // char* tipo: "Escritura" o "Lectura"
-void log_escritura_lectura(int pid, char* tipo, char* dirFisica, int size){
-    log_info(memoria_logger, "## PID: %d - %s - Dir. Física: %s - Tamaño: %d", pid, tipo, dirFisica, size);
+void log_escritura_lectura(int pid, char* tipo, int dirFisica, int size){
+    log_info(memoria_logger, "## PID: %d - %s - Dir. Física: %d - Tamaño: %d", pid, tipo, dirFisica, size);
 }
 
 

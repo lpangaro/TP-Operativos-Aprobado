@@ -68,37 +68,13 @@ void escribir_proceso_en_swap(int pid) {
     pthread_mutex_unlock(&mutex_swap);
 }
 
-/* 
-void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
-    if (!tabla) return;
-
-    int entradas = entradas_por_tabla();
-    for (int i = 0; i < entradas; i++) {
-        ENTRADA_TP* entrada = &tabla->entradas[i];
-
-        if (!entrada->presente) continue;
-
-        if (entrada->es_hoja) {
-            // Obtener contenido del marco en memoria principal
-            void* contenido = obtener_contenido_de_frame(entrada->link.nroFrame);
-            size_t tamanio_pagina = tam_pagina();
-
-            // Escribimos el contenido de la página al archivo swap
-            fwrite(contenido, 1, tamanio_pagina, swapfile);
-            free(contenido);
-
-        } else if (entrada->link.sgteTP != NULL) {
-            // Si no es hoja, seguir recursivamente
-            escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
-        }
-    }
-} */
-
 
 void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
     if (!tabla) return;
 
     int entradas = entradas_por_tabla();
+    int paginas_escritas = 0;
+
     for (int i = 0; i < entradas; i++) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
 
@@ -126,10 +102,16 @@ void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
             }
 
             fwrite(contenido, 1, tam_pagina(), swapfile);
-            log_debug(memoria_logger, "SWAP: Escribiendo frame %d (nivel %d)", frame, tabla->nivel);
+            paginas_escritas++;
+            log_debug(memoria_logger, "SWAP: Escribiendo frame %d (nivel %d), total hasta ahora: %d", frame, tabla->nivel, paginas_escritas);
+            log_debug(memoria_logger, "Contenido del frame: %s", (char*)contenido);
             free(contenido);
 
-        } else if (entrada->link.sgteTP != NULL) {
+        } else {
+            if (entrada->link.sgteTP == NULL) {
+                log_warning(memoria_logger, "SWAP: Entrada intermedia en nivel %d sin sgteTP (entrada %d)", tabla->nivel, i);
+                continue;
+            }
             escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
         }
     }
