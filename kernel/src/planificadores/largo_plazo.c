@@ -45,11 +45,6 @@ void planificador_largo_plazo(){
                 pthread_mutex_lock(&mutex_cola_ready);
                 queue_push(cola_ready, pcb);
                 pthread_mutex_unlock(&mutex_cola_ready);
-                
-                // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
-                // para que el proceso sea ejecutado sin delay
-                log_debug(kernel_logger, "Activando planificador de corto plazo para proceso reanudado PID: %d", pcb->PID);
-                planificador_corto_plazo();
             }
             else {
                 log_error(kernel_logger, "Error al reanudar proceso %d desde SWAP", pcb->PID);

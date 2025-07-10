@@ -400,7 +400,7 @@ void atender_desconexion_io(int socket) {
 
     if (pcb_io != NULL) {
         //Si dispositivo estaba ejecutando un proceso => lo mando a EXIT
-        pcb_io->pcb->estado_actual = EXIT;
+        syscall_exit(pcb_io->pcb->PID);
         log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pcb_io->pcb->PID, dispositivo->nombre_io);
     }
 
@@ -418,7 +418,7 @@ void atender_desconexion_io(int socket) {
     }
     pthread_mutex_unlock(&mutex_ios);
 
-    syscall_exit(pcb_io->pcb->PID);
+    
     free(socket_str);
     free(nombre_io);
 }
