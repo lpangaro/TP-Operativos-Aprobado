@@ -9,6 +9,10 @@
 // Variable global temporal para utilizar la función de búsqueda de CPU libre
 t_cpu* cpu_libre_temp = NULL;
 
+// Variables globales temporales para encontrar CPU con mayor tiempo restante
+t_cpu* cpu_mayor_tiempo_temp = NULL;
+int mayor_tiempo_restante_temp = -1;
+
 /**
  * @brief Busca una CPU libre. Es una función a ser llamada con dictionary_iterator().
 */
@@ -22,6 +26,20 @@ t_cpu* cpu_libre_temp = NULL;
 
 }
 
+/**
+ * @brief Busca la CPU con mayor tiempo restante. Es una función a ser llamada con dictionary_iterator().
+*/
+void buscar_mayor_tiempo(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*)value;
+    if (cpu->pcb != NULL) {
+        int tiempo_restante = calcular_tiempo_restante(cpu->pcb);
+        if (tiempo_restante > mayor_tiempo_restante_temp) {
+            mayor_tiempo_restante_temp = tiempo_restante;
+            cpu_mayor_tiempo_temp = cpu;
+        }
+    }
+}
+
 
 // ---------------------------------------- FUNCION PRINCIPAL -----------------------------------------
 
@@ -32,6 +50,11 @@ void planificador_corto_plazo(){
 
     // 1.1 No hay procesos en la cola READY -> No hay nada que hacer, return
     pthread_mutex_lock(&mutex_cola_ready);
+    
+    if (queue_is_empty(cola_ready)) {
+        pthread_mutex_unlock(&mutex_cola_ready);
+        return;
+    }
 
     // ----- 2. Verificar si hay CPUs libres ANTES de seleccionar proceso -----
     pthread_mutex_lock(&mutex_cpus);
@@ -208,22 +231,11 @@ t_pcb* siguiente_exec_sjf() {
 // Funciones SRT (Shortest Remaining Time) para desalojo
 
 t_cpu* encontrar_cpu_con_mayor_tiempo_restante() {
-    t_cpu* cpu_mayor_tiempo = NULL;
-    int mayor_tiempo_restante = -1;
-    
-    void buscar_mayor_tiempo(char* key, void* value) {
-        t_cpu* cpu = (t_cpu*)value;
-        if (cpu->pcb != NULL) {
-            int tiempo_restante = calcular_tiempo_restante(cpu->pcb);
-            if (tiempo_restante > mayor_tiempo_restante) {
-                mayor_tiempo_restante = tiempo_restante;
-                cpu_mayor_tiempo = cpu;
-            }
-        }
-    }
+    cpu_mayor_tiempo_temp = NULL;
+    mayor_tiempo_restante_temp = -1;
     
     dictionary_iterator(cpus, buscar_mayor_tiempo);
-    return cpu_mayor_tiempo;
+    return cpu_mayor_tiempo_temp;
 }
 
 

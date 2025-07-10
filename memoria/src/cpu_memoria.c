@@ -34,18 +34,6 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
             handle_escribir_pagina_completa(socket); 
             break;
 
-        case CPU_M_ESCRIBIR_PAGINA_MODIFICADA:
-            handle_escribir_pagina_completa(socket); 
-            break;
-
-        case CPU_M_ELIMINAR_TLB_POR_PROCESO:
-            handle_escribir_pagina_completa(socket); 
-            break;
-
-        case CPU_M_ELIMINAR_CACHE_POR_PROCESO:
-            handle_escribir_pagina_completa(socket); 
-            break;
-
         default:
             log_error(memoria_logger, "Operación CPU desconocida: %d", operacion); break;
     }
@@ -53,6 +41,9 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
     return 1;
 }
 
+
+
+// ------------------------------------------ HANDSHAKE ------------------------------------------
 
 void handle_handshake_cpu(int socket) {
     t_buffer* b_hand = recibir_buffer(socket);
@@ -71,6 +62,8 @@ void handle_handshake_cpu(int socket) {
 }
 
 
+
+// ------------------------------------------ SOLICITAR INSTRUCCION ------------------------------------------
 
 /** Solicitar siguiente instrucción
  * CPU le solicita a Memoria la próxima instrucción a ejecutar.
@@ -135,6 +128,10 @@ void handle_solicitar_instruccion(int socket_cpu) {
 }
 
 
+
+// ------------------------------------------ ACCESO A TABLA DE PAGINAS ------------------------------------------
+
+
 /** Acceso a tabla de páginas
  * El módulo deberá responder con el número de marco correspondiente.
  * En este evento se deberá tener en cuenta la cantidad de niveles de tablas de páginas accedido,
@@ -194,6 +191,8 @@ void handle_acceso_tabla_paginas(int socket){
 }
 
 
+// ------------------------------------------ LEER MEMORIA ------------------------------------------
+
 void handle_leer_memoria(int socket){
 
     t_buffer* buffer = recibir_buffer(socket);
@@ -202,12 +201,31 @@ void handle_leer_memoria(int socket){
     int size = extraer_int_del_buffer(buffer); // cantidad de bytes a leer
     eliminar_buffer(buffer);
 
+    log_debug(memoria_logger, "##### PRUEBA ACTUAL - direccion fisica: %d", direccion_fisica);
+    log_debug(memoria_logger, "##### PRUEBA ACTUAL - cantidad de bytes a leer: %d", size);
+
     t_buffer* buffer_rta = crear_buffer();
-    if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
+
+    // Validar que no se pase del final de página
+    if(direccion_fisica < 0){
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+        
+    } else if ((direccion_fisica + size) > tam_pagina()){
+        cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+
     } else {
-        void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
-        cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
+        void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
+        log_debug(memoria_logger, "Direccion real: %s", (char*) direccion_real);
+
+        // Leer size bytes
+        char* buffer_str = malloc(sizeof(char) * size);
+        if (!buffer_str) {
+            log_error(memoria_logger, "Error al reservar memoria para leer.");
+            return;
+        }
+        memcpy(buffer_str, direccion_real, size);
+
+        cargar_string_al_buffer(buffer_rta, (char*)direccion_real);
     }
 
     t_paquete* paquete = crear_paquete(M_CPU_VALOR_LEIDO, buffer_rta);
@@ -219,6 +237,8 @@ void handle_leer_memoria(int socket){
 
 
 
+// ------------------------------------------ ESCRIBIR MEMORIA ------------------------------------------
+
 void handle_escribir_memoria(int socket){
 
     t_buffer* buffer = recibir_buffer(socket);
@@ -227,14 +247,17 @@ void handle_escribir_memoria(int socket){
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
 
-    t_buffer* buffer_rta = crear_buffer();
     int size = strlen(datos) + 1;
+    log_escritura_lectura(pid, "LECTURA", direccion_fisica, size);
+
+    void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
+
+    t_buffer* buffer_rta = crear_buffer();
 
     if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
-        cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+        cargar_string_al_buffer(buffer_rta, "Dirección física enviada supera el límite de la memoria.");
     } else {
-        void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
-        memcpy(base_memoria, datos, size);
+        memcpy(direccion_real, datos, size);
         cargar_string_al_buffer(buffer_rta, "Escribí lo que pediste");
     }
 
@@ -248,36 +271,65 @@ void handle_escribir_memoria(int socket){
 
 
 
+// ------------------------------------------ LEER PAGINA COMPLETA ------------------------------------------
+
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer);
     int direccion_fisica = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
-    void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
+    log_escritura_lectura(pid, "LECTURA", direccion_fisica, tam_pagina());
 
-    // Log: dirección física y contenido como string
-    log_info(memoria_logger, "[LEER PAGINA] Dirección física: %d", direccion_fisica);
-    log_info(memoria_logger, "[LEER PAGINA] Contenido (string): '%s'", (char*)base_memoria);
+    void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
 
-    // Log: contenido como bytes hexadecimales
-    printf("[LEER PAGINA] Bytes: ");
-    for (int i = 0; i < tam_pagina(); i++)
-        printf("%02X ", ((unsigned char*)base_memoria)[i]);
-    printf("\n");
+    log_debug(memoria_logger, "[HANDLE LEER PAGINA COMPLETA] Direccion real %p: MEMORIA USUARIO %p + direccion física %d", direccion_real, MEMORIA_USUARIO, direccion_fisica);
 
+    // Leer contenido de la página
+    char* buffer_str = malloc(tam_pagina() + 1);
+    if (!buffer_str) {
+        log_error(memoria_logger, "Error al reservar memoria para mostrar contenido como string.");
+        return;
+    }
+    memcpy(buffer_str, direccion_real, tam_pagina());
+    buffer_str[tam_pagina()] = '\0';
+    log_debug(memoria_logger, "[HANDLE LEER PAGINA COMPLETA] Contenido como string: '%s'", buffer_str);
+
+    // Loguear contenido de la página en bytes
+    int tamanio_pagina = tam_pagina();
+    int largo_buffer = tamanio_pagina * 3 + 1; // 2 dígitos hex + espacio por byte, + '\0'
+    char* hex_str = malloc(largo_buffer);
+    if (!hex_str) {
+        log_error(memoria_logger, "No se pudo reservar memoria para loguear bytes en hexadecimal.");
+        return;
+    }
+    char* ptr = hex_str;
+    for (int i = 0; i < tamanio_pagina; i++) {
+        ptr += sprintf(ptr, "%02X ", ((unsigned char*)direccion_real)[i]);
+    }
+    if (tamanio_pagina > 0)
+        hex_str[(tamanio_pagina * 3) - 1] = '\0';
+
+    log_debug(memoria_logger, "[HANDLE LEER PAGINA COMPLETA] Bytes: %s", hex_str);
+    free(hex_str);
+
+    // Respuesta a CPU
     t_buffer* buffer_rta = crear_buffer();
-    cargar_string_al_buffer(buffer_rta, (char*)base_memoria);
-
+    cargar_string_al_buffer(buffer_rta, buffer_str);
     t_paquete* paquete = crear_paquete(M_CPU_LEER_PAGINA_COMPLETA, buffer_rta);
     enviar_paquete(paquete, socket);
 
     // Actualizar métricas
     actualizar_metrica(pid, lecturas, 1);
+
+    free(buffer_str);
 }
 
 
 
+// ------------------------------------------ ESCRIBIR PAGINA COMPLETA ------------------------------------------
+
+// PENDIENTE REVISAR
 
 void handle_escribir_pagina_completa(int socket) {
     t_buffer* buffer = recibir_buffer(socket);
@@ -290,22 +342,22 @@ void handle_escribir_pagina_completa(int socket) {
     log_info(memoria_logger, "[ESCRIBIR PAGINA] Dirección física: %d", direccion_fisica);
     log_info(memoria_logger, "[ESCRIBIR PAGINA] Contenido a escribir: '%s'", contenido);
 
-    void* base_memoria = MEMORIA_USUARIO + direccion_fisica;
-    
+    void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
+
     // Limpiar la página completa primero
-    memset(base_memoria, 0, tam_pagina());
+    memset(direccion_real, 0, tam_pagina());
     
     // Copiar el contenido (máximo el tamaño de la página)
     int size = strlen(contenido);
     if (size > tam_pagina() - 1) {
         size = tam_pagina() - 1;
     }
-    memcpy(base_memoria, contenido, size);
+    memcpy(direccion_real, contenido, size);
 
     // Log: contenido escrito como bytes hexadecimales
     printf("[ESCRIBIR PAGINA] Bytes escritos: ");
     for (int i = 0; i < tam_pagina(); i++)
-        printf("%02X ", ((unsigned char*)base_memoria)[i]);
+        printf("%02X ", ((unsigned char*)direccion_real)[i]);
     printf("\n");
     
     free(contenido);

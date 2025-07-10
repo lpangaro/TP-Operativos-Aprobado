@@ -123,16 +123,12 @@ void avisoParaMemoria (int numeroProceso) {
     enviar_paquete(paquete, socketcito);
     
     int cod_op = recibir_operacion(socketcito);
-
-    log_debug(kernel_logger, "codigo de operacion que mando memoria a mediano plazo: %d", cod_op);
+    
     if (cod_op == M_K_PROCESO_SUSPENDIDO) { 
 
         t_buffer* buffer_rta = recibir_buffer(socketcito);
-        log_debug(kernel_logger, "ANTES DE extraer respuesta int de M_K_PROCESO_SUSPENDIDO");
         int respuesta = extraer_int_del_buffer(buffer_rta);
         eliminar_buffer(buffer_rta);
-
-        log_debug(kernel_logger, "DESPUES DE EXTRAER INT - respuesta de memoria a mediano plazo: %d", respuesta);
         
         if (respuesta == 0) {
             log_debug(kernel_logger, "Memoria confirmó suspensión del proceso %d", numeroProceso);

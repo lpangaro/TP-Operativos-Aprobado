@@ -399,10 +399,14 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
 
 
 void calcular_indices_tablas(int nro_pagina, int vec[]) {
+    printf("\nCALCULAR INDICE DE PAGINAS: [");
     for (int X = 1; X <= cantidad_niveles; X++) {
         int divisor = (int)pow(entradas_tabla, cantidad_niveles - X);
         vec[X - 1] = (nro_pagina / divisor) % entradas_tabla;
+        printf("%d, ", vec[X-1]);
     }
+        printf("]\n");
+
 }
 
 t_entrada_cache* crear_entrada_cache(int marco, int nro_pagina, t_log* logger) {

@@ -87,7 +87,7 @@ void syscall_exit(int pid){
         return;
     }
 
-    cpu_encontrada->pcb->estado_actual = EXIT;
+    cambiar_estado(cpu_encontrada->pcb, EXIT_P); // Cambia el estado del PCB a EXIT_P
     cpu_encontrada->pcb = NULL;
 
     t_buffer* buffer = crear_buffer();
