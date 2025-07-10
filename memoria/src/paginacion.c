@@ -58,7 +58,7 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
 
     //log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
 
-    bool es_hoja = (nivel == cantidad_niveles());
+    bool es_hoja = (nivel == cantidad_niveles() - 1); //Quizas habria que restarle 1. (nivel == cantidad_niveles() -1)
 
     for (uint32_t i = 0; i < entradas_por_tabla(); i++) {
         tp->nivel = nivel;
