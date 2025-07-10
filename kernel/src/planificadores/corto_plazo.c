@@ -1,4 +1,5 @@
 #include "../../include/kernel_planificadores.h"
+#include "../../include/logs.h"
 #include <commons/collections/queue.h>
 #include <commons/collections/dictionary.h>
 #include <commons/collections/list.h>
@@ -256,6 +257,9 @@ int calcular_tiempo_restante(t_pcb* pcb) {
 void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
 
     t_pcb* proceso_desalojado = cpu_a_desalojar->pcb;
+    
+    // Log de desalojo usando la función correcta
+    log_desalojo(proceso_desalojado->PID, "SJF/SRT");
     
     log_debug(kernel_logger, "## SRT: Enviando interrupción a CPU para desalojar PID %d", 
              proceso_desalojado->PID);

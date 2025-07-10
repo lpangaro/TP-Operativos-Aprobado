@@ -73,9 +73,9 @@ void planificador_largo_plazo(){
         return;
     }
 
-    log_info(kernel_logger, "Planificador Largo Plazo: Seleccionando proceso de NEW - PID: %d", pcb->PID);
+    log_debug(kernel_logger, "Planificador Largo Plazo: Seleccionando proceso de NEW - PID: %d", pcb->PID);
 
-    t_buffer* buffer = crear_buffer();
+    t_buffer* buffer = crear_buffer(); 
     cargar_string_al_buffer(buffer, pcb->archivo);
     //printf("\nNOMBRE DEL ARCHIVO: %s\n", pcb->archivo);
 
@@ -90,7 +90,7 @@ void planificador_largo_plazo(){
     int cod_op = recibir_operacion(socket_memoria_largo_plazo);
     if (cod_op == M_K_INIT_PROCESO_OK) {
         t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
-        log_info(kernel_logger, "Memoria aceptó la creación del proceso");
+        log_debug(kernel_logger, "Memoria aceptó la creación del proceso");
         
         cambiar_estado(pcb, READY);
         pthread_mutex_lock(&mutex_cola_ready);

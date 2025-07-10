@@ -1,6 +1,28 @@
 #include "../include/kernel.h"
 #include "../include/syscalls.h"
 #include "../include/kernel_planificadores.h"
+#include "../include/logs.h"
+
+// Variables globales para búsquedas
+t_cpu* cpu_encontrada_temp = NULL;
+int pid_buscado_temp = 0;
+int socket_libre_temp = -1;
+char* nombre_io_temp = NULL;
+
+// Funciones auxiliares para iteradores
+void buscar_cpu_por_pid(char* key, void* value) {
+    t_cpu* cpu = (t_cpu*)value;
+    if (cpu->pcb != NULL && cpu->pcb->PID == pid_buscado_temp) {
+        cpu_encontrada_temp = cpu;
+    }
+}
+
+void buscar_dispositivo_libre(char* key, void* value) {
+    t_dispositivo_io* disp = (t_dispositivo_io*)value;
+    if (strcmp(disp->nombre_io, nombre_io_temp) == 0 && disp->pcb_io == NULL) {
+        socket_libre_temp = atoi(key);
+    }
+}
 
 
 
@@ -8,7 +30,7 @@
 
 void syscall_init_proc(int pid, char* archivo, int tamanio){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: INIT_PROC", pid);
+    log_syscall_recibida(pid, "INIT_PROC");
 
     
     if (socket_memoria == -1) {
@@ -22,7 +44,6 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
     if(queue_is_empty(cola_susp_ready)){ 
         proximo_pid++;
         crear_proceso(proximo_pid, archivo, tamanio);
-        if(pid != 0) log_creacion_proceso(proximo_pid);
         // El planificador de largo plazo se ejecuta automaticamente en su hilo
     }
 }
@@ -52,8 +73,11 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
     }
 
     // Inicializa estado como NEW
-    nuevo_pcb->estado_actual = NEW;
+    nuevo_pcb->estado_actual = -1; // Estado inválido para forzar el cambio
     cambiar_estado(nuevo_pcb, NEW);
+
+    // Log de creación de proceso
+    log_creacion_proceso(pid);
 
     // Agrega el proceso a la cola NEW
     pthread_mutex_lock(&mutex_cola_new);
@@ -62,34 +86,30 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
 }
 
 
+// ---------------------------------------- FINALIZAR PROCESO ----------------------------------------
 
-// ---------------------------------------- SYSCALL EXIT ----------------------------------------
-
-
-void syscall_exit(int pid){
-    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
-    
-    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: EXIT", pid);
-
-    t_cpu* cpu_encontrada = NULL;
-
-    void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
-        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
-            cpu_encontrada = cpu;
-        }
-    }
-
-    dictionary_iterator(cpus, buscar_cpu_por_pid);
-
-    if (cpu_encontrada == NULL) {
-        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+void finalizar_proceso(t_pcb* pcb) {
+    if (pcb == NULL) {
+        log_error(kernel_logger, "Error: PCB nulo en finalizar_proceso");
         return;
     }
-
-    cambiar_estado(cpu_encontrada->pcb, EXIT_P); // Cambia el estado del PCB a EXIT_P
-    cpu_encontrada->pcb = NULL;
-
+    
+    int pid = pcb->PID;
+    
+    // Cambiar estado a EXIT_P
+    cambiar_estado(pcb, EXIT_P);
+    
+    // Log de fin de proceso y métricas
+    log_fin_proceso(pid);
+    log_metricas_estado(pcb);
+    
+    // Notificar a memoria para finalizar el proceso
+    socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_memoria == -1) {
+        log_error(kernel_logger, "Fallo al conectar con Memoria para finalizar proceso %d", pid);
+        return;
+    }
+    
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
     t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
@@ -97,10 +117,61 @@ void syscall_exit(int pid){
     
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
-        log_debug(kernel_logger, "Memoria confirmó finalización del proceso");
-        // El planificador de corto plazo se ejecuta automaticamente en su hilo
-    } 
+        log_debug(kernel_logger, "Memoria confirmó finalización del proceso %d", pid);
+    } else {
+        log_error(kernel_logger, "Error al finalizar proceso %d en memoria", pid);
+    }
+    
+    // Liberar memoria del PCB
+    if (pcb->archivo) {
+        free(pcb->archivo);
+    }
+    
+    // Liberar temporales
+    for (int i = 0; i < NUM_ESTADOS; i++) {
+        if (pcb->MT[i] != NULL) {
+            temporal_destroy(pcb->MT[i]);
+        }
+    }
+    
+    if (pcb->tiempo_ejecutado_cpu != NULL) {
+        temporal_destroy(pcb->tiempo_ejecutado_cpu);
+    }
+    
+    if (pcb->tiempo_en_blocked != NULL) {
+        temporal_destroy(pcb->tiempo_en_blocked);
+    }
+    
+    free(pcb);
 }
+
+
+// ---------------------------------------- SYSCALL EXIT ----------------------------------------
+
+
+void syscall_exit(int pid){
+    log_syscall_recibida(pid, "EXIT");
+
+    t_cpu* cpu_encontrada = NULL;
+
+    cpu_encontrada_temp = NULL;
+    pid_buscado_temp = pid;
+    dictionary_iterator(cpus, buscar_cpu_por_pid);
+    cpu_encontrada = cpu_encontrada_temp;
+
+    if (cpu_encontrada == NULL) {
+        log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
+        return;
+    }
+
+    t_pcb* pcb = cpu_encontrada->pcb;
+    cpu_encontrada->pcb = NULL;
+    
+    // Usar la función de finalización común
+    finalizar_proceso(pcb);
+}
+
+
 
 
 // ---------------------------------------- SYSCALL DUMP MEMORY ----------------------------------------
@@ -109,7 +180,7 @@ void syscall_exit(int pid){
 void syscall_dump_memory(int pid, int pc){
     socket_memoria = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
 
-    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: DUMP_MEMORY", pid);
+    log_syscall_recibida(pid, "DUMP_MEMORY");
     
     t_buffer* buffer = crear_buffer();
     cargar_int_al_buffer(buffer, pid);
@@ -119,15 +190,10 @@ void syscall_dump_memory(int pid, int pc){
     t_pcb* pcb = NULL;
     t_cpu* cpu_encontrada = NULL;
 
-
-    void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
-        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
-            cpu_encontrada = cpu;
-        }
-    }
-
+    cpu_encontrada_temp = NULL;
+    pid_buscado_temp = pid;
     dictionary_iterator(cpus, buscar_cpu_por_pid);
+    cpu_encontrada = cpu_encontrada_temp;
 
     if (cpu_encontrada == NULL) {
         log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
@@ -159,8 +225,8 @@ void recibir_dump(t_pcb* pcb) {
         cambiar_estado(pcb, READY);
         return;
     }else if (cod_op == M_K_DUMP_ERROR) {
-        cambiar_estado(pcb, EXIT_P);
-        free(pcb);
+        log_error(kernel_logger, "Error en dump de memoria para PID %d", pcb->PID);
+        finalizar_proceso(pcb);
         return;
     }
 }
@@ -175,33 +241,21 @@ void syscall_error(int pid){
 
     t_cpu* cpu_encontrada = NULL;
 
-    void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
-        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
-            cpu_encontrada = cpu;
-        }
-    }
-
+    cpu_encontrada_temp = NULL;
+    pid_buscado_temp = pid;
     dictionary_iterator(cpus, buscar_cpu_por_pid);
+    cpu_encontrada = cpu_encontrada_temp;
 
     if (cpu_encontrada == NULL) {
         log_error(kernel_logger, "No se encontró ninguna CPU ejecutando el PID %d", pid);
         return;
     }
     
-    cpu_encontrada->pcb->estado_actual = EXIT_P;
+    t_pcb* pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
-
-    t_buffer* buffer = crear_buffer();
-    cargar_int_al_buffer(buffer, pid);
-    t_paquete* paquete = crear_paquete(K_M_FINALIZAR_PROCESO, buffer);
-    enviar_paquete(paquete, socket_memoria);
-
-    int cod_op = recibir_operacion(socket_memoria);
-    if (cod_op == M_K_PROCESO_FINALIZADO) {
-        log_debug(kernel_logger, "Memoria confirmó finalización del proceso");
-        // El planificador de corto plazo se ejecuta automaticamente en su hilo
-    } 
+    
+    // Usar la función de finalización común
+    finalizar_proceso(pcb);
 }
 
 
@@ -227,14 +281,10 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     pthread_mutex_lock(&mutex_cpus);
     
-    void buscar_cpu_por_pid(char* key, void* value) {
-    t_cpu* cpu = (t_cpu*)value;
-        if (cpu->pcb != NULL && cpu->pcb->PID == pid) {
-            cpu_encontrada = cpu;
-        }
-    }
-
+    cpu_encontrada_temp = NULL;
+    pid_buscado_temp = pid;
     dictionary_iterator(cpus, buscar_cpu_por_pid);
+    cpu_encontrada = cpu_encontrada_temp;
 
     if (cpu_encontrada == NULL) {
         pthread_mutex_unlock(&mutex_cpus);
@@ -243,7 +293,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
         return;
     }
 
-    log_info(kernel_logger, "\x1B[38;2;255;128;0m## PID: %d - Solicitó syscall: I/O", pid);
+    log_syscall_recibida(pid, "I/O");
 
     pcb = cpu_encontrada->pcb;
     cpu_encontrada->pcb = NULL;
@@ -281,8 +331,7 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
     t_io* io = dictionary_get(ios, nombre_io);
     queue_push(io->procesos, pcb_io);
 
-    log_info(kernel_logger, "PID: %d - Bloqueado por IO: %s", pcb->PID, nombre_io);
-    // log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE\033[0m al estado \x1b[34mBLOCKED", pcb->PID);
+    log_motivo_bloqueo(pcb->PID, nombre_io);
 
     ejecutar_siguiente(nombre_io);
 }
@@ -304,14 +353,10 @@ void ejecutar_siguiente(char* nombre_io) {
 
     pthread_mutex_lock(&mutex_dispositivos);
 
-    void buscar_libre(char* key, void* value) {
-    t_dispositivo_io* disp = (t_dispositivo_io*)value;
-        if (strcmp(disp->nombre_io, nombre_io) == 0 && disp->pcb_io == NULL) {
-            socket_libre = atoi(key);
-        }
-    }
-
-    dictionary_iterator(dispositivos, buscar_libre);
+    socket_libre_temp = -1;
+    nombre_io_temp = nombre_io;
+    dictionary_iterator(dispositivos, buscar_dispositivo_libre);
+    socket_libre = socket_libre_temp;
     if (socket_libre == -1) {
         pthread_mutex_unlock(&mutex_dispositivos);
         return; //El proceso deberá esperar a que se libere algún dispositivo
@@ -371,9 +416,11 @@ void atender_fin_io(int socket) {
         queue_push(cola_ready, pcb_io->pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
         
+        // Log de fin de IO
+        log_fin_io(pcb_io->pcb->PID);
+        
         // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
         // para que el proceso continúe ejecutando sus instrucciones sin delay
-        log_info(kernel_logger, "PID: %d finalizó IO y pasa a \x1b[34mREADY\033[0m - activando planificador de corto plazo", pcb_io->pcb->PID);
         planificador_corto_plazo();
     }
     
@@ -390,35 +437,86 @@ void atender_desconexion_io(int socket) {
     if (dispositivo == NULL) {
         pthread_mutex_unlock(&mutex_dispositivos);
         log_error(kernel_logger, "Dispositivo IO no encontrado");
+        free(socket_str);
         return;
     }
 
-    char* nombre_io = strdup(dispositivo->nombre_io); // Necesario fuera del mutex
+    char* nombre_io = strdup(dispositivo->nombre_io);
     t_pcb_io* pcb_io = dispositivo->pcb_io;
 
-    log_warning(kernel_logger, "Un dispositivo IO (%s) se desconectó", dispositivo->nombre_io);
+    log_warning(kernel_logger, "Un dispositivo IO (%s) se desconectó", nombre_io);
 
+    // Si el dispositivo estaba ejecutando un proceso, finalizarlo
     if (pcb_io != NULL) {
-        //Si dispositivo estaba ejecutando un proceso => lo mando a EXIT
-        syscall_exit(pcb_io->pcb->PID);
-        log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pcb_io->pcb->PID, dispositivo->nombre_io);
+        int pid_proceso = pcb_io->pcb->PID; // Guardar PID antes de liberar
+        
+        // Remover de listas blocked si está ahí
+        pthread_mutex_lock(&mutex_lista_blocked);
+        int posicion_blocked = posicionDeProcesoEnLista(lista_blocked, pid_proceso);
+        if (posicion_blocked != -1) {
+            list_remove(lista_blocked, posicion_blocked);
+        }
+        pthread_mutex_unlock(&mutex_lista_blocked);
+        
+        pthread_mutex_lock(&mutex_lista_susp_blocked);
+        int posicion_susp_blocked = posicionDeProcesoEnLista(lista_susp_blocked, pid_proceso);
+        if (posicion_susp_blocked != -1) {
+            list_remove(lista_susp_blocked, posicion_susp_blocked);
+        }
+        pthread_mutex_unlock(&mutex_lista_susp_blocked);
+        
+        finalizar_proceso(pcb_io->pcb);
+        log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pid_proceso, nombre_io);
+        free(pcb_io);
+        dispositivo->pcb_io = NULL;
     }
 
+    // Limpiar dispositivo del diccionario
     dictionary_remove(dispositivos, socket_str);
     pthread_mutex_unlock(&mutex_dispositivos);
 
+    // Manejar la desconexión del último dispositivo
     pthread_mutex_lock(&mutex_ios);
     t_io* io = dictionary_get(ios, nombre_io);
-    io->conectados--;
+    if (io != NULL) {
+        io->conectados--;
 
-    if (io->conectados == 0) {
-        //Si es el último dispositivo
-        //=> Elimino esa IO para que no se puedan encolar más procesos en ella
-        dictionary_remove(ios, nombre_io);
+        if (io->conectados == 0) {
+            // Si es el último dispositivo, finalizar todos los procesos en cola
+            while (!queue_is_empty(io->procesos)) {
+                t_pcb_io* pcb_io_encolado = queue_pop(io->procesos);
+                if (pcb_io_encolado != NULL && pcb_io_encolado->pcb != NULL) {
+                    int pid_encolado = pcb_io_encolado->pcb->PID;
+                    
+                    // Remover de listas blocked si está ahí
+                    pthread_mutex_lock(&mutex_lista_blocked);
+                    int pos_blocked = posicionDeProcesoEnLista(lista_blocked, pid_encolado);
+                    if (pos_blocked != -1) {
+                        list_remove(lista_blocked, pos_blocked);
+                    }
+                    pthread_mutex_unlock(&mutex_lista_blocked);
+                    
+                    pthread_mutex_lock(&mutex_lista_susp_blocked);
+                    int pos_susp_blocked = posicionDeProcesoEnLista(lista_susp_blocked, pid_encolado);
+                    if (pos_susp_blocked != -1) {
+                        list_remove(lista_susp_blocked, pos_susp_blocked);
+                    }
+                    pthread_mutex_unlock(&mutex_lista_susp_blocked);
+                    
+                    finalizar_proceso(pcb_io_encolado->pcb);
+                    log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pid_encolado, nombre_io);
+                    free(pcb_io_encolado);
+                }
+            }
+            
+            // Eliminar la IO del diccionario para que no se puedan encolar más procesos
+            queue_destroy(io->procesos);
+            free(io);
+            dictionary_remove(ios, nombre_io);
+        }
     }
     pthread_mutex_unlock(&mutex_ios);
 
-    
     free(socket_str);
     free(nombre_io);
 }

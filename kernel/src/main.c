@@ -44,7 +44,6 @@ int main(int argc, char* argv[]) {
 
     // ----------------------------------------- PLANIFICAR PRIMER PROCESO  -----------------------------------------
 
-    printf("Presione ENTER para crear y planificar el primer proceso...\n");
     getchar();
     
     // Iniciar planificadores en hilos separados
@@ -52,8 +51,6 @@ int main(int argc, char* argv[]) {
     
     syscall_init_proc(0, nombre_archivo, size);
 
-    // Mantener el programa funcionando hasta que se termine
-    printf("Presione ENTER para terminar el kernel...\n");
     getchar();
 
     // ---------------------------------------- FINALIZAR  ----------------------------------------
