@@ -58,7 +58,7 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
 
     //log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
 
-    bool es_hoja = (nivel == cantidad_niveles());
+    bool es_hoja = (nivel == cantidad_niveles() - 1); //Quizas habria que restarle 1. (nivel == cantidad_niveles() -1)
 
     for (uint32_t i = 0; i < entradas_por_tabla(); i++) {
         tp->nivel = nivel;
@@ -156,7 +156,7 @@ int obtener_numero_marco(int pid, int *camino_tabla_paginas)
         // Si la entrada es hoja, devuelve el número de frame asociado al número de página presente en la entrada
         if (entrada->es_hoja) {
             log_debug(memoria_logger, "OBTENER NUMERO MARCO - Entrada actual.es hoja  = %s", entrada->es_hoja ? "true" : "false");
-            return (nivel != (cantidad_niveles() - 1))
+            return (nivel == (cantidad_niveles() - 1)) //CAMBIE ESTO != por ==
                         ? entrada->link.nroFrame
                         : -1;   // Inconsistencia (hoja prematura)
 

@@ -69,6 +69,8 @@ void escribir_proceso_en_swap(int pid) {
 }
 
 
+
+
 void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
     if (!tabla) return;
 
