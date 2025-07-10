@@ -131,7 +131,6 @@ void handle_solicitar_instruccion(int socket_cpu) {
 
 // ------------------------------------------ ACCESO A TABLA DE PAGINAS ------------------------------------------
 
-
 /** Acceso a tabla de páginas
  * El módulo deberá responder con el número de marco correspondiente.
  * En este evento se deberá tener en cuenta la cantidad de niveles de tablas de páginas accedido,
@@ -147,6 +146,8 @@ void handle_solicitar_instruccion(int socket_cpu) {
 void handle_acceso_tabla_paginas(int socket){
     t_buffer *buffer_recibido = recibir_buffer(socket);
     int pid = extraer_int_del_buffer(buffer_recibido);
+
+    log_debug(memoria_logger, "########## HANDLE ACCESO A TABLA DE PAGINAS ##########");
 
     int *camino_tabla_paginas = malloc(sizeof(int) * cantidad_niveles());
     for (int i = 0; i < cantidad_niveles(); i++){
@@ -168,15 +169,15 @@ void handle_acceso_tabla_paginas(int socket){
     }
     strcat(camino_str, "]");
 
-    log_debug(memoria_logger, "[ACCESO TABLA] PID: %d, Camino recibido: %s", pid, camino_str);
+    log_debug(memoria_logger, "Camino recibido: %s", camino_str);
 
     int nroMarco = obtener_numero_marco(pid, camino_tabla_paginas);
 
     // Log del resultado
     if (nroMarco == -1) {
-        log_warning(memoria_logger, "[ACCESO TABLA] PID: %d, Marco NO encontrado para camino dado", pid);
+        log_warning(memoria_logger, "Marco no encontrado para camino dado de PID %d", pid);
     } else {
-        log_info(memoria_logger, "[ACCESO TABLA] PID: %d, Marco encontrado: %d", pid, nroMarco);
+        log_debug(memoria_logger, "PID: %d, Marco encontrado: %d", pid, nroMarco);
     }
 
     // Actualizar métricas
@@ -188,6 +189,9 @@ void handle_acceso_tabla_paginas(int socket){
     enviar_paquete(paquete, socket);
 
     free(camino_tabla_paginas);
+
+    log_debug(memoria_logger, "########## HANDLE ACCESO A TABLA DE PAGINAS FIN ##########");
+
 }
 
 
@@ -200,22 +204,27 @@ void handle_leer_memoria(int socket){
     int direccion_fisica = extraer_int_del_buffer(buffer); // dirección física absoluta
     int size = extraer_int_del_buffer(buffer); // cantidad de bytes a leer
     eliminar_buffer(buffer);
+    
+    log_debug(memoria_logger, "########## HANDLE LEER MEMORIA ##########");
 
-    log_debug(memoria_logger, "##### PRUEBA ACTUAL - direccion fisica: %d", direccion_fisica);
-    log_debug(memoria_logger, "##### PRUEBA ACTUAL - cantidad de bytes a leer: %d", size);
+    log_escritura_lectura(pid, "LECTURA", direccion_fisica, size);
 
     t_buffer* buffer_rta = crear_buffer();
 
-    // Validar que no se pase del final de página
+    // Validar que la dirección esté en el rango de MEMORIA_USUARIO
     if(direccion_fisica < 0){
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
         
+    // Validar que no se pase del final de página
     } else if ((direccion_fisica + size) > tam_pagina()){
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
 
     } else {
         void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
-        log_debug(memoria_logger, "Direccion real: %s", (char*) direccion_real);
+        log_debug(memoria_logger, "Direccion real: %p", direccion_real);
+
+        //base memoria
+        log_debug(memoria_logger, "Base de memoria: %p", MEMORIA_USUARIO);
 
         // Leer size bytes
         char* buffer_str = malloc(sizeof(char) * size);
@@ -233,8 +242,9 @@ void handle_leer_memoria(int socket){
 
     // Actualizar métricas
     actualizar_metrica(pid, lecturas, 1);
-}
 
+    log_debug(memoria_logger, "########## HANDLE LEER MEMORIA FIN ##########");
+}
 
 
 // ------------------------------------------ ESCRIBIR MEMORIA ------------------------------------------
@@ -247,8 +257,10 @@ void handle_escribir_memoria(int socket){
     char* datos = extraer_string_del_buffer(buffer);
     eliminar_buffer(buffer);
 
+    log_debug(memoria_logger, "########## HANDLE ESCRIBIR MEMORIA ##########");
+
     int size = strlen(datos) + 1;
-    log_escritura_lectura(pid, "LECTURA", direccion_fisica, size);
+    log_escritura_lectura(pid, "ESCRITURA", direccion_fisica, size);
 
     void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
 
@@ -267,6 +279,8 @@ void handle_escribir_memoria(int socket){
 
     // Actualizar métricas
     actualizar_metrica(pid, escrituras, 1);
+
+        log_debug(memoria_logger, "########## HANDLE ESCRIBIR MEMORIA FIN ##########");
 }
 
 
@@ -279,11 +293,13 @@ void handle_leer_pagina_completa(int socket){
     int direccion_fisica = extraer_int_del_buffer(buffer);
     eliminar_buffer(buffer);
 
+    log_debug(memoria_logger, "########## HANDLE LEER PAGINA COMPLETA ##########");
+
     log_escritura_lectura(pid, "LECTURA", direccion_fisica, tam_pagina());
 
     void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
 
-    log_debug(memoria_logger, "[HANDLE LEER PAGINA COMPLETA] Direccion real %p: MEMORIA USUARIO %p + direccion física %d", direccion_real, MEMORIA_USUARIO, direccion_fisica);
+    log_debug(memoria_logger, "Direccion real %p: MEMORIA USUARIO %p + direccion física %d", direccion_real, MEMORIA_USUARIO, direccion_fisica);
 
     // Leer contenido de la página
     char* buffer_str = malloc(tam_pagina() + 1);
@@ -293,7 +309,7 @@ void handle_leer_pagina_completa(int socket){
     }
     memcpy(buffer_str, direccion_real, tam_pagina());
     buffer_str[tam_pagina()] = '\0';
-    log_debug(memoria_logger, "[HANDLE LEER PAGINA COMPLETA] Contenido como string: '%s'", buffer_str);
+    log_debug(memoria_logger, "Contenido como string: '%s'", buffer_str);
 
     // Loguear contenido de la página en bytes
     int tamanio_pagina = tam_pagina();
@@ -310,7 +326,7 @@ void handle_leer_pagina_completa(int socket){
     if (tamanio_pagina > 0)
         hex_str[(tamanio_pagina * 3) - 1] = '\0';
 
-    log_debug(memoria_logger, "[HANDLE LEER PAGINA COMPLETA] Bytes: %s", hex_str);
+    log_debug(memoria_logger, "Bytes: %s", hex_str);
     free(hex_str);
 
     // Respuesta a CPU
@@ -323,6 +339,8 @@ void handle_leer_pagina_completa(int socket){
     actualizar_metrica(pid, lecturas, 1);
 
     free(buffer_str);
+
+    log_debug(memoria_logger, "########## HANDLE LEER PAGINA COMPLETA FIN ##########");
 }
 
 
@@ -338,9 +356,11 @@ void handle_escribir_pagina_completa(int socket) {
     char* contenido = extraer_string_del_buffer(buffer); 
     eliminar_buffer(buffer);
 
+    log_debug(memoria_logger, "########## HANDLE ESCRIBIR PAGINA COMPLETA ##########");
+
     // Log: dirección física y contenido a escribir
-    log_info(memoria_logger, "[ESCRIBIR PAGINA] Dirección física: %d", direccion_fisica);
-    log_info(memoria_logger, "[ESCRIBIR PAGINA] Contenido a escribir: '%s'", contenido);
+    log_debug(memoria_logger, "Dirección física: %d", direccion_fisica);
+    log_debug(memoria_logger, "Contenido a escribir: '%s'", contenido);
 
     void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
 
@@ -354,8 +374,10 @@ void handle_escribir_pagina_completa(int socket) {
     }
     memcpy(direccion_real, contenido, size);
 
+    log_escritura_lectura(pid, "ESCRITURA", direccion_fisica, size);
+
     // Log: contenido escrito como bytes hexadecimales
-    printf("[ESCRIBIR PAGINA] Bytes escritos: ");
+    printf("Bytes escritos: ");
     for (int i = 0; i < tam_pagina(); i++)
         printf("%02X ", ((unsigned char*)direccion_real)[i]);
     printf("\n");
@@ -364,4 +386,6 @@ void handle_escribir_pagina_completa(int socket) {
 
     // Actualizar métricas
     actualizar_metrica(pid, escrituras, 1);
+
+    log_debug(memoria_logger, "########## HANDLE ESCRIBIR PAGINA COMPLETA FIN ##########");
 }
