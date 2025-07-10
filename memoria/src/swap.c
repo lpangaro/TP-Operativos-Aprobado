@@ -75,35 +75,33 @@ void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
     int entradas = entradas_por_tabla();
     int paginas_escritas = 0;
 
+    log_debug(memoria_logger, "paginas_escritas antes de arrancar a loopear: %d", paginas_escritas);
+
     for (int i = 0; i < entradas; i++) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
 
         if (!entrada->presente)
             continue;
 
-        // Si es hoja (último nivel)
-        if (tabla->nivel == cantidad_niveles() - 1) {
+        // Si es hoja
+        if (entrada->es_hoja) {
 
             // Validar frame
-            int frame = entrada->link.nroFrame;
-            if (frame < 0 || frame >= CANTIDAD_MARCOS) {
-                log_warning(memoria_logger,
-                            "SWAP: Entrada %d en nivel %d tiene frame inválido (%d), se saltea.",
-                            i, tabla->nivel, frame);
+            if (entrada->link.nroFrame == -1) {
                 continue;
             }
 
-            void* contenido = obtener_contenido_de_frame(frame);
+            void* contenido = obtener_contenido_de_frame(entrada->link.nroFrame);
+
             if (!contenido) {
-                log_warning(memoria_logger,
-                            "SWAP: No se pudo obtener contenido del frame %d (entrada %d, nivel %d)",
-                            frame, i, tabla->nivel);
+                log_warning(memoria_logger, "SWAP: No se pudo obtener contenido del frame %d (entrada %d, nivel %d)",
+                            entrada->link.nroFrame, i, tabla->nivel);
                 continue;
             }
 
             fwrite(contenido, 1, tam_pagina(), swapfile);
             paginas_escritas++;
-            log_debug(memoria_logger, "SWAP: Escribiendo frame %d (nivel %d), total hasta ahora: %d", frame, tabla->nivel, paginas_escritas);
+            log_debug(memoria_logger, "SWAP: Escribiendo frame %d (nivel %d), total hasta ahora: %d", entrada->link.nroFrame, tabla->nivel, paginas_escritas);
             log_debug(memoria_logger, "Contenido del frame: %s", (char*)contenido);
             free(contenido);
 
@@ -132,17 +130,19 @@ void* obtener_contenido_de_frame(int frame) {
     }
 
     // Calcular dirección base del frame en memoria
-    int tamanio_pagina = tam_pagina();
-    void* base_frame = MEMORIA_USUARIO + (frame * tamanio_pagina);
+    void* base_frame = (char*)MEMORIA_USUARIO + (frame * tam_pagina());
+
+    //log_debug(memoria_logger, "base_frame %p = MEMORIA_USUARIO %p + (nro_frame %d * tam_pagina %d)", base_frame, MEMORIA_USUARIO, frame, tam_pagina());
+    //log_debug(memoria_logger, "base del frame %d: %p", frame, base_frame);
 
     // Copiar contenido a una nueva zona de memoria
-    void* contenido = malloc(tamanio_pagina);
+    void* contenido = malloc(tam_pagina());
     if (!contenido) {
         log_error(memoria_logger, "Fallo al reservar memoria para el contenido del frame %d", frame);
         return NULL;
     }
 
-    memcpy(contenido, base_frame, tamanio_pagina);
+    memcpy(contenido, base_frame, tam_pagina());
     return contenido;
 }
 
@@ -186,23 +186,18 @@ bool restaurar_proceso_desde_swap(int pid) {
     size_t tam_bloque = fin - inicio;
     int cantidad_paginas = tam_bloque / tam_pagina();
 
-    log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d",
-        pid, (int)tam_bloque, cantidad_paginas);
+    //log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d", pid, (int)tam_bloque, cantidad_paginas);
     
 
     // Verificar marcos libres suficientes
-    pthread_mutex_lock(&mutex_bitmap);
     int marcos_libres = contar_marcos_libres();
 
     if (marcos_libres < cantidad_paginas) {
         log_debug(memoria_logger, "No hay marcos suficientes para restaurar PID %d. Marcos libres %d/%d, marcos necesitados %d",
             pid, marcos_libres, CANTIDAD_MARCOS, cantidad_paginas);
-
-        pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
         free(contenido_total);
-
         return false;
     }
 
@@ -212,6 +207,7 @@ bool restaurar_proceso_desde_swap(int pid) {
         log_error(memoria_logger, "No se encontró tabla de páginas para PID %d", pid);
         free(contenido_total);
         fclose(archivo);
+        pthread_mutex_unlock(&mutex_swap);
         return false;
     }
 
@@ -246,8 +242,6 @@ bool restaurar_proceso_desde_swap(int pid) {
         entrada->link.nroFrame = frame;
         free(camino_tablas);
     }
-
-    pthread_mutex_unlock(&mutex_bitmap);
 
     // Eliminar bloque del swapfile
     char* inicio_bloque = inicio - strlen(inicio_tag); // Volver al inicio del tag

@@ -193,8 +193,6 @@ void handle_acceso_tabla_paginas(int socket){
 
 // ------------------------------------------ LEER MEMORIA ------------------------------------------
 
-// PENDIENTE REVISAR
-
 void handle_leer_memoria(int socket){
 
     t_buffer* buffer = recibir_buffer(socket);
@@ -203,12 +201,30 @@ void handle_leer_memoria(int socket){
     int size = extraer_int_del_buffer(buffer); // cantidad de bytes a leer
     eliminar_buffer(buffer);
 
+    log_debug(memoria_logger, "##### PRUEBA ACTUAL - direccion fisica: %d", direccion_fisica);
+    log_debug(memoria_logger, "##### PRUEBA ACTUAL - cantidad de bytes a leer: %d", size);
+
     t_buffer* buffer_rta = crear_buffer();
-    if (direccion_fisica < 0 || direccion_fisica + size > tam_memoria()) {
+
+    // Validar que no se pase del final de página
+    if(direccion_fisica < 0){
         cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+        
+    } else if ((direccion_fisica + size) > tam_pagina()){
+        cargar_string_al_buffer(buffer_rta, "ERROR: Acceso fuera de rango");
+
     } else {
         void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
-        log_debug(memoria_logger, "Direccion leida: %s", (char*) direccion_real);
+        log_debug(memoria_logger, "Direccion real: %s", (char*) direccion_real);
+
+        // Leer size bytes
+        char* buffer_str = malloc(sizeof(char) * size);
+        if (!buffer_str) {
+            log_error(memoria_logger, "Error al reservar memoria para leer.");
+            return;
+        }
+        memcpy(buffer_str, direccion_real, size);
+
         cargar_string_al_buffer(buffer_rta, (char*)direccion_real);
     }
 
@@ -328,7 +344,6 @@ void handle_escribir_pagina_completa(int socket) {
 
     void* direccion_real = (char*)MEMORIA_USUARIO + direccion_fisica;
 
-    
     // Limpiar la página completa primero
     memset(direccion_real, 0, tam_pagina());
     

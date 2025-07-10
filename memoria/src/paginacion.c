@@ -155,18 +155,13 @@ int obtener_numero_marco(int pid, int *camino_tabla_paginas)
 
         // Si la entrada es hoja, devuelve el número de frame asociado al número de página presente en la entrada
         if (entrada->es_hoja) {
-            log_debug(memoria_logger, "OBTENER NUMERO MARCO - Entrada actual.es hoja  = %s", entrada->es_hoja ? "true" : "false");
-            return (nivel != (cantidad_niveles() - 1))
-                        ? entrada->link.nroFrame
-                        : -1;   // Inconsistencia (hoja prematura)
+            return entrada->link.nroFrame;
 
         // Si la entrada no es hoja, sobreescribe tabla_actual a la próxima tabla
         } else {
             if (entrada->link.sgteTP == NULL) {
-                log_warning(memoria_logger, "OBTENER NUMERO MARCO - La entrada NO ES HOJA y NO HAY LINK a siguiente tabla");
                 return -1;
             } else {
-                log_debug(memoria_logger, "OBTENER NUMERO MARCO - Se pasa a siguiente tabla");
                 tabla_actual = entrada->link.sgteTP;
             }
         }
