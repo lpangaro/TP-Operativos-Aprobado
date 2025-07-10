@@ -39,7 +39,7 @@ void* handle_connection(void* arg) {
             manejar_operacion_cpu(operacion, client_socket);
         }
 
-    } else if (operacion = -1) {
+    } else if (operacion == -1) {
         log_warning(memoria_logger, "CPU desconectada");
 
     } else {    
@@ -61,8 +61,7 @@ void aplicar_retardo_memoria(int operacion){
 
     usleep(retardo);
 
-    float retardo_segundos = (float) retardo_memoria() / 1000;
-    //log_debug(memoria_logger, "Se aplicó retardo de memoria de %d milisegundos, o %f segundos", retardo_memoria(), retardo_segundos);
+    //log_debug(memoria_logger, "Se aplicó retardo de memoria de %d milisegundos, o %f segundos", retardo_memoria(), (float) retardo_memoria() / 1000);
 }
 
 
