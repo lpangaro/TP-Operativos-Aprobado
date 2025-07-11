@@ -40,6 +40,9 @@ void planificador_largo_plazo(){
             if (se_pudo_reanudar == true) {
                 log_debug(kernel_logger, "Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
                 
+                // Reset memoria_llena flag when a process is successfully resumed
+                memoria_llena = false;
+                
                 // Cambiar estado a READY y agregarlo a la cola READY
                 cambiar_estado(pcb, READY);
                 pthread_mutex_lock(&mutex_cola_ready);
@@ -57,6 +60,9 @@ void planificador_largo_plazo(){
             log_error(kernel_logger, "Operacion No Esperada");
 
         }
+        
+        // Close the ephemeral connection
+        close(socket_memoria_largo_plazo);
         return;
     }
 
@@ -92,6 +98,9 @@ void planificador_largo_plazo(){
         t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         log_debug(kernel_logger, "Memoria aceptó la creación del proceso");
         
+        // Reset memoria_llena flag on successful process initialization
+        memoria_llena = false;
+        
         cambiar_estado(pcb, READY);
         pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb);
@@ -104,6 +113,9 @@ void planificador_largo_plazo(){
         
         log_warning(kernel_logger, "No se puede crear el proceso: %s", mensaje_error);
         
+        // Set memoria_llena flag when memory reports insufficient space
+        memoria_llena = true;
+        
         // Si hay error, devolver el proceso a NEW
         pthread_mutex_lock(&mutex_cola_new);
         queue_push(cola_new, pcb);
@@ -112,6 +124,9 @@ void planificador_largo_plazo(){
         free(mensaje_error);
         eliminar_buffer(buffer_resp);
     }
+    
+    // Close the ephemeral connection
+    close(socket_memoria_largo_plazo);
 }
 
 

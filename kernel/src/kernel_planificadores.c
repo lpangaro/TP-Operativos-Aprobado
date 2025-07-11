@@ -31,7 +31,12 @@ void* hilo_planificador_largo_plazo(void* arg) {
     log_debug(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
     
     while (planificador_activo) {   
-        if (!queue_is_empty(cola_new)) {
+        // Siempre procesar SUSP_READY primero (tienen prioridad)
+        if (!queue_is_empty(cola_susp_ready)) {
+            planificador_largo_plazo();
+        }
+        // Solo procesar NEW si memoria no está llena
+        else if (!queue_is_empty(cola_new) && !memoria_llena) {
             planificador_largo_plazo();
         }
     }

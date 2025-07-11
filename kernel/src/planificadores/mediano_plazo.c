@@ -101,6 +101,9 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     queue_push(cola_susp_ready, pcb);
     cambiar_estado(pcb, SUSP_READY);
     
+    // Al pasar un proceso a SUSP_READY, puede liberar memoria para nuevos procesos
+    memoria_llena = false;
+    
     // log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY - activando planificador de largo plazo", pcb->PID);
     
     // Activar planificador de largo plazo inmediatamente para que el proceso pueda pasar a READY

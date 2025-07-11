@@ -67,4 +67,7 @@ pthread_t hilo_plp;
 pthread_t hilo_pcp;
 bool planificador_activo = false;
 
+// Flag para controlar el estado de memoria
+bool memoria_llena = false;
+
 

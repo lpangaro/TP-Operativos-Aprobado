@@ -118,6 +118,9 @@ void finalizar_proceso(t_pcb* pcb) {
     int cod_op = recibir_operacion(socket_memoria);
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_debug(kernel_logger, "Memoria confirmó finalización del proceso %d", pid);
+        
+        // Reset memoria_llena flag when a process terminates and frees memory
+        memoria_llena = false;
     } else {
         log_error(kernel_logger, "Error al finalizar proceso %d en memoria", pid);
     }
@@ -304,12 +307,11 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
-        // Usar finalizar_proceso en lugar de free directo
-        finalizar_proceso(pcb);
+        log_error(kernel_logger, "PID: %d - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
+        pcb->estado_actual = EXIT_P;
+        log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE \033[0mal estado \x1b[34mEXIT", pid);
+        free(pcb);
         free(pcb_io);
-        
-        // Activar planificador de corto plazo para continuar
-        planificador_corto_plazo();
         return;
     }
 

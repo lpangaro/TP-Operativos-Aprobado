@@ -369,6 +369,9 @@ void handle_finalizar_proceso(int socket)
     
     free(pid_str);
 
+    //muestro cuanta memoria queda y que proceso finalizo
+    log_debug(memoria_logger, "Memoria liberada por finalización del proceso %d. Memoria disponible: %d bytes", pid, memoria_disponible());
+
     // Enviar confirmación a Kernel
     t_buffer *buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, "OK");

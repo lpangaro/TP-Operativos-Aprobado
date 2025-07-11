@@ -134,6 +134,9 @@ extern pthread_t hilo_plp;
 extern pthread_t hilo_pcp;
 extern bool planificador_activo;
 
+// Flag para controlar cuando memoria está llena
+extern bool memoria_llena;
+
 #include "cpu_kernel_dispatch.h"
 #include "cpu_kernel_interrupt.h"
 #include "kernel_communications.h"
