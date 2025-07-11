@@ -111,6 +111,9 @@ void* handle_connection(void* arg) {
                 break;
             }
 
+            // Aplicar retardo de memoria para cada operación subsecuente
+            aplicar_retardo_memoria(operacion);
+            
             manejar_operacion_cpu(operacion, client_socket);
         }
 
@@ -126,6 +129,12 @@ void* handle_connection(void* arg) {
 
 
 void aplicar_retardo_memoria(int operacion){
+    // Aplicar retardo solo a operaciones que realmente acceden a memoria
+    // Excluir handshakes y operaciones de control
+    if (operacion == CPU_M_HANDSHAKE || operacion == M_CPU_HANDSHAKE) {
+        return; // No aplicar retardo a handshakes
+    }
+    
     // Multiplico por 1000 para convertir milisegundos a microsegundos. usleep() recibe microsegundos.
     int retardo = retardo_memoria() * 1000;
     
@@ -135,8 +144,6 @@ void aplicar_retardo_memoria(int operacion){
     }
 
     usleep(retardo);
-
-    //log_debug(memoria_logger, "Se aplicó retardo de memoria de %d milisegundos, o %f segundos", retardo_memoria(), (float) retardo_memoria() / 1000);
 }
 
 

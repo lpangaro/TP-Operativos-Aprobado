@@ -304,11 +304,12 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
-        log_error(kernel_logger, "PID: %d - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
-        pcb->estado_actual = EXIT_P;
-        log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE \033[0mal estado \x1b[34mEXIT", pid);
-        free(pcb);
+        // Usar finalizar_proceso en lugar de free directo
+        finalizar_proceso(pcb);
         free(pcb_io);
+        
+        // Activar planificador de corto plazo para continuar
+        planificador_corto_plazo();
         return;
     }
 
@@ -466,7 +467,6 @@ void atender_desconexion_io(int socket) {
         pthread_mutex_unlock(&mutex_lista_susp_blocked);
         
         finalizar_proceso(pcb_io->pcb);
-        log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pid_proceso, nombre_io);
         free(pcb_io);
         dispositivo->pcb_io = NULL;
     }
@@ -504,7 +504,6 @@ void atender_desconexion_io(int socket) {
                     pthread_mutex_unlock(&mutex_lista_susp_blocked);
                     
                     finalizar_proceso(pcb_io_encolado->pcb);
-                    log_info(kernel_logger, "PID: %d - Finaliza por desconexión de IO (%s)", pid_encolado, nombre_io);
                     free(pcb_io_encolado);
                 }
             }

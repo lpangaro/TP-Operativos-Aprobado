@@ -30,6 +30,9 @@ void crear_swapfile() {
 
 void escribir_proceso_en_swap(int pid) {
 
+    // Aplicar retardo de SWAP
+    usleep(retardo_swap() * 1000); // Convertir milisegundos a microsegundos
+
     // Obtener tabla raíz
     TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
     if (!raiz) {
@@ -150,6 +153,9 @@ void* obtener_contenido_de_frame(int frame) {
 
 
 bool restaurar_proceso_desde_swap(int pid) {
+
+    // Aplicar retardo de SWAP
+    usleep(retardo_swap() * 1000); // Convertir milisegundos a microsegundos
 
     pthread_mutex_lock(&mutex_swap);
 

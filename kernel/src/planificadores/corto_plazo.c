@@ -96,7 +96,7 @@ void planificador_corto_plazo(){
 
             if(pcb->estimacion_actual < rafaga_restante){
                 // El nuevo proceso tiene menor tiempo -> DESALOJAR
-                log_info(kernel_logger, "## SRT: Desalojando PID %d (tiempo restante: %ld) por PID %d (estimación: %ld)", 
+                log_debug(kernel_logger, "## SRT: Desalojando PID %d (tiempo restante: %ld) por PID %d (estimación: %ld)", 
                          cpu_candidata_desalojo->pcb->PID, rafaga_restante, pcb->PID, pcb->estimacion_actual);
                 desalojar_proceso(cpu_candidata_desalojo, pcb);
                 pthread_mutex_unlock(&mutex_cpus);
@@ -292,9 +292,7 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     actualizar_estimacion(proceso_desalojado);
     
     // Encolar el proceso desalojado de nuevo en READY
-    pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, proceso_desalojado);
-    pthread_mutex_unlock(&mutex_cola_ready);
     
     // Asignar el nuevo proceso a la CPU
     cpu_a_desalojar->pcb = nuevo_proceso;
@@ -311,7 +309,4 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
 
     t_paquete* paquete_despachar = crear_paquete(K_CPU_EXEC_PROCESO, buffer_despachar);
     enviar_paquete(paquete_despachar, cpu_a_desalojar->socket_dispatch);
-
-    log_debug(kernel_logger, "## SRT: Proceso PID %d en EXEC, reemplazando a PID %d", 
-             nuevo_proceso->PID, proceso_desalojado->PID);
 }
