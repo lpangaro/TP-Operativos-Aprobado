@@ -195,10 +195,15 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
                 destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
             }
 
-            // Si es hoja, opcionalmente liberar el frame (si usás gestión de frames dinámica)
-            // ⚠️ Asegurate de que nroFrame sea válido antes de liberar
-            // if (es_hoja && entrada->link.nroFrame != -1)
-            //     liberar_frame(entrada->link.nroFrame);
+            // Si es hoja, liberar el frame y actualizar contadores de memoria
+            if (es_hoja && entrada->link.nroFrame != -1) {
+                pthread_mutex_lock(&mutex_bitmap);
+                liberar_frame(entrada->link.nroFrame);
+                pthread_mutex_unlock(&mutex_bitmap);
+                
+                // Actualizar contador de memoria en uso
+                registrar_disponibilidad_memoria(tam_pagina());
+            }
         }
     }
 
