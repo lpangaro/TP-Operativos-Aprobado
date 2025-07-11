@@ -81,6 +81,7 @@ extern t_list* lista_blocked;
 // Semaforos
 extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_new;
+extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_cpus;
 
 extern int proximo_pid; // PID del próximo proceso a crear

@@ -21,8 +21,11 @@ void planificador_largo_plazo(){
     }
     
     // Prioridad 1: Procesos en SUSP_READY (tienen prioridad sobre NEW)
+    pthread_mutex_lock(&mutex_cola_susp_ready);
     if (!queue_is_empty(cola_susp_ready)) {
         pcb = queue_pop(cola_susp_ready);
+        pthread_mutex_unlock(&mutex_cola_susp_ready);
+        
         log_debug(kernel_logger, "Planificador Largo Plazo: Seleccionando proceso de SUSP_READY - PID: %d", pcb->PID);
         
         t_buffer* buffer = crear_buffer();
@@ -52,7 +55,9 @@ void planificador_largo_plazo(){
             else {
                 log_error(kernel_logger, "Error al reanudar proceso %d desde SWAP", pcb->PID);
                 // En caso de error, volver a encolar en SUSP_READY
+                pthread_mutex_lock(&mutex_cola_susp_ready);
                 queue_push(cola_susp_ready, pcb);
+                pthread_mutex_unlock(&mutex_cola_susp_ready);
             }
             
             
@@ -64,6 +69,8 @@ void planificador_largo_plazo(){
         // Close the ephemeral connection
         close(socket_memoria_largo_plazo);
         return;
+    } else {
+        pthread_mutex_unlock(&mutex_cola_susp_ready);
     }
 
     // Prioridad 2: Procesos nuevos en NEW (solo si no hay procesos en SUSP_READY)

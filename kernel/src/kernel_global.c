@@ -58,6 +58,7 @@ t_dictionary * dispositivos_cpu_interrupt_bloqueados = NULL;
 // Semaforos
 pthread_mutex_t mutex_cola_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cola_new = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cola_susp_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_blocked = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_susp_blocked = PTHREAD_MUTEX_INITIALIZER;

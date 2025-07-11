@@ -91,6 +91,17 @@ int posicionDeProcesoEnLista (t_list* lista, int id) {
 
 
 void agregar_a_susp_ready(t_pcb* pcb) {
+    // Validación de parámetros
+    if (pcb == NULL) {
+        log_error(kernel_logger, "Error: PCB nulo en agregar_a_susp_ready");
+        return;
+    }
+    
+    if (cola_susp_ready == NULL) {
+        log_error(kernel_logger, "Error: cola_susp_ready no inicializada");
+        return;
+    }
+    
     pthread_mutex_lock(&mutex_lista_susp_blocked);
     int posicion = posicionDeProcesoEnLista(lista_susp_blocked, pcb->PID);
     if (posicion != -1) {
@@ -98,17 +109,20 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     }
     pthread_mutex_unlock(&mutex_lista_susp_blocked);
     
+    // CRÍTICO: Agregar mutex para cola_susp_ready
+    pthread_mutex_lock(&mutex_cola_susp_ready);
     queue_push(cola_susp_ready, pcb);
+    pthread_mutex_unlock(&mutex_cola_susp_ready);
+    
     cambiar_estado(pcb, SUSP_READY);
     
     // Al pasar un proceso a SUSP_READY, puede liberar memoria para nuevos procesos
     memoria_llena = false;
     
-    // log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY - activando planificador de largo plazo", pcb->PID);
+    log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY", pcb->PID);
     
-    // Activar planificador de largo plazo inmediatamente para que el proceso pueda pasar a READY
-    // ya que SUSP_READY tiene prioridad sobre NEW
-    planificador_largo_plazo();
+    // NO llamar directamente al planificador para evitar recursión
+    // El planificador de largo plazo se ejecuta en su propio hilo
 }
 
 

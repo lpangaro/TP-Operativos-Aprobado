@@ -41,7 +41,11 @@ void syscall_init_proc(int pid, char* archivo, int tamanio){
     // WIP falta una espera activa para poder iniciar el proceso?
         // o en realidad nunca se debería "llegar" a esta funcion syscall_init_proc si hay procesos en la cola de suspended ready
         // creo que este if es una validación que debería hacerse previo a la llamada de la syscall. pendiente revisar
-    if(queue_is_empty(cola_susp_ready)){ 
+    pthread_mutex_lock(&mutex_cola_susp_ready);
+    bool cola_susp_ready_vacia = queue_is_empty(cola_susp_ready);
+    pthread_mutex_unlock(&mutex_cola_susp_ready);
+    
+    if(cola_susp_ready_vacia){ 
         proximo_pid++;
         crear_proceso(proximo_pid, archivo, tamanio);
         // El planificador de largo plazo se ejecuta automaticamente en su hilo

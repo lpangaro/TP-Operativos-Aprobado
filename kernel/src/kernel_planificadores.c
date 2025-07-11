@@ -32,7 +32,11 @@ void* hilo_planificador_largo_plazo(void* arg) {
     
     while (planificador_activo) {   
         // Siempre procesar SUSP_READY primero (tienen prioridad)
-        if (!queue_is_empty(cola_susp_ready)) {
+        pthread_mutex_lock(&mutex_cola_susp_ready);
+        bool hay_susp_ready = !queue_is_empty(cola_susp_ready);
+        pthread_mutex_unlock(&mutex_cola_susp_ready);
+        
+        if (hay_susp_ready) {
             planificador_largo_plazo();
         }
         // Solo procesar NEW si memoria no está llena
