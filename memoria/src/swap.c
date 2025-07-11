@@ -30,6 +30,8 @@ void crear_swapfile() {
 
 void escribir_proceso_en_swap(int pid) {
 
+    log_debug(memoria_logger, "LLEGUE ACA 7");
+
     // Obtener tabla raíz
     TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
     if (!raiz) {
@@ -37,8 +39,12 @@ void escribir_proceso_en_swap(int pid) {
         return;
     }
 
+    log_debug(memoria_logger, "LLEGUE ACA 8");
+
     pthread_mutex_lock(&mutex_swap);
     
+        log_debug(memoria_logger, "LLEGUE ACA 9");
+
     // Abrimos el archivo en modo append binario
     const char* path = path_swapfile();
     FILE* swapfile = fopen(path, "ab");
@@ -46,6 +52,8 @@ void escribir_proceso_en_swap(int pid) {
         log_error(memoria_logger, "No se pudo abrir swapfile.bin para escritura.");
         return;
     }
+
+    log_debug(memoria_logger, "LLEGUE ACA 10");
 
     // Escribimos encabezado
     char inicio[12];
@@ -56,6 +64,8 @@ void escribir_proceso_en_swap(int pid) {
     int paginas_liberadas = 0;
     escribir_paginas_recursivo(swapfile, raiz, &paginas_liberadas);
 
+    log_debug(memoria_logger, "#### ESCRIBIR PROCESO EN SWAP - PID <%d> - Paginas liberadas = %d", pid, paginas_liberadas);
+
     // Escribimos final
     char fin[12];
     snprintf(fin, sizeof(fin), "FIN_%d\n", pid);
@@ -63,7 +73,7 @@ void escribir_proceso_en_swap(int pid) {
 
     fseek(swapfile, 0, SEEK_END);
     long tam = ftell(swapfile);
-    log_debug(memoria_logger, "SWAP: Tamaño del archivo después de escribir PID %d: %ld bytes", pid, tam);
+    //log_debug(memoria_logger, "SWAP: Tamaño del archivo después de escribir PID %d: %ld bytes", pid, tam);
 
     fclose(swapfile);
     pthread_mutex_unlock(&mutex_swap);
@@ -108,9 +118,9 @@ int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla, int* pagina
             // Escribir contenido de la página
             fwrite(contenido, 1, tam_pagina(), swapfile);
             (*paginas_escritas)++;
-            log_debug(memoria_logger, "SWAP: Escribiendo página lógica %d frame %d (nivel %d), total hasta ahora: %d", 
-                     nro_pagina_logica, entrada->link.nroFrame, tabla->nivel, *paginas_escritas);
-            log_debug(memoria_logger, "Contenido del frame: %s", (char*)contenido);
+            //log_debug(memoria_logger, "SWAP: Escribiendo página lógica %d frame %d (nivel %d), total hasta ahora: %d", 
+            //         nro_pagina_logica, entrada->link.nroFrame, tabla->nivel, *paginas_escritas);
+            //log_debug(memoria_logger, "Contenido del frame: %s", (char*)contenido);
             free(contenido);
 
             entrada->presente = false;
@@ -124,7 +134,7 @@ int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla, int* pagina
             escribir_paginas_recursivo(swapfile, entrada->link.sgteTP, paginas_escritas);
         }
     }
-    log_debug(memoria_logger, "SWAP: Escribiendo %d páginas del nivel %d", *paginas_escritas, tabla->nivel);
+    //log_debug(memoria_logger, "SWAP: Escribiendo %d páginas del nivel %d", *paginas_escritas, tabla->nivel);
     return *paginas_escritas;
 }
 
@@ -205,7 +215,12 @@ bool restaurar_proceso_desde_swap(int pid) {
     log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d",
     pid, (int)tam_bloque, cantidad_paginas);
 
+
+    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX BITMAP 1");
+
     pthread_mutex_lock(&mutex_bitmap);
+
+    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX BITMAP 2");
     
     // Verificar marcos libres suficientes
     int marcos_libres = contar_marcos_libres();
@@ -218,11 +233,17 @@ bool restaurar_proceso_desde_swap(int pid) {
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
         free(contenido_total);
+
+        log_debug(memoria_logger, "RETORNA FALSE");
+
         return false;
     }
 
     // Obtener tabla de páginas raíz del proceso
     TABLA_PAGINAS* tabla_raiz = obtenerTablaRaiz(pid);
+
+            log_debug(memoria_logger, "OBTIENE TABLA RAIZ");
+
 
     // Si no encuentra la tabla raíz, cierra el archivo SWAP y libera mutexs
     if (!tabla_raiz) {
@@ -231,8 +252,13 @@ bool restaurar_proceso_desde_swap(int pid) {
         pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
+
+                    log_debug(memoria_logger, "RETORNA FALSE");
+
         return false;
     }
+
+                    log_debug(memoria_logger, "ANTES DE RESTAURAR CONTENIDO");
 
     // Restaurar contenido página por página
     char* pos_actual = inicio;
@@ -242,10 +268,19 @@ bool restaurar_proceso_desde_swap(int pid) {
         memcpy(&nro_pagina_logica, pos_actual, sizeof(int));
         pos_actual += sizeof(int);
         
+                            log_debug(memoria_logger, "ANTES DE LEER DATOS DE LA PAGINA");
+
         // Leer datos de la página
         void* datos_pagina = malloc(tam_pagina());
         memcpy(datos_pagina, pos_actual, tam_pagina());
         pos_actual += tam_pagina();
+
+            log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX MEMORIA 1");
+
+
+        pthread_mutex_lock(&mutex_reservar_memoria);
+
+                    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX MEMORIA 2");
 
         int frame = reservar_frame_libre();
 
@@ -253,11 +288,15 @@ bool restaurar_proceso_desde_swap(int pid) {
         if (frame == -1) {
             log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos porque tiene el mutex de BITMAP");
             free(datos_pagina);
+            pthread_mutex_unlock(&mutex_memoria);
             pthread_mutex_unlock(&mutex_bitmap);
             fclose(archivo);
             pthread_mutex_unlock(&mutex_swap);
             break;
         }
+
+        registrar_uso_memoria(tam_pagina());
+        pthread_mutex_unlock(&mutex_reservar_memoria);
 
         escribir_en_frame(frame, datos_pagina);
         free(datos_pagina);

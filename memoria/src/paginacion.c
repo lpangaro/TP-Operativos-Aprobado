@@ -260,15 +260,12 @@ int contar_marcos_ocupados(void) {
 
 
 int contar_marcos_libres(void) {
-
     int total_libres = 0;
-
     for (int f = 0; f < CANTIDAD_MARCOS; ++f) {
         if ((BITMAP_MARCOS[f / 8] & (1u << (f % 8))) == 0) {
             total_libres++;
         }
     }
-
     return total_libres;
 }
 

@@ -3,6 +3,7 @@
 int manejar_operacion_kernel(op_code_t operacion, int socket)
 {
     log_conexion_kernel(socket);
+    log_debug(memoria_logger, "KERNEL MANDO %d", (int)operacion);
 
     switch (operacion)
     {
@@ -180,19 +181,32 @@ void handle_suspender_proceso(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
+    log_debug(memoria_logger, "LLEGUE ACA");
+
     // WIP mensaje de pid inválido
     if(pid < 0){
+            log_debug(memoria_logger, "LLEGUE ACA 1 ");
+
     }
+
+        log_debug(memoria_logger, "LLEGUE ACA 2");
 
     escribir_proceso_en_swap(pid);
 
+    log_debug(memoria_logger, "LLEGUE ACA 3");
+
     // Loguear métrica
     actualizar_metrica(pid, bajadasSWAP, 1);
+
+        log_debug(memoria_logger, "LLEGUE ACA 4");
 
     t_buffer *buffer_rta = crear_buffer();
     cargar_int_al_buffer(buffer_rta, 0);
     t_paquete *paquete = crear_paquete(M_K_PROCESO_SUSPENDIDO, buffer_rta);
     enviar_paquete(paquete, socket);
+
+        log_debug(memoria_logger, "LLEGUE ACA 5");
+
 }
 
 // ------------------------------------------------ HANDLE DES-SUSPENDER PROCESO ------------------------------------------------
