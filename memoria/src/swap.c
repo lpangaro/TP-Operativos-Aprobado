@@ -53,7 +53,8 @@ void escribir_proceso_en_swap(int pid) {
     fwrite(inicio, sizeof(char), strlen(inicio), swapfile);
 
     // Escribir páginas presentes
-    int paginas_liberadas = escribir_paginas_recursivo(swapfile, raiz);
+    int paginas_liberadas = 0;
+    escribir_paginas_recursivo(swapfile, raiz, &paginas_liberadas);
 
     // Escribimos final
     char fin[12];
@@ -74,10 +75,9 @@ void escribir_proceso_en_swap(int pid) {
 
 
 // Escribe las páginas del proceso en SWAP, y devuelve la cantidad de páginas a liberar
-int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
+int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla, int* paginas_escritas) {
 
     int entradas = entradas_por_tabla();
-    int paginas_escritas = 0;
 
     for (int i = 0; i < entradas; i++) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
@@ -101,9 +101,15 @@ int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
                 continue;
             }
 
+            // Escribir número de página lógica primero (4 bytes)
+            int nro_pagina_logica = entrada->nroPag;
+            fwrite(&nro_pagina_logica, sizeof(int), 1, swapfile);
+            
+            // Escribir contenido de la página
             fwrite(contenido, 1, tam_pagina(), swapfile);
-            paginas_escritas++;
-            log_debug(memoria_logger, "SWAP: Escribiendo frame %d (nivel %d), total hasta ahora: %d", entrada->link.nroFrame, tabla->nivel, paginas_escritas);
+            (*paginas_escritas)++;
+            log_debug(memoria_logger, "SWAP: Escribiendo página lógica %d frame %d (nivel %d), total hasta ahora: %d", 
+                     nro_pagina_logica, entrada->link.nroFrame, tabla->nivel, *paginas_escritas);
             log_debug(memoria_logger, "Contenido del frame: %s", (char*)contenido);
             free(contenido);
 
@@ -115,10 +121,11 @@ int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
                 log_warning(memoria_logger, "SWAP: Entrada intermedia en nivel %d sin sgteTP (entrada %d)", tabla->nivel, i);
                 continue;
             }
-            escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
+            escribir_paginas_recursivo(swapfile, entrada->link.sgteTP, paginas_escritas);
         }
     }
-    return paginas_escritas;
+    log_debug(memoria_logger, "SWAP: Escribiendo %d páginas del nivel %d", *paginas_escritas, tabla->nivel);
+    return *paginas_escritas;
 }
 
 
@@ -190,12 +197,13 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     inicio += strlen(inicio_tag);
     size_t tam_bloque = fin - inicio;
-    int cantidad_paginas = (tam_bloque + tam_pagina() - 1) / tam_pagina(); // antes redondeaba hacia abajo, fixed
+    
+    // Cada página ahora incluye 4 bytes para el número de página lógica + tamaño de página
+    int tamanio_entrada_swap = sizeof(int) + tam_pagina();
+    int cantidad_paginas = tam_bloque / tamanio_entrada_swap;
 
     log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d",
     pid, (int)tam_bloque, cantidad_paginas);
-    
-    pthread_mutex_lock(&mutex_reservar_memoria);
 
     pthread_mutex_lock(&mutex_bitmap);
     
@@ -227,9 +235,17 @@ bool restaurar_proceso_desde_swap(int pid) {
     }
 
     // Restaurar contenido página por página
+    char* pos_actual = inicio;
     for (int i = 0; i < cantidad_paginas; i++) {
+        // Leer número de página lógica
+        int nro_pagina_logica;
+        memcpy(&nro_pagina_logica, pos_actual, sizeof(int));
+        pos_actual += sizeof(int);
+        
+        // Leer datos de la página
         void* datos_pagina = malloc(tam_pagina());
-        memcpy(datos_pagina, inicio + (i * tam_pagina()), tam_pagina());
+        memcpy(datos_pagina, pos_actual, tam_pagina());
+        pos_actual += tam_pagina();
 
         int frame = reservar_frame_libre();
 
@@ -246,20 +262,23 @@ bool restaurar_proceso_desde_swap(int pid) {
         escribir_en_frame(frame, datos_pagina);
         free(datos_pagina);
 
-        // Calcular el camino en la tabla de páginas para llegar a la página
+        // Calcular el camino en la tabla de páginas para llegar a la página lógica específica
         int* camino_tablas = malloc(sizeof(int) * cantidad_niveles());
-        calcular_camino_tabla(i, camino_tablas);
+        calcular_camino_tabla(nro_pagina_logica, camino_tablas);
 
         // Actualizar entrada de la página
         ENTRADA_TP* entrada = obtener_entrada_tp(pid, camino_tablas);
         if (!entrada) {
-            log_error(memoria_logger, "No se encontró entrada de página lógica %d para PID %d", i, pid);
+            log_error(memoria_logger, "No se encontró entrada de página lógica %d para PID %d", nro_pagina_logica, pid);
             free(camino_tablas);
             continue;
         }
 
         entrada->presente = true;
         entrada->link.nroFrame = frame;
+        entrada->nroPag = nro_pagina_logica;
+        
+        log_debug(memoria_logger, "SWAP: Restaurada página lógica %d en frame %d para PID %d", nro_pagina_logica, frame, pid);
         free(camino_tablas);
     }
 
@@ -334,20 +353,28 @@ ENTRADA_TP* obtener_entrada_tp(int pid, int* camino_tabla_paginas) {
         ENTRADA_TP* entrada = &tabla_actual->entradas[indice];
 
         if (nivel == cantidad_niveles() - 1) {
+            // Último nivel: debe ser hoja
             if (!entrada->es_hoja) {
                 log_error(memoria_logger, "Se esperaba hoja en el último nivel para PID %d", pid);
                 return NULL;
             }
             return entrada;
         } else {
+            // Nivel intermedio: debe ser tabla intermedia
             if (entrada->es_hoja) {
                 log_error(memoria_logger, "Hoja prematura en nivel %d para PID %d", nivel, pid);
                 return NULL;
             }
+            
+            // Si no existe la subtabla, crearla
             if (entrada->link.sgteTP == NULL) {
-                log_warning(memoria_logger, "Entrada sin subtabla en nivel %d para PID %d", nivel, pid);
-                return NULL;
+                log_debug(memoria_logger, "Creando subtabla en nivel %d para PID %d", nivel + 1, pid);
+                entrada->presente = true;
+                entrada->es_hoja = false;
+                entrada->nroPag = -1;
+                entrada->link.sgteTP = crear_tabla_paginas(nivel + 1);
             }
+            
             tabla_actual = entrada->link.sgteTP;
         }
     }
@@ -358,6 +385,6 @@ ENTRADA_TP* obtener_entrada_tp(int pid, int* camino_tabla_paginas) {
 
 // Busca la base del frame y escribe el contenido en memoria
 void escribir_en_frame(int frame, void* contenido) {
-    void* direccion_real = (char*)MEMORIA_USUARIO + frame;
+    void* direccion_real = (char*)MEMORIA_USUARIO + (frame * tam_pagina());
     memcpy(direccion_real, contenido, tam_pagina());
 }
