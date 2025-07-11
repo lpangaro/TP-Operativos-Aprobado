@@ -131,7 +131,7 @@ void* handle_connection(void* arg) {
 void aplicar_retardo_memoria(int operacion){
     // Aplicar retardo solo a operaciones que realmente acceden a memoria
     // Excluir handshakes y operaciones de control
-    if (operacion == CPU_M_HANDSHAKE || operacion == M_CPU_HANDSHAKE) {
+    if (operacion == CPU_M_HANDSHAKE || operacion == K_M_HANDSHAKE) {
         return; // No aplicar retardo a handshakes
     }
     

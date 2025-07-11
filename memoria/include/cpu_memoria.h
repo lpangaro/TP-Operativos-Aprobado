@@ -5,14 +5,10 @@
 #include <stdlib.h>
 #include <utils/utils.h>
 
-void cargar_bytes_al_buffer(t_buffer* buffer, void* origen, int cantidad);
-void extraer_bytes_del_buffer(t_buffer* buffer, void* destino, int cantidad);
-
-
-
-// Gestión de CPU
+#include "../include/memoria.h"
 
 int manejar_operacion_cpu(op_code_t operacion, int socket);
+
 void handle_handshake_cpu(int socket);
 void handle_solicitar_instruccion(int socket);
 void handle_acceso_tabla_paginas(int socket);

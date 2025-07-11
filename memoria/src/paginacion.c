@@ -1,6 +1,5 @@
 #include "../include/memoria.h"
 
-
 /** Bytes de la memoria de usuario en uso */
 int memoria_usada(void){
     pthread_mutex_lock(&mutex_memoria);

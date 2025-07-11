@@ -8,12 +8,17 @@
 #include <string.h>
 #include <utils/utils.h>
 #include <pthread.h>
+#include <math.h>
+#include <time.h>
+#include <commons/temporal.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include "paginacion.h"
-#include "kernel_memoria.h"
 #include "cpu_memoria.h"
 #include "logs.h"
 #include "instrucciones.h"
+#include "kernel_memoria.h"
 
 typedef struct {
     t_list* lista_instrucciones;

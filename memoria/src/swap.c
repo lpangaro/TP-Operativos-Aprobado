@@ -71,8 +71,8 @@ void escribir_proceso_en_swap(int pid) {
     snprintf(fin, sizeof(fin), "FIN_%d\n", pid);
     fwrite(fin, sizeof(char), strlen(fin), swapfile);
 
-    fseek(swapfile, 0, SEEK_END);
-    long tam = ftell(swapfile);
+    //fseek(swapfile, 0, SEEK_END);
+    //long tam = ftell(swapfile);
     //log_debug(memoria_logger, "SWAP: Tamaño del archivo después de escribir PID %d: %ld bytes", pid, tam);
 
     fclose(swapfile);

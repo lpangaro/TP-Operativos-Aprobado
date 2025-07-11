@@ -39,8 +39,6 @@ int main(int argc, char* argv[]) {
 
         *p_socket = client_socket;
 
-        
-
         if (pthread_create(&thread, NULL, handle_connection, p_socket) != 0) {
             log_error(memoria_logger, "No se pudo crear hilo para nueva conexión.");
             close(client_socket);
@@ -48,7 +46,6 @@ int main(int argc, char* argv[]) {
         } else {
             pthread_detach(thread); // Liberar recursos automáticamente cuando el hilo termine
         }
-
     }
 
     // ---------------------------------------- TERMINATION ----------------------------------------

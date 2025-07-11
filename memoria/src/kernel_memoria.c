@@ -1,82 +1,41 @@
 #include "../include/kernel_memoria.h"
 
-int manejar_operacion_kernel(op_code_t operacion, int socket)
-{
+int manejar_operacion_kernel(op_code_t operacion, int socket){
+    
     log_conexion_kernel(socket);
-    log_debug(memoria_logger, "KERNEL MANDO %d", (int)operacion);
+ 
+    switch (operacion){
+        case K_M_INIT_PROCESO:
+            handle_init_proceso(socket);
+            break;
 
-    switch (operacion)
-    {
-    case K_M_INIT_PROCESO:
-        handle_init_proceso(socket);
-        break;
+        case K_M_SUSPENDER_PROCESO:
+            handle_suspender_proceso(socket);
+            break;
 
-    case K_M_SUSPENDER_PROCESO:
-        handle_suspender_proceso(socket);
-        break;
+        case K_M_REANUDAR_PROCESO:
+            handle_reanudar_proceso(socket);
+            break;
 
-    case K_M_REANUDAR_PROCESO:
-        handle_reanudar_proceso(socket);
-        break;
+        case K_M_FINALIZAR_PROCESO:
+            handle_finalizar_proceso(socket);
+            break;
 
-    case K_M_FINALIZAR_PROCESO:
-        handle_finalizar_proceso(socket);
-        break;
+        case K_M_MEMORY_DUMP:
+            handle_memory_dump(socket);
+            break;
 
-    case K_M_MEMORY_DUMP:
-        handle_memory_dump(socket);
-        break;
-
-    default:
-        return -1;
+        default:
+            log_error(memoria_logger, "Operación Kernel desconocida: %d", operacion);
+            return -1;
     }
 
     return 1;
 }
 
-// ------------------------------------------------ HANDLE INIT PROCESO ------------------------------------------------
 
 
-void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int indent, int pid) {
-    if (!tabla) return;
-
-    int cant_entradas = entradas_por_tabla();
-
-    for (int i = 0; i < cant_entradas; i++) {
-        ENTRADA_TP *entrada = &tabla->entradas[i];
-
-        char linea[512];              // Línea de log más larga por ASCII
-        char indentacion[64] = {0};   // Indentación ASCII
-
-        // Crear indentación visual
-        for (int j = 0; j < indent && j < 32; j++) {
-            strcat(indentacion, (j == indent - 1) ? "  └─" : "  │ ");
-        }
-
-        if (entrada->es_hoja) {
-            snprintf(linea, sizeof(linea),
-                "%s[H] PID %d | Nivel %d | Entrada %2d | Página: %2d | Presente: %s | Frame: %2d",
-                indentacion, pid, tabla->nivel, i,
-                entrada->nroPag,
-                entrada->presente ? "sí" : "no",
-                entrada->link.nroFrame);
-        } else {
-            snprintf(linea, sizeof(linea),
-                "%s[T] PID %d | Nivel %d | Entrada %2d | Tabla intermedia | Presente: %s",
-                indentacion, pid, tabla->nivel, i,
-                entrada->presente ? "sí" : "no");
-        }
-
-        log_debug(memoria_logger, "%s", linea);
-
-        // Recorrer siguiente tabla si existe
-        if (!entrada->es_hoja && entrada->presente && entrada->link.sgteTP != NULL) {
-            imprimir_tabla_paginas(entrada->link.sgteTP, indent + 1, pid);
-        }
-    }
-}
-
-
+// ---------------------------------------------------- HANDLE INIT PROCESO ----------------------------------------------------
 
 
 void handle_init_proceso(int socket)
@@ -172,7 +131,10 @@ void handle_init_proceso(int socket)
     free(nombre_archivo);
 }
 
-// ------------------------------------------------ HANDLE SUSPENDER PROCESO ------------------------------------------------
+
+
+// ---------------------------------------------------- HANDLE SUSPENDER PROCESO ----------------------------------------------------
+
 
 void handle_suspender_proceso(int socket)
 {
@@ -209,7 +171,10 @@ void handle_suspender_proceso(int socket)
 
 }
 
-// ------------------------------------------------ HANDLE DES-SUSPENDER PROCESO ------------------------------------------------
+
+
+// ---------------------------------------------------- HANDLE REANUDAR PROCESO ----------------------------------------------------
+
 
 void handle_reanudar_proceso(int socket)
 {
@@ -247,7 +212,10 @@ void handle_reanudar_proceso(int socket)
     }
 }
 
-// ------------------------------------------------ HANDLE MEMORY DUMP ------------------------------------------------
+
+
+// ---------------------------------------------------- HANDLE MEMORY DUMP ----------------------------------------------------
+
 
 void handle_memory_dump(int socket)
 {
@@ -337,7 +305,10 @@ void handle_memory_dump(int socket)
     enviar_paquete(paquete, socket);
 }
 
-// ------------------------------------------------ HANDLE FINALIZACION PROCESO ------------------------------------------------
+
+
+// ---------------------------------------------------- HANDLE FINALIZACION PROCESO ----------------------------------------------------
+
 
 /** Finalización de proceso
  * Al ser finalizado un proceso:
@@ -394,6 +365,10 @@ void handle_finalizar_proceso(int socket)
 }
 
 
+
+// ---------------------------------------------------- AUXILIARES ----------------------------------------------------
+
+
 void destruir_info_proceso(t_info_p* info) {
 
     void destruir_instruccion(void* elem) {
@@ -407,4 +382,44 @@ void destruir_info_proceso(t_info_p* info) {
 
     list_destroy_and_destroy_elements(info->lista_instrucciones, destruir_instruccion);
     free(info);
+}
+
+
+void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int indent, int pid) {
+    if (!tabla) return;
+
+    int cant_entradas = entradas_por_tabla();
+
+    for (int i = 0; i < cant_entradas; i++) {
+        ENTRADA_TP *entrada = &tabla->entradas[i];
+
+        char linea[512];              // Línea de log más larga por ASCII
+        char indentacion[64] = {0};   // Indentación ASCII
+
+        // Crear indentación visual
+        for (int j = 0; j < indent && j < 32; j++) {
+            strcat(indentacion, (j == indent - 1) ? "  └─" : "  │ ");
+        }
+
+        if (entrada->es_hoja) {
+            snprintf(linea, sizeof(linea),
+                "%s[H] PID %d | Nivel %d | Entrada %2d | Página: %2d | Presente: %s | Frame: %2d",
+                indentacion, pid, tabla->nivel, i,
+                entrada->nroPag,
+                entrada->presente ? "sí" : "no",
+                entrada->link.nroFrame);
+        } else {
+            snprintf(linea, sizeof(linea),
+                "%s[T] PID %d | Nivel %d | Entrada %2d | Tabla intermedia | Presente: %s",
+                indentacion, pid, tabla->nivel, i,
+                entrada->presente ? "sí" : "no");
+        }
+
+        log_debug(memoria_logger, "%s", linea);
+
+        // Recorrer siguiente tabla si existe
+        if (!entrada->es_hoja && entrada->presente && entrada->link.sgteTP != NULL) {
+            imprimir_tabla_paginas(entrada->link.sgteTP, indent + 1, pid);
+        }
+    }
 }

@@ -1,12 +1,9 @@
 #include "../include/cpu_memoria.h"
-#include "../include/memoria.h"
-
-
 
 int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
     switch (operacion) {
-        case CPU_M_HANDSHAKE: // -> tam_pagina, tam_memoria, entradas_por_tabla, cant_nivele
+        case CPU_M_HANDSHAKE:
             handle_handshake_cpu(socket);
             break;
 
@@ -35,7 +32,8 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
             break;
 
         default:
-            log_error(memoria_logger, "Operación CPU desconocida: %d", operacion); break;
+            log_error(memoria_logger, "Operación CPU desconocida: %d", operacion);
+            return -1;
     }
 
     return 1;
@@ -43,7 +41,7 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
 
 
-// ------------------------------------------ HANDSHAKE ------------------------------------------
+// ---------------------------------------------------- HANDLE HANDSHAKE ----------------------------------------------------
 
 void handle_handshake_cpu(int socket) {
     t_buffer* b_hand = recibir_buffer(socket);
@@ -63,7 +61,7 @@ void handle_handshake_cpu(int socket) {
 
 
 
-// ------------------------------------------ SOLICITAR INSTRUCCION ------------------------------------------
+// ---------------------------------------------------- HANDLE SOLICITAR INSTRUCCION ----------------------------------------------------
 
 /** Solicitar siguiente instrucción
  * CPU le solicita a Memoria la próxima instrucción a ejecutar.
@@ -129,7 +127,7 @@ void handle_solicitar_instruccion(int socket_cpu) {
 
 
 
-// ------------------------------------------ ACCESO A TABLA DE PAGINAS ------------------------------------------
+// ---------------------------------------------------- HANDLE ACCESO A TABLA DE PAGINAS ----------------------------------------------------
 
 /** Acceso a tabla de páginas
  * El módulo deberá responder con el número de marco correspondiente.
@@ -195,7 +193,7 @@ void handle_acceso_tabla_paginas(int socket){
 }
 
 
-// ------------------------------------------ LEER MEMORIA ------------------------------------------
+// ---------------------------------------------------- HANDLE LEER MEMORIA ----------------------------------------------------
 
 void handle_leer_memoria(int socket){
 
@@ -247,7 +245,7 @@ void handle_leer_memoria(int socket){
 }
 
 
-// ------------------------------------------ ESCRIBIR MEMORIA ------------------------------------------
+// ---------------------------------------------------- HANDLE ESCRIBIR MEMORIA ----------------------------------------------------
 
 void handle_escribir_memoria(int socket){
 
@@ -285,7 +283,7 @@ void handle_escribir_memoria(int socket){
 
 
 
-// ------------------------------------------ LEER PAGINA COMPLETA ------------------------------------------
+// ---------------------------------------------------- HANDLE LEER PAGINA COMPLETA ----------------------------------------------------
 
 void handle_leer_pagina_completa(int socket){
     t_buffer* buffer = recibir_buffer(socket);
@@ -345,7 +343,7 @@ void handle_leer_pagina_completa(int socket){
 
 
 
-// ------------------------------------------ ESCRIBIR PAGINA COMPLETA ------------------------------------------
+// ---------------------------------------------------- HANDLE ESCRIBIR PAGINA COMPLETA ----------------------------------------------------
 
 // PENDIENTE REVISAR
 
