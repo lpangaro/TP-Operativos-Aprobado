@@ -61,5 +61,7 @@ void actualizar_metrica(int pid, int metrica, int valor);
 
 void destruir_info_proceso(t_info_p*);
 
+void registrar_disponibilidad_memoria(int memoria_liberada);
+
 
 #endif

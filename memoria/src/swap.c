@@ -53,7 +53,7 @@ void escribir_proceso_en_swap(int pid) {
     fwrite(inicio, sizeof(char), strlen(inicio), swapfile);
 
     // Escribir páginas presentes
-    escribir_paginas_recursivo(swapfile, raiz);
+    int paginas_liberadas = escribir_paginas_recursivo(swapfile, raiz);
 
     // Escribimos final
     char fin[12];
@@ -66,18 +66,18 @@ void escribir_proceso_en_swap(int pid) {
 
     fclose(swapfile);
     pthread_mutex_unlock(&mutex_swap);
+
+    int memoria_liberada = tam_pagina() * paginas_liberadas;
+    registrar_disponibilidad_memoria(memoria_liberada);
 }
 
 
 
-
-void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
-    if (!tabla) return;
+// Escribe las páginas del proceso en SWAP, y devuelve la cantidad de páginas a liberar
+int escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
 
     int entradas = entradas_por_tabla();
     int paginas_escritas = 0;
-
-    log_debug(memoria_logger, "paginas_escritas antes de arrancar a loopear: %d", paginas_escritas);
 
     for (int i = 0; i < entradas; i++) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
@@ -107,6 +107,9 @@ void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
             log_debug(memoria_logger, "Contenido del frame: %s", (char*)contenido);
             free(contenido);
 
+            entrada->presente = false;
+            liberar_frame(entrada->link.nroFrame);
+
         } else {
             if (entrada->link.sgteTP == NULL) {
                 log_warning(memoria_logger, "SWAP: Entrada intermedia en nivel %d sin sgteTP (entrada %d)", tabla->nivel, i);
@@ -115,6 +118,7 @@ void escribir_paginas_recursivo(FILE* swapfile, TABLA_PAGINAS* tabla) {
             escribir_paginas_recursivo(swapfile, entrada->link.sgteTP);
         }
     }
+    return paginas_escritas;
 }
 
 
@@ -186,17 +190,23 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     inicio += strlen(inicio_tag);
     size_t tam_bloque = fin - inicio;
-    int cantidad_paginas = tam_bloque / tam_pagina();
+    int cantidad_paginas = (tam_bloque + tam_pagina() - 1) / tam_pagina(); // antes redondeaba hacia abajo, fixed
 
-    //log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d", pid, (int)tam_bloque, cantidad_paginas);
+    log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d",
+    pid, (int)tam_bloque, cantidad_paginas);
     
+    pthread_mutex_lock(&mutex_reservar_memoria);
 
+    pthread_mutex_lock(&mutex_bitmap);
+    
     // Verificar marcos libres suficientes
     int marcos_libres = contar_marcos_libres();
 
+    // Si no hay marcos libres suficientes, cierra el archivo de SWAP y libera mutexs
     if (marcos_libres < cantidad_paginas) {
         log_debug(memoria_logger, "No hay marcos suficientes para restaurar PID %d. Marcos libres %d/%d, marcos necesitados %d",
             pid, marcos_libres, CANTIDAD_MARCOS, cantidad_paginas);
+        pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
         free(contenido_total);
@@ -205,9 +215,12 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     // Obtener tabla de páginas raíz del proceso
     TABLA_PAGINAS* tabla_raiz = obtenerTablaRaiz(pid);
+
+    // Si no encuentra la tabla raíz, cierra el archivo SWAP y libera mutexs
     if (!tabla_raiz) {
         log_error(memoria_logger, "No se encontró tabla de páginas para PID %d", pid);
         free(contenido_total);
+        pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
         return false;
@@ -219,9 +232,14 @@ bool restaurar_proceso_desde_swap(int pid) {
         memcpy(datos_pagina, inicio + (i * tam_pagina()), tam_pagina());
 
         int frame = reservar_frame_libre();
+
+        // Si devuelve -1
         if (frame == -1) {
-            log_error(memoria_logger, "Sin marcos al restaurar PID %d", pid);
+            log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos porque tiene el mutex de BITMAP");
             free(datos_pagina);
+            pthread_mutex_unlock(&mutex_bitmap);
+            fclose(archivo);
+            pthread_mutex_unlock(&mutex_swap);
             break;
         }
 
@@ -244,6 +262,8 @@ bool restaurar_proceso_desde_swap(int pid) {
         entrada->link.nroFrame = frame;
         free(camino_tablas);
     }
+
+    pthread_mutex_unlock(&mutex_bitmap);
 
     // Eliminar bloque del swapfile
     char* inicio_bloque = inicio - strlen(inicio_tag); // Volver al inicio del tag
@@ -336,27 +356,8 @@ ENTRADA_TP* obtener_entrada_tp(int pid, int* camino_tabla_paginas) {
 }
 
 
-
-
-int contar_marcos_libres() {
-    int libres = 0;
-    for (int i = 0; i < CANTIDAD_MARCOS; i++) {
-        if (!esta_ocupado(i)) libres++;
-    }
-    return libres;
-}
-
-
-
+// Busca la base del frame y escribe el contenido en memoria
 void escribir_en_frame(int frame, void* contenido) {
-    if (frame < 0 || frame >= CANTIDAD_MARCOS) return;
-
-    void* base = MEMORIA_USUARIO + (frame * tam_pagina());
-    memcpy(base, contenido, tam_pagina());
-
-    // Marcar frame como ocupado si no lo está
-    if (!esta_ocupado(frame)) {
-        ocupar_frame(frame);
-        MEMORIA_USUARIO_EN_USO += tam_pagina();
-    }
+    void* direccion_real = (char*)MEMORIA_USUARIO + frame;
+    memcpy(direccion_real, contenido, tam_pagina());
 }

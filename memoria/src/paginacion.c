@@ -216,26 +216,13 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
 /* Devuelve un índice de frame libre o -1 si no hay espacio */
 int reservar_frame_libre(void)
 {
-
     for (int f = 0; f < CANTIDAD_MARCOS; ++f) {
-
-        pthread_mutex_lock(&mutex_bitmap);
         if (frame_libre(f)) {
-            
-            ocupar_frame(f);
-            pthread_mutex_unlock(&mutex_bitmap);
-        
-            pthread_mutex_lock(&mutex_memoria);
-            MEMORIA_USUARIO_EN_USO += tam_pagina();
-            pthread_mutex_unlock(&mutex_memoria);
-            
+            ocupar_frame(f);            
             return f;
-
         } else {
-            pthread_mutex_unlock(&mutex_bitmap);
         }
     }
-
     return -1;
 }
 
@@ -247,6 +234,37 @@ bool esta_ocupado(int frame) {
     pthread_mutex_unlock(&mutex_bitmap);
 
     return esta_ocupado;
+}
+
+
+int contar_marcos_ocupados(void) {
+    pthread_mutex_lock(&mutex_bitmap);
+
+    int total_ocupados = 0;
+
+    for (int f = 0; f < CANTIDAD_MARCOS; ++f) {
+        if (BITMAP_MARCOS[f / 8] & (1u << (f % 8))) {
+            total_ocupados++;
+        }
+    }
+
+    pthread_mutex_unlock(&mutex_bitmap);
+
+    return total_ocupados;
+}
+
+
+int contar_marcos_libres(void) {
+
+    int total_libres = 0;
+
+    for (int f = 0; f < CANTIDAD_MARCOS; ++f) {
+        if ((BITMAP_MARCOS[f / 8] & (1u << (f % 8))) == 0) {
+            total_libres++;
+        }
+    }
+
+    return total_libres;
 }
 
 
