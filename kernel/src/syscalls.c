@@ -123,8 +123,6 @@ void finalizar_proceso(t_pcb* pcb) {
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_debug(kernel_logger, "Memoria confirmó finalización del proceso %d", pid);
         
-        // Reset memoria_llena flag when a process terminates and frees memory
-        memoria_llena = false;
     } else {
         log_error(kernel_logger, "Error al finalizar proceso %d en memoria", pid);
     }
