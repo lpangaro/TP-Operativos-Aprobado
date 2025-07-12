@@ -68,7 +68,7 @@ pthread_t hilo_plp;
 pthread_t hilo_pcp;
 bool planificador_activo = false;
 
-// Flag para controlar el estado de memoria
-bool memoria_llena = false;
+int pid_bloqueado = -1; // PID del proceso bloqueado por IO
+
 
 

@@ -46,10 +46,6 @@ void* hilo_suspension_proceso(void* arg) {
         
         // Notificar a memoria para suspender el proceso
         avisoParaMemoria(pcb->PID);
-        // log_info(kernel_logger, "Suspensión del proceso %d confirmada por memoria", pcb->PID);
-        
-        // Activar planificador de largo plazo para potencialmente admitir nuevos procesos
-        planificador_largo_plazo();
         
     } else {
         // El proceso ya no está bloqueado (fue desbloqueado antes del tiempo límite)
@@ -115,9 +111,6 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     pthread_mutex_unlock(&mutex_cola_susp_ready);
     
     cambiar_estado(pcb, SUSP_READY);
-    
-    // Al pasar un proceso a SUSP_READY, puede liberar memoria para nuevos procesos
-    memoria_llena = false;
     
     log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY", pcb->PID);
     

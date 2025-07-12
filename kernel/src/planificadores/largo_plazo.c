@@ -43,9 +43,6 @@ void planificador_largo_plazo(){
             if (se_pudo_reanudar == true) {
                 log_debug(kernel_logger, "Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
                 
-                // Reset memoria_llena flag when a process is successfully resumed
-                memoria_llena = false;
-                
                 // Cambiar estado a READY y agregarlo a la cola READY
                 cambiar_estado(pcb, READY);
                 pthread_mutex_lock(&mutex_cola_ready);
@@ -105,10 +102,12 @@ void planificador_largo_plazo(){
         t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         log_debug(kernel_logger, "Memoria aceptó la creación del proceso");
         
-        // Reset memoria_llena flag on successful process initialization
-        memoria_llena = false;
-        
         cambiar_estado(pcb, READY);
+        
+        if (strcmp(ALGORITMO_INGRESO_A_READY, "FIFO") == 0) {
+            queue_pop(cola_new); // Eliminar de cola_new
+        }
+        
         pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
@@ -118,15 +117,11 @@ void planificador_largo_plazo(){
         t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
-        log_warning(kernel_logger, "No se puede crear el proceso: %s", mensaje_error);
-        
-        // Set memoria_llena flag when memory reports insufficient space
-        memoria_llena = true;
-        
-        // Si hay error, devolver el proceso a NEW
-        pthread_mutex_lock(&mutex_cola_new);
-        queue_push(cola_new, pcb);
-        pthread_mutex_unlock(&mutex_cola_new);
+        pid_bloqueado = pcb->PID; 
+
+        if (strcmp(ALGORITMO_INGRESO_A_READY, "PMCP") == 0) {
+            queue_push(cola_new, pcb);
+        }
 
         free(mensaje_error);
         eliminar_buffer(buffer_resp);
@@ -142,8 +137,15 @@ void planificador_largo_plazo(){
 t_pcb* siguiente_ready_fifo() {
     // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_new
     if (!queue_is_empty(cola_new)) {
-        t_pcb* pcb = queue_pop(cola_new);
-        return pcb;
+        t_pcb* pcb = queue_peek(cola_new);
+        if(pid_bloqueado != -1){
+            if(pcb->PID == pid_bloqueado){
+                pid_bloqueado = -1;
+                return queue_peek(cola_new);
+            }
+            return NULL;
+        }
+        return queue_peek(cola_new);
     }
     return NULL;
 }
@@ -161,17 +163,16 @@ t_pcb* siguiente_ready_pmcp() {
         list_add(lista_new, queue_pop(cola_new));
     }
     
-    // Encontrar el proceso más chico usando la función de la biblioteca
-    t_pcb* proceso_mas_chico = (t_pcb*)list_get_minimum(lista_new, comparar_tamaño_procesos);
+    // Comportamiento PMCP: encontrar el proceso más chico
+    t_pcb* proceso_seleccionado = (t_pcb*)list_get_minimum(lista_new, comparar_tamaño_procesos);
     
-    // Remover el proceso más chico de la lista
-    list_remove_element(lista_new, proceso_mas_chico);
-    
+    list_remove_element(lista_new, proceso_seleccionado);
+
     // Restaurar el resto de procesos a la cola NEW
     while (!list_is_empty(lista_new)) {
         queue_push(cola_new, list_remove(lista_new, 0));
     }
     
     list_destroy(lista_new);
-    return proceso_mas_chico;
+    return proceso_seleccionado;
 }
