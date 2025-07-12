@@ -12,6 +12,8 @@ void handle_reanudar_proceso(int socket);
 void handle_memory_dump(int socket);
 void handle_finalizar_proceso(int socket);
 
+void mostrar_memoria_proceso(int pid);
+void mostrar_dump_proceso(int pid);
 void imprimir_tabla_paginas(TABLA_PAGINAS *tabla, int indent, int pid); // función de debug
 
 #endif

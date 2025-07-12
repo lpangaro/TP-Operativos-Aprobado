@@ -185,6 +185,7 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
 
     int entradas = entradas_por_tabla();
     bool es_hoja = (nivel == cantidad_niveles());
+    int frames_liberados = 0; // Contador de frames liberados
 
     for (int i = 0; i < entradas; i++) {
         ENTRADA_TP* entrada = &tabla->entradas[i];
@@ -194,16 +195,21 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
                 destruir_tabla_paginas_recursiva(entrada->link.sgteTP, nivel + 1);
             }
 
-            // Si es hoja, liberar el frame y actualizar contadores de memoria
+            // Si es hoja, liberar el frame y contar
             if (es_hoja && entrada->link.nroFrame != -1) {
                 pthread_mutex_lock(&mutex_bitmap);
                 liberar_frame(entrada->link.nroFrame);
                 pthread_mutex_unlock(&mutex_bitmap);
                 
-                // Actualizar contador de memoria en uso
-                registrar_disponibilidad_memoria(tam_pagina());
+                frames_liberados++; // Incrementar contador
             }
         }
+    }
+
+    // Actualizar contador de memoria en uso una sola vez con el total
+    if (frames_liberados > 0) {
+        int memoria_liberada = frames_liberados * tam_pagina();
+        registrar_disponibilidad_memoria(memoria_liberada);
     }
 
     free(tabla->entradas); // ✅ Liberar el array de entradas
