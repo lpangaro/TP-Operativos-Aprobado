@@ -4,30 +4,37 @@ int manejar_operacion_cpu(op_code_t operacion, int socket) {
 
     switch (operacion) {
         case CPU_M_HANDSHAKE:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_HANDSHAKE");
             handle_handshake_cpu(socket);
             break;
 
         case CPU_M_SOLICITAR_INSTRUCCION:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_SOLICITAR_INSTRUCCION");
             handle_solicitar_instruccion(socket);
             break;
 
         case CPU_M_ACCESO_TABLA_PAGINAS:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_ACCESO_TABLA_PAGINAS");
             handle_acceso_tabla_paginas(socket); 
             break;
             
         case CPU_M_LEER_MEMORIA:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_LEER_MEMORIA");
             handle_leer_memoria(socket); 
             break;
 
         case CPU_M_ESCRIBIR_MEMORIA:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_ESCRIBIR_MEMORIA");
             handle_escribir_memoria(socket); 
             break;
 
         case CPU_M_LEER_PAGINA_COMPLETA:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_LEER_PAGINA_COMPLETA");
             handle_leer_pagina_completa(socket); 
             break;
 
         case CPU_M_ESCRIBIR_PAGINA_COMPLETA:
+            log_debug(memoria_logger, "Operacion recibida: CPU_M_ESCRIBIR_PAGINA_COMPLETA");
             handle_escribir_pagina_completa(socket); 
             break;
 

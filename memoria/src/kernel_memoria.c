@@ -1,4 +1,7 @@
 #include "../include/kernel_memoria.h"
+#include <dirent.h>
+#include <sys/stat.h>
+#include <time.h>
 
 int manejar_operacion_kernel(op_code_t operacion, int socket){
     
@@ -6,22 +9,27 @@ int manejar_operacion_kernel(op_code_t operacion, int socket){
  
     switch (operacion){
         case K_M_INIT_PROCESO:
+            log_debug(memoria_logger, "Operacion recibida: K_M_INIT_PROCESO");
             handle_init_proceso(socket);
             break;
 
         case K_M_SUSPENDER_PROCESO:
+            log_debug(memoria_logger, "Operacion recibida: K_M_SUSPENDER_PROCESO");      
             handle_suspender_proceso(socket);
             break;
 
         case K_M_REANUDAR_PROCESO:
+            log_debug(memoria_logger, "Operacion recibida: K_M_REANUDAR_PROCESO");      
             handle_reanudar_proceso(socket);
             break;
 
         case K_M_FINALIZAR_PROCESO:
+            log_debug(memoria_logger, "Operacion recibida: K_M_FINALIZAR_PROCESO");      
             handle_finalizar_proceso(socket);
             break;
 
         case K_M_MEMORY_DUMP:
+            log_debug(memoria_logger, "Operacion recibida: K_M_MEMORY_DUMP");      
             handle_memory_dump(socket);
             break;
 
@@ -84,7 +92,8 @@ void handle_init_proceso(int socket)
     if (rta_code == M_K_INIT_PROCESO_OK)
     {
         // 0 - Registro memoria en uso
-        registrar_uso_memoria(tamanio);
+        int cantidad_paginas = (tamanio + tam_pagina() - 1) / tam_pagina();
+        registrar_uso_memoria(tam_pagina() * cantidad_paginas);
 
         pthread_mutex_unlock(&mutex_reservar_memoria);
 
@@ -143,32 +152,15 @@ void handle_suspender_proceso(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
-    log_debug(memoria_logger, "LLEGUE ACA");
-
-    // WIP mensaje de pid inválido
-    if(pid < 0){
-            log_debug(memoria_logger, "LLEGUE ACA 1 ");
-
-    }
-
-        log_debug(memoria_logger, "LLEGUE ACA 2");
-
     escribir_proceso_en_swap(pid);
-
-    log_debug(memoria_logger, "LLEGUE ACA 3");
 
     // Loguear métrica
     actualizar_metrica(pid, bajadasSWAP, 1);
-
-        log_debug(memoria_logger, "LLEGUE ACA 4");
 
     t_buffer *buffer_rta = crear_buffer();
     cargar_int_al_buffer(buffer_rta, 0);
     t_paquete *paquete = crear_paquete(M_K_PROCESO_SUSPENDIDO, buffer_rta);
     enviar_paquete(paquete, socket);
-
-        log_debug(memoria_logger, "LLEGUE ACA 5");
-
 }
 
 
@@ -193,6 +185,7 @@ void handle_reanudar_proceso(int socket)
     }
 
     int success = restaurar_proceso_desde_swap(pid);
+    mostrar_memoria_proceso(pid);
 
     if(success){
         // Loguear métrica
@@ -213,6 +206,51 @@ void handle_reanudar_proceso(int socket)
 }
 
 
+void mostrar_memoria_proceso(int pid) {
+    char* pid_str = string_itoa(pid);
+    t_info_p* info = dictionary_get(procesos, pid_str);
+    free(pid_str);
+
+    if (!info) {
+        log_warning(memoria_logger, "No se encontró información del proceso PID %d para mostrar memoria.", pid);
+        return;
+    }
+
+    int paginas = (info->tamanio + tam_pagina() - 1) / tam_pagina();
+    int* camino = malloc(sizeof(int) * cantidad_niveles());
+
+    log_debug(memoria_logger, "=== ASI SE VEN LAS PAGINAS EN MEMORIA LUEGO DE RESTAURAR PID %d ===", pid);
+
+    for (int i = 0; i < paginas; i++) {
+        // Calcular camino para página i
+        for (int nivel = 0; nivel < cantidad_niveles(); nivel++) {
+            camino[nivel] = indice_nivel(i, nivel + 1, cantidad_niveles());
+        }
+
+        int frame = obtener_numero_marco(pid, camino);
+
+        char linea[1024] = {0};
+        char* ptr = linea;
+        ptr += sprintf(ptr, "Página %02d | ", i);
+
+        if (frame >= 0 && frame < CANTIDAD_MARCOS) {
+            void* base = MEMORIA_USUARIO + frame * tam_pagina();
+            for (int j = 0; j < tam_pagina(); j++) {
+                ptr += sprintf(ptr, "%02X ", ((unsigned char*)base)[j]);
+            }
+        } else {
+            for (int j = 0; j < tam_pagina(); j++) {
+                ptr += sprintf(ptr, "00 ");
+            }
+        }
+
+        log_debug(memoria_logger, "%s", linea);
+    }
+
+    log_debug(memoria_logger, "=== FIN DE PAGINAS EN MEMORIA ===");
+
+    free(camino);
+}
 
 // ---------------------------------------------------- HANDLE MEMORY DUMP ----------------------------------------------------
 
@@ -268,24 +306,38 @@ void handle_memory_dump(int socket)
     free(filename);
     free(timestamp);
 
-    int paginas = info->tamanio / tam_pagina();
+    int paginas = (info->tamanio + tam_pagina() - 1) / tam_pagina();
     int *camino = malloc(sizeof(int) * cantidad_niveles());
 
+    log_debug(memoria_logger, "######## DUMP MEMORY - Calcula caminos para páginas del proceso");
     for (int i = 0; i < paginas; i++)
     {
+            log_debug(memoria_logger, "######## DUMP MEMORY - Pagina: %d", i);
+
         // Calcula el camino para la página i
         for (int nivel = 0; nivel < cantidad_niveles(); nivel++)
         {
+                log_debug(memoria_logger, "######## DUMP MEMORY - Nivel: %d", nivel);
+
             camino[nivel] = indice_nivel(i, nivel + 1, cantidad_niveles());
+
+                log_debug(memoria_logger, "######## DUMP MEMORY - camino[nivel]: %d", camino[nivel]);
         }
         int frame = obtener_numero_marco(pid, camino);
+
+            log_debug(memoria_logger, "######## DUMP MEMORY - Frame de la pagina: %d", frame);
+
         if (frame >= 0 && frame < CANTIDAD_MARCOS)
         {
+                log_debug(memoria_logger, "######## DUMP MEMORY - Frame válido, se escribe en dump");
+
             void *base = MEMORIA_USUARIO + frame * tam_pagina();
             fwrite(base, 1, tam_pagina(), dump);
         }
         else
         {
+                log_debug(memoria_logger, "######## DUMP MEMORY - Frame inválido");
+
             char vacio[tam_pagina()];
             memset(vacio, 0, tam_pagina());
             fwrite(vacio, 1, tam_pagina(), dump);
@@ -298,11 +350,90 @@ void handle_memory_dump(int socket)
     // Log obligatorio
     log_memory_dump(pid);
 
+    mostrar_dump_proceso(pid);
+
     // Enviar confirmación a Kernel
     t_buffer *buffer_out = crear_buffer();
     cargar_string_al_buffer(buffer_out, "DUMP_OK");
     t_paquete *paquete = crear_paquete(M_K_DUMP_FINALIZADO, buffer_out);
     enviar_paquete(paquete, socket);
+}
+
+
+
+void mostrar_dump_proceso(int pid) {
+    // Buscar último dump generado para este PID
+    char *dump_dir = dump_path();
+
+    DIR *dir = opendir(dump_dir);
+    if (!dir) {
+        log_error(memoria_logger, "No se pudo abrir el directorio de dumps: %s", dump_dir);
+        return;
+    }
+
+    struct dirent *entry;
+    char *archivo_mas_reciente = NULL;
+    time_t t_mas_reciente = 0;
+
+    while ((entry = readdir(dir)) != NULL) {
+        if (strstr(entry->d_name, ".dmp") == NULL) continue;
+
+        char nombre_pid[32];
+        snprintf(nombre_pid, sizeof(nombre_pid), "%d-", pid);
+        if (!strstr(entry->d_name, nombre_pid)) continue;
+
+        // Obtener path completo
+        char full_path[256];
+        snprintf(full_path, sizeof(full_path), "%s%s", dump_dir, entry->d_name);
+
+        struct stat st;
+        if (stat(full_path, &st) == 0) {
+            if (st.st_mtime > t_mas_reciente) {
+                t_mas_reciente = st.st_mtime;
+                free(archivo_mas_reciente);
+                archivo_mas_reciente = strdup(full_path);
+            }
+        }
+    }
+
+    closedir(dir);
+
+    if (!archivo_mas_reciente) {
+        log_warning(memoria_logger, "No se encontró dump para PID %d", pid);
+        return;
+    }
+
+    FILE *dump = fopen(archivo_mas_reciente, "rb");
+    if (!dump) {
+        log_error(memoria_logger, "No se pudo abrir el archivo dump: %s", archivo_mas_reciente);
+        free(archivo_mas_reciente);
+        return;
+    }
+
+    int tam_pagina_bytes = tam_pagina();
+    int pagina = 0;
+    char *buffer = malloc(tam_pagina_bytes);
+
+    log_debug(memoria_logger, "=== Dump de memoria para PID %d ===", pid);
+
+    while (fread(buffer, 1, tam_pagina_bytes, dump) == tam_pagina_bytes) {
+        char linea[1024] = {0};
+        char *ptr = linea;
+        ptr += sprintf(ptr, "Página %02d | ", pagina);
+
+        for (int i = 0; i < tam_pagina_bytes; i++) {
+            ptr += sprintf(ptr, "%02X ", (unsigned char)buffer[i]);
+        }
+
+        log_debug(memoria_logger, "%s", linea);
+        pagina++;
+    }
+
+    log_debug(memoria_logger, "=== Fin del dump ===");
+
+    free(buffer);
+    fclose(dump);
+    free(archivo_mas_reciente);
 }
 
 

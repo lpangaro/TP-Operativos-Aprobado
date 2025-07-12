@@ -92,7 +92,7 @@ void* handle_connection(void* arg) {
 
     // Si el que se conectó es Kernel --> Conexión efímera
     if (operacion >= K_M_HANDSHAKE && operacion <= K_M_MEMORY_DUMP) { 
-
+    
         manejar_operacion_kernel(operacion, client_socket);
         close(client_socket);
         //log_debug(memoria_logger, "\nManejé operación de Kernel, socket cerrado.\n");

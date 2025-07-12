@@ -479,6 +479,9 @@ void atender_desconexion_io(int socket) {
 
     // Limpiar dispositivo del diccionario
     dictionary_remove(dispositivos, socket_str);
+    free(dispositivo->nombre_io);
+    free(dispositivo);
+
     pthread_mutex_unlock(&mutex_dispositivos);
 
     // Manejar la desconexión del último dispositivo

@@ -30,8 +30,6 @@ void crear_swapfile() {
 
 void escribir_proceso_en_swap(int pid) {
 
-    log_debug(memoria_logger, "LLEGUE ACA 7");
-
     // Obtener tabla raíz
     TABLA_PAGINAS* raiz = obtenerTablaRaiz(pid);
     if (!raiz) {
@@ -39,12 +37,8 @@ void escribir_proceso_en_swap(int pid) {
         return;
     }
 
-    log_debug(memoria_logger, "LLEGUE ACA 8");
-
     pthread_mutex_lock(&mutex_swap);
     
-        log_debug(memoria_logger, "LLEGUE ACA 9");
-
     // Abrimos el archivo en modo append binario
     const char* path = path_swapfile();
     FILE* swapfile = fopen(path, "ab");
@@ -52,8 +46,6 @@ void escribir_proceso_en_swap(int pid) {
         log_error(memoria_logger, "No se pudo abrir swapfile.bin para escritura.");
         return;
     }
-
-    log_debug(memoria_logger, "LLEGUE ACA 10");
 
     // Escribimos encabezado
     char inicio[12];
@@ -284,6 +276,8 @@ bool restaurar_proceso_desde_swap(int pid) {
 
         int frame = reservar_frame_libre();
 
+        log_debug(memoria_logger, "Asignado frame %d a página lógica %d (PID %d)", frame, nro_pagina_logica, pid);
+
         // Si devuelve -1
         if (frame == -1) {
             log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos porque tiene el mutex de BITMAP");
@@ -410,7 +404,7 @@ ENTRADA_TP* obtener_entrada_tp(int pid, int* camino_tabla_paginas) {
                 log_debug(memoria_logger, "Creando subtabla en nivel %d para PID %d", nivel + 1, pid);
                 entrada->presente = true;
                 entrada->es_hoja = false;
-                entrada->nroPag = -1;
+                //entrada->nroPag = -1;
                 entrada->link.sgteTP = crear_tabla_paginas(nivel + 1);
             }
             

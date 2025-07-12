@@ -323,7 +323,7 @@ int buscar_marco_en_memoria(int vec[], t_log* cpu_logger, int nro_pagina) { //MM
 
     if (marco == -1){
         log_error(cpu_logger, "Marco obtenido -1");
-        return;
+        return -1;
     }
     return marco;
 }
