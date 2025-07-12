@@ -1,29 +1,19 @@
 #include "../include/swap.h"
 
 
-
 void crear_swapfile() {
     const char* path = path_swapfile();
 
-    // Intentar abrir el archivo en modo lectura
-    FILE* archivo = fopen(path, "rb");
+    // Abrir el archivo en modo escritura binaria (crea si no existe, trunca si existe)
+    FILE* archivo = fopen(path, "wb");
 
-    if (archivo) {
-        // El archivo ya existe, no hace falta crearlo
-        fclose(archivo);
-        log_debug(memoria_logger, "Archivo swapfile.bin ya existente en: %s", path);
-        return;
-    }
-
-    // El archivo no existe, lo creamos
-    archivo = fopen(path, "wb");
     if (!archivo) {
-        log_error(memoria_logger, "No se pudo crear el archivo swapfile.bin en: %s", path);
+        log_error(memoria_logger, "No se pudo crear o truncar el archivo swapfile.bin en: %s", path);
         return;
     }
 
     fclose(archivo);
-    log_debug(memoria_logger, "Archivo swapfile.bin creado correctamente en: %s", path);
+    log_debug(memoria_logger, "Archivo swapfile.bin creado o truncado correctamente en: %s", path);
 }
 
 
