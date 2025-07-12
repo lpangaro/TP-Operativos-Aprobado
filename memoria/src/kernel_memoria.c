@@ -307,6 +307,8 @@ void handle_memory_dump(int socket)
     free(timestamp);
 
     int paginas = (info->tamanio + tam_pagina() - 1) / tam_pagina();
+    
+    //int paginas = info->tamanio / tam_pagina();
     int *camino = malloc(sizeof(int) * cantidad_niveles());
 
     log_debug(memoria_logger, "######## DUMP MEMORY - Calcula caminos para páginas del proceso");
