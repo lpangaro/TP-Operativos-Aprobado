@@ -306,8 +306,9 @@ void handle_memory_dump(int socket)
     free(filename);
     free(timestamp);
 
+    // cambiando algo para que me deje pushear
     int paginas = (info->tamanio + tam_pagina() - 1) / tam_pagina();
-    
+
     //int paginas = info->tamanio / tam_pagina();
     int *camino = malloc(sizeof(int) * cantidad_niveles());
 
