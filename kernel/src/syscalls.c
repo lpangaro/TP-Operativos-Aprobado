@@ -322,10 +322,9 @@ void syscall_io(char* nombre_io, int tiempo, int pid, int pc) {
 
     // Verifico que exista el io
     if (!dictionary_has_key(ios, nombre_io)) {
-        log_error(kernel_logger, "PID: %d - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
-        pcb->estado_actual = EXIT_P;
+        log_warning(kernel_logger, "PID: %d - Intento de IO en dispositivo inexistente: %s", pid, nombre_io);
         log_info(kernel_logger, "PID: %d Pasa del estado \x1b[34mEXECUTE \033[0mal estado \x1b[34mEXIT", pid);
-        free(pcb);
+        finalizar_proceso(pcb);
         free(pcb_io);
         return;
     }
@@ -409,6 +408,10 @@ void atender_fin_io(int socket) {
 
     //Extraigo su proceso que estaba ejecutando
     t_pcb_io* pcb_io = dispositivo->pcb_io;
+    
+    // CRITICAL: Save the nombre_io before clearing the device reference
+    char* nombre_io = strdup(dispositivo->nombre_io);
+    
     dispositivo->pcb_io = NULL;
     pthread_mutex_unlock(&mutex_dispositivos);
     
@@ -434,20 +437,21 @@ void atender_fin_io(int socket) {
         queue_push(cola_ready, pcb_io->pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
         
-        // Despertar al planificador de corto plazo
-        despertar_planificador_corto_plazo();
-        
         // Log de fin de IO
         log_fin_io(pcb_io->pcb->PID);
         
-        // IMPORTANTE: Activar inmediatamente el planificador de corto plazo
-        // para que el proceso continúe ejecutando sus instrucciones sin delay
-        planificador_corto_plazo();
+        // Despertar al planificador de corto plazo para evaluar si debe desalojar
+        despertar_planificador_corto_plazo();
     }
     
+    // Free the pcb_io structure
+    free(pcb_io);
 
     //Ejecuto el siguiente en la espera de su IO
-    ejecutar_siguiente(dispositivo->nombre_io);
+    ejecutar_siguiente(nombre_io);
+    
+    // Free the saved nombre_io
+    free(nombre_io);
 }
 
 void atender_desconexion_io(int socket) {
@@ -470,6 +474,7 @@ void atender_desconexion_io(int socket) {
     // Si el dispositivo estaba ejecutando un proceso, finalizarlo
     if (pcb_io != NULL) {
         int pid_proceso = pcb_io->pcb->PID; // Guardar PID antes de liberar
+        t_pcb* pcb = pcb_io->pcb;
         
         // Remover de listas blocked si está ahí
         pthread_mutex_lock(&mutex_lista_blocked);
@@ -486,7 +491,9 @@ void atender_desconexion_io(int socket) {
         }
         pthread_mutex_unlock(&mutex_lista_susp_blocked);
         
-        finalizar_proceso(pcb_io->pcb);
+        // Finalizar proceso bloqueado por I/O que se desconectó
+        log_info(kernel_logger, "## (%d) Pasa del estado BLOCKED al estado EXIT", pid_proceso);
+        finalizar_proceso(pcb);
         free(pcb_io);
         dispositivo->pcb_io = NULL;
     }
@@ -510,6 +517,7 @@ void atender_desconexion_io(int socket) {
                 t_pcb_io* pcb_io_encolado = queue_pop(io->procesos);
                 if (pcb_io_encolado != NULL && pcb_io_encolado->pcb != NULL) {
                     int pid_encolado = pcb_io_encolado->pcb->PID;
+                    t_pcb* pcb_encolado = pcb_io_encolado->pcb;
                     
                     // Remover de listas blocked si está ahí
                     pthread_mutex_lock(&mutex_lista_blocked);
@@ -526,7 +534,9 @@ void atender_desconexion_io(int socket) {
                     }
                     pthread_mutex_unlock(&mutex_lista_susp_blocked);
                     
-                    finalizar_proceso(pcb_io_encolado->pcb);
+                    // Finalizar proceso encolado por I/O que se desconectó
+                    log_info(kernel_logger, "## (%d) Pasa del estado BLOCKED al estado EXIT", pid_encolado);
+                    finalizar_proceso(pcb_encolado);
                     free(pcb_io_encolado);
                 }
             }

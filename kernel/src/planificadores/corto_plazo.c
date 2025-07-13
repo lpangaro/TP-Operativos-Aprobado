@@ -282,16 +282,21 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
         
         log_debug(kernel_logger, "## SRT: Proceso PID %d desalojado con PC actualizado: %d", 
                  proceso_desalojado->PID, pc_actualizado);
+        
+        // Liberar el buffer de respuesta
+        eliminar_buffer(buffer_resp);
     }
     
     // Cambiar el estado del proceso desalojado a READY
     cambiar_estado(proceso_desalojado, READY);
     
-    // Actualizar la estimación del proceso desalojado
-    actualizar_estimacion(proceso_desalojado);
+    // IMPORTANTE: NO actualizar estimación aquí - solo cuando termina la ráfaga completa
+    // La estimación se actualiza solo en syscalls (I/O, DUMP, EXIT)
     
     // Encolar el proceso desalojado de nuevo en READY
+    pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, proceso_desalojado);
+    pthread_mutex_unlock(&mutex_cola_ready);
     
     // Asignar el nuevo proceso a la CPU
     cpu_a_desalojar->pcb = nuevo_proceso;
