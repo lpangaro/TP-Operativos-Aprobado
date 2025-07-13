@@ -50,7 +50,7 @@ void planificador_largo_plazo(){
                 pthread_mutex_unlock(&mutex_cola_ready);
             }
             else {
-                log_error(kernel_logger, "Error al reanudar proceso %d desde SWAP", pcb->PID);
+                log_debug(kernel_logger, "No hay espacio suficiente para reanudar el proceso %d desde SWAP", pcb->PID);
                 // En caso de error, volver a encolar en SUSP_READY
                 pthread_mutex_lock(&mutex_cola_susp_ready);
                 queue_push(cola_susp_ready, pcb);

@@ -9,7 +9,7 @@ void log_creacion_proceso(int pid){
 }
 
 void log_cambio_estado(int pid, char* anterior, char* actual){
-    log_info(kernel_logger, "## (%d) Pasa del estado %s al estado %s", pid, anterior, actual);
+    log_info(kernel_logger, "## (%d) Pasa del estado \x1B[34m%s\033[0m al estado \x1B[34m%s\033[0m", pid, anterior, actual);
 }
 
 void log_motivo_bloqueo(int pid, char* dispositivo_io){

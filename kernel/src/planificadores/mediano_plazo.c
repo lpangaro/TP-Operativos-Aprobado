@@ -111,9 +111,7 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     pthread_mutex_unlock(&mutex_cola_susp_ready);
     
     cambiar_estado(pcb, SUSP_READY);
-    
-    log_info(kernel_logger, "## Proceso %d pasó de SUSP_BLOCKED a SUSP_READY", pcb->PID);
-    
+        
     // NO llamar directamente al planificador para evitar recursión
     // El planificador de largo plazo se ejecuta en su propio hilo
 }
