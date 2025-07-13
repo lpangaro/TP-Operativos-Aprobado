@@ -55,6 +55,15 @@ void planificador_largo_plazo(){
                 pthread_mutex_lock(&mutex_cola_susp_ready);
                 queue_push(cola_susp_ready, pcb);
                 pthread_mutex_unlock(&mutex_cola_susp_ready);
+                
+                // Bloquear el planificador hasta que haya memoria disponible
+                // Cerrar conexión antes de bloquearse
+                close(socket_memoria_largo_plazo);
+                
+                log_debug(kernel_logger, "Planificador largo plazo se bloquea esperando memoria disponible");
+                sem_wait(&sem_memoria_disponible);
+                log_debug(kernel_logger, "Planificador largo plazo desbloqueado - memoria disponible");
+                return;
             }
             
             

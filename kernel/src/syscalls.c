@@ -123,6 +123,10 @@ void finalizar_proceso(t_pcb* pcb) {
     if (cod_op == M_K_PROCESO_FINALIZADO) {
         log_debug(kernel_logger, "Memoria confirmó finalización del proceso %d", pid);
         
+        // Señalizar que hay memoria disponible para el planificador de largo plazo
+        sem_post(&sem_memoria_disponible);
+        log_debug(kernel_logger, "Señalizando memoria disponible tras finalización del proceso %d", pid);
+        
     } else {
         log_error(kernel_logger, "Error al finalizar proceso %d en memoria", pid);
     }

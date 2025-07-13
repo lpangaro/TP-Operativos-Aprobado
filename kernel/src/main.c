@@ -67,6 +67,9 @@ int main(int argc, char* argv[]) {
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
 
+    // Destruir semáforo
+    sem_destroy(&sem_memoria_disponible);
+
     config_destroy(kernel_config);
     log_destroy(kernel_logger);
 

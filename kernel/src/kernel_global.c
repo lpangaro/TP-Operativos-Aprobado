@@ -63,6 +63,9 @@ pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_blocked = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 
+// Semáforo para controlar memoria disponible 
+sem_t sem_memoria_disponible;
+
 // Planificador de largo plazo
 pthread_t hilo_plp;
 pthread_t hilo_pcp;

@@ -8,6 +8,7 @@
 #include <string.h>
 #include <utils/utils.h>
 #include <pthread.h>
+#include <semaphore.h>
 
 #include <commons/config.h>
 #include <commons/log.h>
@@ -83,6 +84,9 @@ extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_cola_susp_ready;
 extern pthread_mutex_t mutex_cpus;
+
+// Semáforo para bloquear planificador largo plazo cuando no hay memoria
+extern sem_t sem_memoria_disponible;
 
 extern int proximo_pid; // PID del próximo proceso a crear
 

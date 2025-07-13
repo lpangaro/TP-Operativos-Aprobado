@@ -33,6 +33,12 @@ void inicializar_estructuras(){
     cpus = dictionary_create();
     cpus_libres = dictionary_create();
     cpus_ocupadas = dictionary_create();
+    
+    // Inicializar semáforo con valor 1 (hay memoria disponible inicialmente)
+    if (sem_init(&sem_memoria_disponible, 0, 1) != 0) {
+        log_error(kernel_logger, "Error al inicializar sem_memoria_disponible");
+        exit(EXIT_FAILURE);
+    }
 }
 
 
