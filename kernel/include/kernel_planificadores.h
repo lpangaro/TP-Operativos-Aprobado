@@ -73,6 +73,10 @@ t_pcb* buscar_proceso_en_blocked(int pid);
 extern pthread_mutex_t mutex_lista_blocked;
 extern pthread_mutex_t mutex_lista_susp_blocked;
 
+// Funciones para señalizar planificadores (eliminar esperas activas)
+void despertar_planificador_largo_plazo();
+void despertar_planificador_corto_plazo();
+
 // Otros
 void enviar_peticion_cpu(int socket, int PID, int PC);
 

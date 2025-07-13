@@ -69,6 +69,10 @@ int main(int argc, char* argv[]) {
 
     // Destruir semáforo
     sem_destroy(&sem_memoria_disponible);
+    
+    // Destruir variables condicionales para planificadores
+    pthread_cond_destroy(&cond_planificador_largo_plazo);
+    pthread_cond_destroy(&cond_planificador_corto_plazo);
 
     config_destroy(kernel_config);
     log_destroy(kernel_logger);

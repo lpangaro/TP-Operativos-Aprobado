@@ -39,6 +39,17 @@ void inicializar_estructuras(){
         log_error(kernel_logger, "Error al inicializar sem_memoria_disponible");
         exit(EXIT_FAILURE);
     }
+    
+    // Inicializar variables condicionales para planificadores (sin esperas activas)
+    if (pthread_cond_init(&cond_planificador_largo_plazo, NULL) != 0) {
+        log_error(kernel_logger, "Error al inicializar cond_planificador_largo_plazo");
+        exit(EXIT_FAILURE);
+    }
+    
+    if (pthread_cond_init(&cond_planificador_corto_plazo, NULL) != 0) {
+        log_error(kernel_logger, "Error al inicializar cond_planificador_corto_plazo");
+        exit(EXIT_FAILURE);
+    }
 }
 
 

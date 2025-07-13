@@ -87,6 +87,9 @@ void crear_proceso(int pid, char* archivo, int tamanio) {
     pthread_mutex_lock(&mutex_cola_new);
     queue_push(cola_new, nuevo_pcb);
     pthread_mutex_unlock(&mutex_cola_new);
+    
+    // Despertar al planificador de largo plazo para que procese el nuevo proceso
+    despertar_planificador_largo_plazo();
 }
 
 
@@ -126,6 +129,9 @@ void finalizar_proceso(t_pcb* pcb) {
         // Señalizar que hay memoria disponible para el planificador de largo plazo
         sem_post(&sem_memoria_disponible);
         log_debug(kernel_logger, "Señalizando memoria disponible tras finalización del proceso %d", pid);
+        
+        // Despertar al planificador de largo plazo para que procese procesos pendientes
+        despertar_planificador_largo_plazo();
         
     } else {
         log_error(kernel_logger, "Error al finalizar proceso %d en memoria", pid);
@@ -232,6 +238,9 @@ void recibir_dump(t_pcb* pcb) {
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
         cambiar_estado(pcb, READY);
+        
+        // Despertar al planificador de corto plazo
+        despertar_planificador_corto_plazo();
         return;
     }else if (cod_op == M_K_DUMP_ERROR) {
         log_error(kernel_logger, "Error en dump de memoria para PID %d", pcb->PID);
@@ -424,6 +433,9 @@ void atender_fin_io(int socket) {
         pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb_io->pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
+        
+        // Despertar al planificador de corto plazo
+        despertar_planificador_corto_plazo();
         
         // Log de fin de IO
         log_fin_io(pcb_io->pcb->PID);

@@ -88,6 +88,12 @@ extern pthread_mutex_t mutex_cpus;
 // Semáforo para bloquear planificador largo plazo cuando no hay memoria
 extern sem_t sem_memoria_disponible;
 
+// Semáforos y variables condicionales para eliminar esperas activas
+extern pthread_cond_t cond_planificador_largo_plazo;
+extern pthread_mutex_t mutex_planificador_largo_plazo;
+extern pthread_cond_t cond_planificador_corto_plazo;
+extern pthread_mutex_t mutex_planificador_corto_plazo;
+
 extern int proximo_pid; // PID del próximo proceso a crear
 
 // CPU
@@ -138,8 +144,6 @@ void* hilo_planificador_largo_plazo(void* arg);
 extern pthread_t hilo_plp;
 extern pthread_t hilo_pcp;
 extern bool planificador_activo;
-
-extern int pid_bloqueado; // PID del proceso bloqueado por IO
 
 #include "cpu_kernel_dispatch.h"
 #include "cpu_kernel_interrupt.h"

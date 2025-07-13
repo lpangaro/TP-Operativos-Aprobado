@@ -111,6 +111,9 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     pthread_mutex_unlock(&mutex_cola_susp_ready);
     
     cambiar_estado(pcb, SUSP_READY);
+    
+    // Despertar al planificador de largo plazo para procesar SUSP_READY
+    despertar_planificador_largo_plazo();
         
     // NO llamar directamente al planificador para evitar recursión
     // El planificador de largo plazo se ejecuta en su propio hilo

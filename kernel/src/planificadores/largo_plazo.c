@@ -48,6 +48,9 @@ void planificador_largo_plazo(){
                 pthread_mutex_lock(&mutex_cola_ready);
                 queue_push(cola_ready, pcb);
                 pthread_mutex_unlock(&mutex_cola_ready);
+                
+                // Despertar al planificador de corto plazo
+                despertar_planificador_corto_plazo();
             }
             else {
                 log_debug(kernel_logger, "No hay espacio suficiente para reanudar el proceso %d desde SWAP", pcb->PID);
@@ -57,12 +60,10 @@ void planificador_largo_plazo(){
                 pthread_mutex_unlock(&mutex_cola_susp_ready);
                 
                 // Bloquear el planificador hasta que haya memoria disponible
-                // Cerrar conexión antes de bloquearse
+                // Cerrar conexión antes de retornar
                 close(socket_memoria_largo_plazo);
                 
-                log_debug(kernel_logger, "Planificador largo plazo se bloquea esperando memoria disponible");
-                sem_wait(&sem_memoria_disponible);
-                log_debug(kernel_logger, "Planificador largo plazo desbloqueado - memoria disponible");
+                log_debug(kernel_logger, "Sin memoria para reanudar proceso SUSP_READY %d - planificador retorna y esperará señalización", pcb->PID);
                 return;
             }
             
@@ -121,19 +122,29 @@ void planificador_largo_plazo(){
         queue_push(cola_ready, pcb);
         pthread_mutex_unlock(&mutex_cola_ready);
         
+        // Despertar al planificador de corto plazo
+        despertar_planificador_corto_plazo();
+        
         eliminar_buffer(buffer_resp);
     } else if (cod_op == M_K_RESPUESTA_ERROR) {
         t_buffer* buffer_resp = recibir_buffer(socket_memoria_largo_plazo);
         char* mensaje_error = extraer_string_del_buffer(buffer_resp);
         
-        pid_bloqueado = pcb->PID; 
-
+        log_debug(kernel_logger, "Error de memoria para proceso NEW %d: %s", pcb->PID, mensaje_error);
+        
+        // Para PMCP, devolver el proceso a la cola (ya que se removió antes)
         if (strcmp(ALGORITMO_INGRESO_A_READY, "PMCP") == 0) {
             queue_push(cola_new, pcb);
         }
 
         free(mensaje_error);
         eliminar_buffer(buffer_resp);
+        
+        // Bloquear planificador hasta que haya memoria disponible
+        close(socket_memoria_largo_plazo);
+        
+        log_debug(kernel_logger, "Sin memoria para proceso NEW %d - planificador retorna y esperará señalización", pcb->PID);
+        return;
     }
     
     // Close the ephemeral connection
@@ -146,14 +157,6 @@ void planificador_largo_plazo(){
 t_pcb* siguiente_ready_fifo() {
     // Nota: esta función debe ser llamada cuando ya se tiene el mutex de cola_new
     if (!queue_is_empty(cola_new)) {
-        t_pcb* pcb = queue_peek(cola_new);
-        if(pid_bloqueado != -1){
-            if(pcb->PID == pid_bloqueado){
-                pid_bloqueado = -1;
-                return queue_peek(cola_new);
-            }
-            return NULL;
-        }
         return queue_peek(cola_new);
     }
     return NULL;

@@ -66,12 +66,16 @@ pthread_mutex_t mutex_lista_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 // Semáforo para controlar memoria disponible 
 sem_t sem_memoria_disponible;
 
+// Variables condicionales y mutex para planificadores (eliminar esperas activas)
+pthread_cond_t cond_planificador_largo_plazo = PTHREAD_COND_INITIALIZER;
+pthread_mutex_t mutex_planificador_largo_plazo = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t cond_planificador_corto_plazo = PTHREAD_COND_INITIALIZER;
+pthread_mutex_t mutex_planificador_corto_plazo = PTHREAD_MUTEX_INITIALIZER;
+
 // Planificador de largo plazo
 pthread_t hilo_plp;
 pthread_t hilo_pcp;
 bool planificador_activo = false;
-
-int pid_bloqueado = -1; // PID del proceso bloqueado por IO
 
 
 

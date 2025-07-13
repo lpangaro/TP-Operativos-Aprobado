@@ -30,20 +30,39 @@ void iniciar_planificadores() {
 void* hilo_planificador_largo_plazo(void* arg) {
     log_debug(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
     
+    pthread_mutex_lock(&mutex_planificador_largo_plazo);
+    
     while (planificador_activo) {   
-        // Siempre procesar SUSP_READY primero (tienen prioridad)
+        // Verificar si hay trabajo que hacer
         pthread_mutex_lock(&mutex_cola_susp_ready);
         bool hay_susp_ready = !queue_is_empty(cola_susp_ready);
         pthread_mutex_unlock(&mutex_cola_susp_ready);
         
-        if (hay_susp_ready) {
-            planificador_largo_plazo();
-        }
-        else if (!queue_is_empty(cola_new)) {
-            planificador_largo_plazo();
+        pthread_mutex_lock(&mutex_cola_new);
+        bool hay_new = !queue_is_empty(cola_new);
+        pthread_mutex_unlock(&mutex_cola_new);
+        
+        if (hay_susp_ready || hay_new) {
+            // Hay trabajo que hacer, ejecutar planificador
+            pthread_mutex_unlock(&mutex_planificador_largo_plazo);
+            
+            if (hay_susp_ready) {
+                planificador_largo_plazo();
+            }
+            else if (hay_new) {
+                planificador_largo_plazo();
+            }
+            
+            pthread_mutex_lock(&mutex_planificador_largo_plazo);
+        } else {
+            // No hay trabajo, esperar hasta ser señalizado
+            log_debug(kernel_logger, "Planificador largo plazo: No hay trabajo, esperando...");
+            pthread_cond_wait(&cond_planificador_largo_plazo, &mutex_planificador_largo_plazo);
+            log_debug(kernel_logger, "Planificador largo plazo: Despertado, verificando trabajo...");
         }
     }
     
+    pthread_mutex_unlock(&mutex_planificador_largo_plazo);
     log_debug(kernel_logger, "Planificador de largo plazo terminado");
     return NULL;
 }
@@ -52,12 +71,21 @@ void* hilo_planificador_largo_plazo(void* arg) {
 void* hilo_planificador_corto_plazo(void* arg) {
     log_debug(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
     
+    pthread_mutex_lock(&mutex_planificador_corto_plazo);
+    
     while (planificador_activo) {     
         if (!queue_is_empty(cola_ready)) {
+            // Hay procesos listos para ejecutar
+            pthread_mutex_unlock(&mutex_planificador_corto_plazo);
             planificador_corto_plazo();
+            pthread_mutex_lock(&mutex_planificador_corto_plazo);
+        } else {
+            // No hay procesos listos, esperar hasta ser señalizado
+            pthread_cond_wait(&cond_planificador_corto_plazo, &mutex_planificador_corto_plazo);
         }
     }
     
+    pthread_mutex_unlock(&mutex_planificador_corto_plazo);
     log_debug(kernel_logger, "Planificador de corto plazo terminado");
     return NULL;
 }
@@ -66,6 +94,10 @@ void* hilo_planificador_corto_plazo(void* arg) {
 void detener_planificadores() {
     if (planificador_activo) {
         planificador_activo = false;
+        
+        // Despertar a los planificadores para que puedan terminar
+        pthread_cond_signal(&cond_planificador_largo_plazo);
+        pthread_cond_signal(&cond_planificador_corto_plazo);
         
         pthread_join(hilo_plp, NULL);
         pthread_join(hilo_pcp, NULL);
@@ -196,4 +228,16 @@ void* comparar_estimacion_procesos(void* proceso1, void* proceso2) {
     
     // Retorna el proceso con menor estimación
     return (pcb1->estimacion_actual <= pcb2->estimacion_actual) ? proceso1 : proceso2;
+}
+
+// ===============================================
+// FUNCIONES PARA SEÑALIZAR PLANIFICADORES (ELIMINAR ESPERAS ACTIVAS)
+// ===============================================
+
+void despertar_planificador_largo_plazo() {
+    pthread_cond_signal(&cond_planificador_largo_plazo);
+}
+
+void despertar_planificador_corto_plazo() {
+    pthread_cond_signal(&cond_planificador_corto_plazo);
 }
