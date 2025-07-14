@@ -113,6 +113,7 @@ void planificador_corto_plazo(){
     if(cpu_libre_temp) {
 
         cambiar_estado(pcb, EXEC);
+        temporal_destroy(pcb->tiempo_ejecutado_cpu);
         pcb->tiempo_ejecutado_cpu = temporal_create();
         cpu_libre_temp->pcb = pcb; // Se cambia la referencia de la CPU actual al nuevo proceso a ejecutar
         pthread_mutex_unlock(&mutex_cpus);
@@ -305,6 +306,7 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     cambiar_estado(nuevo_proceso, EXEC);
     
     // Iniciar la rafaga del nuevo proceso
+    temporal_destroy(nuevo_proceso->tiempo_ejecutado_cpu);
     nuevo_proceso->tiempo_ejecutado_cpu = temporal_create();
 
     t_buffer* buffer_despachar = crear_buffer();
