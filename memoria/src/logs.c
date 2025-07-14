@@ -9,8 +9,8 @@ void log_conexion_kernel(int fd_socket){
 
 
 //Creación de Proceso
-void log_creacion_proceso(int size){
-    log_info(memoria_logger, "## PID: <PID> - Proceso Creado - Tamaño: %d", size);
+void log_creacion_proceso(int pid, int size){
+    log_info(memoria_logger, "## PID: %d - Proceso Creado - Tamaño: %d", pid, size);
 }
 
 

@@ -382,10 +382,10 @@ void handle_escribir_pagina_completa(int socket) {
     log_escritura_lectura(pid, "ESCRITURA", direccion_fisica, size);
 
     // Log: contenido escrito como bytes hexadecimales
-    printf("Bytes escritos: ");
+    /* printf("Bytes escritos: ");
     for (int i = 0; i < tam_pagina(); i++)
         printf("%02X ", ((unsigned char*)direccion_real)[i]);
-    printf("\n");
+    printf("\n"); */
     
     free(contenido);
 
