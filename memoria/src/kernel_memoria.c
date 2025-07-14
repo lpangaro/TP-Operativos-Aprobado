@@ -126,6 +126,9 @@ void handle_init_proceso(int socket)
         dictionary_put(METRICAS, pid_str, metricas);
         // NO liberar metricas aquí, está siendo usada por el diccionario
 
+        // 6 - Log obligatorio de creación de proceso
+        log_creacion_proceso(pid, tamanio);
+
         free(pid_str);
         free(path);
     }
