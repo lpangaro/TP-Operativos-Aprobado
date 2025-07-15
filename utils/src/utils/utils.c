@@ -4,11 +4,12 @@
 void destruir_instruccion(t_instruccion* instruccion) {
     if (instruccion == NULL) return;
 
-    for (int i = 0; i < instruccion->cantidad_parametros; i++) {
-        free(instruccion->parametros[i]); // Libera cada string
-    }
-
-    free(instruccion->parametros); // Libera el array de punteros
+	if(instruccion->parametros != NULL ){
+		for (int i = 0; i < instruccion->cantidad_parametros; i++) {
+			free(instruccion->parametros[i]); // Libera cada string
+		}
+		free(instruccion->parametros); // Libera el array de punteros
+	}
     free(instruccion); // Libera la instrucción en sí
 }
 

@@ -34,7 +34,6 @@ void fetch(t_log* cpu_logger) {
         if (instruccion == NULL) {
             log_error(cpu_logger, "Error al decodificar instrucción");
             eliminar_buffer(buffer_respuesta);
-            free(instruccion);
             return;
         }
         
@@ -286,7 +285,6 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             enviar_paquete(paquete_init_proc, socket_kernel_dispatch);
             return 0;
             
-            break;
         case DUMP_MEMORY:
             cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
@@ -295,7 +293,6 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             
             atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
-            break;
             
         case IO:
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //Dispositivo
@@ -309,14 +306,12 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             
             atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
-            break;
             
         case EXIT:
             t_paquete* paquete_exit = crear_paquete(CPU_K_EXIT, buffer);
             log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
             enviar_paquete(paquete_exit, socket_kernel_dispatch);
             return 1;
-        break;
 
         default:
             eliminar_buffer(buffer);
