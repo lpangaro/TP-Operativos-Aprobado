@@ -18,12 +18,28 @@
 //     log_destroy(logger);
 // }
 
+
 void sigint_handler(int signo) {
-    printf("\n[CPU] SIGINT recibida. Terminando ejecución...\n");
+    // printf("\n[CPU] SIGINT recibida. Terminando ejecución...\n");
+    pthread_cancel(hilo_cpu_dispatch);
+    pthread_cancel(hilo_cpu_interrupt);
+    
+    pthread_mutex_lock(&mutex_corriendo_hilos);
+    corriendo_hilos = false;
+    pthread_mutex_unlock(&mutex_corriendo_hilos);
+
     liberar_conexion(socket_memoria);
     liberar_conexion(socket_kernel_dispatch);
     liberar_conexion(socket_kernel_interrupt);
-    exit(EXIT_SUCCESS);
+    
+    pthread_join(hilo_cpu_dispatch, NULL);
+    pthread_join(hilo_cpu_interrupt, NULL);
+
+    pthread_mutex_destroy(&mutex_corriendo_hilos);
+    pthread_mutex_destroy(&mutex_interrupt);
+
+    exit(EXIT_FAILURE);
+
 }
 
 int main(int argc, char* argv[]) {

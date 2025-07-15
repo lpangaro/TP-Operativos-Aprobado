@@ -136,7 +136,7 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
             
             log_tlb_hit(cpu_logger, pid, nro_pagina);
             entrada_tlb_aux->time_usado = obtener_proximo_timestamp(); //intenta "Resetear" el tiempo para que sea un valor mas chico
-            imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
+            // imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
             
             marco = entrada_tlb_aux->marco;
         }
@@ -155,7 +155,7 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
             entrada_tlb_aux->time_creado = timestamp_actual; //Establece el tiempo de creado y usado en 0 y empiezan a correr 
             entrada_tlb_aux->time_usado = timestamp_actual;
             actualizar_TLB(entrada_tlb_aux);    
-            imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
+            // imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
         }
     }
     else {

@@ -103,8 +103,8 @@ void conectar_memoria(t_log* cpu_logger) {
 * @return Ninguno
 */
 void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPATCH (como cliente)
-    pthread_t hilo_cpu_interrupt;
-    pthread_t hilo_cpu_dispatch;
+    // pthread_t hilo_cpu_interrupt;
+    // pthread_t hilo_cpu_dispatch;
 
     if(pthread_create(&hilo_cpu_dispatch, NULL, (void*) atender_kernel_cpu_dispatch, cpu_logger) != 0){ //LINEA 109
         log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel dispatch");
@@ -114,7 +114,7 @@ void atender_kernel(t_log* cpu_logger) { //Atiendo los mensajes de KERNEL DISPAT
         log_error(cpu_logger, "ERROR al crear el hilo con para atender el kernel interrupt");
     }
     
-    pthread_detach(hilo_cpu_dispatch);
+    pthread_join(hilo_cpu_dispatch, NULL);
     pthread_join(hilo_cpu_interrupt, NULL);
 }
 
@@ -138,4 +138,6 @@ void cerrar_cpu(t_log* cpu_logger) {
     log_destroy(cpu_logger);
 
     //Semaforos ... (proximamente)
+    pthread_mutex_destroy(&mutex_corriendo_hilos);
+    pthread_mutex_destroy(&mutex_interrupt);
 }

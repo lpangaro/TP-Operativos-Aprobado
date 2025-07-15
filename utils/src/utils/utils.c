@@ -190,6 +190,7 @@ void eliminar_buffer(t_buffer* un_buffer)
 
 void liberar_conexion(int socket_cliente)
 {
+	shutdown(socket_cliente, SHUT_RDWR);
 	close(socket_cliente);
 }
 

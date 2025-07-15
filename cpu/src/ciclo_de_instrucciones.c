@@ -34,36 +34,33 @@ void fetch(t_log* cpu_logger) {
         if (instruccion == NULL) {
             log_error(cpu_logger, "Error al decodificar instrucción");
             eliminar_buffer(buffer_respuesta);
+            free(instruccion);
             return;
         }
-
-        t_operacion operacion = instruccion -> operacion;
         
         eliminar_buffer(buffer_respuesta);
         
-        if (operacion == READ || operacion == WRITE) { //necesito traduccion de memoria (es READ o WRITE)
+        if (!es_syscall(instruccion)) { //no es una syscall
             execute (instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
-            fetch(cpu_logger);
-        }
-        else if (!es_syscall(instruccion)) { // es GOTO o NOOP
-            execute (instruccion, cpu_logger);
-            check_interrupt(instruccion, cpu_logger);
-            destruir_instruccion(instruccion);
-            fetch(cpu_logger);
+            fetch(cpu_logger);     
         }
         else { // es una SYSCALL
             int fin_del_archivo = enviar_instruccion_a_kernel(instruccion, cpu_logger);
             check_interrupt(instruccion, cpu_logger);
             destruir_instruccion(instruccion);
-            if(!fin_del_archivo) { //si la instruccion envaida no es EXIT
+            if(fin_del_archivo == 0) { //si la instruccion envaida no es EXIT
                 fetch(cpu_logger);
             }
-            else {
+            else if (fin_del_archivo == 1){
                 log_debug(cpu_logger, "Instruccion recibida EXIT, no quedan mas instrucciones en el archivo\n");
                 // NO hacer más fetch después de EXIT
                 return;
+            }
+            else {
+                log_debug(cpu_logger, "ERROR con la instruccion, parece que no es una SYSCALL\n");
+
             }
         }
     } else {
@@ -283,29 +280,29 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
         case INIT_PROC:
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //archivo de instrucciones
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //tamaño
-            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: INIT_PROC enviada a Kernel - Archivo: %s - Tamanio: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: INIT_PROC enviada a Kernel - Archivo: %s - Tamanio: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
             
             t_paquete* paquete_init_proc = crear_paquete(CPU_K_INIT_PROC, buffer);
             enviar_paquete(paquete_init_proc, socket_kernel_dispatch);
             return 0;
             
             break;
-            case DUMP_MEMORY:
+        case DUMP_MEMORY:
             cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             t_paquete* paquete_dump_memory = crear_paquete(CPU_K_DUMP_MEMORY, buffer);
-            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: DUMP_MEMORY enviada a Kernel", pid);
             enviar_paquete(paquete_dump_memory, socket_kernel_dispatch);
             
             atender_kernel_cpu_dispatch(cpu_logger);
             return 0;
             break;
             
-            case IO:
+        case IO:
             cargar_string_al_buffer(buffer, instruccion -> parametros[0]); //Dispositivo
             cargar_string_al_buffer(buffer, instruccion -> parametros[1]); //Tiempo
             cargar_int_al_buffer(buffer, pc+1); //Para salvar contexto
             
-            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: IO enviada a Kernel - Dispositivo: %s - Tiempo: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: IO enviada a Kernel - Dispositivo: %s - Tiempo: %s", pid, instruccion -> parametros[0], instruccion -> parametros[1]);
             
             t_paquete* paquete_io = crear_paquete(CPU_K_SOLICITAR_IO, buffer);
             enviar_paquete(paquete_io, socket_kernel_dispatch);
@@ -314,9 +311,9 @@ int enviar_instruccion_a_kernel(t_instruccion* instruccion, t_log* cpu_logger) {
             return 0;
             break;
             
-            case EXIT:
+        case EXIT:
             t_paquete* paquete_exit = crear_paquete(CPU_K_EXIT, buffer);
-            log_debug(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
+            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - SYSCALL: EXIT enviada a Kernel", pid);
             enviar_paquete(paquete_exit, socket_kernel_dispatch);
             return 1;
         break;

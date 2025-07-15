@@ -27,3 +27,8 @@ int desplazamiento;
 int frame;
 
 bool corriendo_hilos = true;
+pthread_t hilo_cpu_dispatch;
+pthread_t hilo_cpu_interrupt;
+
+pthread_mutex_t mutex_corriendo_hilos = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_interrupt = PTHREAD_MUTEX_INITIALIZER;

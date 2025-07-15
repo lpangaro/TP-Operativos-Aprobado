@@ -85,4 +85,10 @@ extern t_list* lista_tlb;
 extern t_list* lista_cache;
 
 extern bool corriendo_hilos;
+extern pthread_t hilo_cpu_interrupt;
+extern pthread_t hilo_cpu_dispatch;
+
+extern pthread_mutex_t mutex_corriendo_hilos;
+extern pthread_mutex_t mutex_interrupt;
+
 #endif
