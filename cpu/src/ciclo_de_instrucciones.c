@@ -94,13 +94,16 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
     int direccion_fisica;
     switch (instruccion->operacion) {
         case NOOP:  //solo consume el tiempo del ciclo de instruccion
-            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: NOOP", pid);
+            log_instruccion_ejecutada(cpu_logger, pid, "NOOP", "");
         break;
 
         case READ: {
             char* direccion_logica = instruccion->parametros[0];
             int tamanio = atoi(instruccion->parametros[1]);
-            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: READ - Direccion Logica: %s - Tamanio: %d", pid, direccion_logica, tamanio);
+            
+            char parametros_str[256];
+            snprintf(parametros_str, sizeof(parametros_str), "Direccion Logica: %s - Tamanio: %d", direccion_logica, tamanio);
+            log_instruccion_ejecutada(cpu_logger, pid, "READ", parametros_str);
 
             if(cache_habilitada()) {
                 // intentar leer desde la cahce directamente
@@ -122,7 +125,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                     t_buffer* buffer = recibir_buffer(socket_memoria);
                     char* contenido = extraer_string_del_buffer(buffer);
 
-                    log_info(cpu_logger, "## PID: %d - Accion: Lectura - Direccion Fisica: %d - Valor: %s", pid, direccion_fisica, contenido);
+                    log_lectura_escritura_memoria(cpu_logger, pid, "LEER", direccion_fisica, contenido);
                     eliminar_buffer(buffer);
 
                 } else {
@@ -136,7 +139,10 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             {
             char* direccion = instruccion->parametros[0];
             char* datos = instruccion->parametros[1];
-            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: WRITE - Direccion Logica: %s - Datos: %s", pid, direccion, datos);
+            
+            char parametros_str[256];
+            snprintf(parametros_str, sizeof(parametros_str), "Direccion Logica: %s - Datos: %s", direccion, datos);
+            log_instruccion_ejecutada(cpu_logger, pid, "WRITE", parametros_str);
 
 
             if(cache_habilitada()) {
@@ -162,7 +168,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                     char* respuesta = extraer_string_del_buffer(buffer_rta); 
 
                     if (strcmp(respuesta, "Escribí lo que pediste") == 0){ //Ojo que no cambie el mensaje que envia memoria
-                        log_info(cpu_logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d - Valor: %s", pid, direccion_fisica, datos);
+                        log_lectura_escritura_memoria(cpu_logger, pid, "ESCRIBIR", direccion_fisica, datos);
 
                     }
                     eliminar_buffer(buffer_rta);
@@ -179,7 +185,9 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
             int valor = atoi(instruccion->parametros[0]);
             pc = valor; //se actualiza el pc por direccion de memoria
             
-            log_info(cpu_logger, "\x1B[38;2;255;128;0m## PID: %d - Ejecutando: GOTO - %d", pid, valor);
+            char parametros_str[64];
+            snprintf(parametros_str, sizeof(parametros_str), "%d", valor);
+            log_instruccion_ejecutada(cpu_logger, pid, "GOTO", parametros_str);
             }
         break;
 
@@ -200,7 +208,7 @@ void check_interrupt(t_instruccion* instruccion, t_log* cpu_logger){ //TODO: eva
     if (hay_alguna_interrupcion()){
         interrupt = false; //reseteo la interrupcion
         
-        log_info(cpu_logger, "## LLega interrupcion al puerto interrupt");
+        log_interrupcion_recibida(cpu_logger);
         //mandar pid y pc actualizado
         t_buffer* buffer_interrupt = crear_buffer();
         cargar_int_al_buffer(buffer_interrupt, pc);

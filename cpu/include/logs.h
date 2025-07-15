@@ -2,7 +2,8 @@
 
 void log_fetch_instruccion(t_log* logger, int pid, int pc);
 void log_interrupcion_recibida(t_log* logger);
-void log_lectura_escritura_memoria(t_log* logger, int pid, char* accion, char* dir_fisica, char* valor);
+void log_instruccion_ejecutada(t_log* logger, int pid, char* instruccion, char* parametros);
+void log_lectura_escritura_memoria(t_log* logger, int pid, char* accion, int dir_fisica, char* valor);
 void log_obtener_marco(t_log* logger, int pid, int nro_pagina, int nro_marco);
 void log_tlb_hit(t_log* logger, int pid, int nro_pagina);
 void log_tlb_miss(t_log* logger, int pid, int nro_pagina);

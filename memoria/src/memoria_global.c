@@ -37,7 +37,7 @@ void inicializar_MEMORIA_USUARIO(){
         exit(EXIT_FAILURE);
     }
     
-    //log_debug(memoria_logger, "%d bytes reservados para MEMORIA_USUARIO", tam_memoria());
+    log_debug(memoria_logger, "%d bytes reservados para MEMORIA_USUARIO", tam_memoria());
 }
 
 
@@ -57,7 +57,7 @@ void inicializar_BITMAP_MARCOS() {
         exit(EXIT_FAILURE);
     }
 
-    //log_debug(memoria_logger, "%d / %d = %d bytes reservados para el bitmap de marcos", tam_memoria(), tam_pagina(), bytes_bitmap);
+    log_debug(memoria_logger, "%d / %d = %d bytes reservados para el bitmap de marcos", tam_memoria(), tam_pagina(), bytes_bitmap);
 }
 
 
@@ -74,7 +74,7 @@ void inicializar_PROCESO_TABLAS()
         exit(EXIT_FAILURE);
     }
 
-    //log_debug(memoria_logger, "Diccionario PROCESO_TABLAS creado");
+    log_debug(memoria_logger, "Diccionario PROCESO_TABLAS creado");
 }
 
 
@@ -95,7 +95,7 @@ void* handle_connection(void* arg) {
     
         manejar_operacion_kernel(operacion, client_socket);
         close(client_socket);
-        //log_debug(memoria_logger, "\nManejé operación de Kernel, socket cerrado.\n");
+        log_debug(memoria_logger, "\nManejé operación de Kernel, socket cerrado.\n");
 
     // Si el que se conectó es una CPU --> Conexión persistente
     } else if (operacion >= CPU_M_HANDSHAKE && operacion <= CPU_M_ELIMINAR_CACHE_POR_PROCESO) {

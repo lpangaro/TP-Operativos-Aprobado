@@ -136,16 +136,16 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
             
             log_tlb_hit(cpu_logger, pid, nro_pagina);
             entrada_tlb_aux->time_usado = obtener_proximo_timestamp(); //intenta "Resetear" el tiempo para que sea un valor mas chico
-            imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
+            //imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
             
             marco = entrada_tlb_aux->marco;
         }
         else { //No esta en la t_entrada_TLB
             
             log_tlb_miss(cpu_logger, pid, nro_pagina);
-            //log_debug(cpu_logger, "No se usa TLB. Se obtuvo el marco %d desde memoria", marco);
             entrada_tlb_aux = malloc(sizeof(t_entrada_TLB));
             marco = buscar_marco_en_memoria(vec, cpu_logger, nro_pagina);
+            log_debug(cpu_logger, "No se usa TLB. Se obtuvo el marco %d desde memoria", marco);
             
             // mutex
             int timestamp_actual = obtener_proximo_timestamp();
@@ -155,7 +155,7 @@ int obtener_marco (int nro_pagina, int vec[], t_log* cpu_logger) {
             entrada_tlb_aux->time_creado = timestamp_actual; //Establece el tiempo de creado y usado en 0 y empiezan a correr 
             entrada_tlb_aux->time_usado = timestamp_actual;
             actualizar_TLB(entrada_tlb_aux);    
-            imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
+            //imprimir_tlb(entrada_tlb_aux->numero_pagina, entrada_tlb_aux->marco, entrada_tlb_aux->pid, entrada_tlb_aux->time_creado, entrada_tlb_aux->time_usado);
         }
     }
     else {
@@ -399,13 +399,13 @@ char* obtener_contenido_memoria(int marco, int nro_pagina, t_log* cpu_logger) {
 
 
 void calcular_indices_tablas(int nro_pagina, int vec[]) {
-    printf("\nCALCULAR INDICE DE PAGINAS: [");
+    // printf("\nCALCULAR INDICE DE PAGINAS: [");
     for (int X = 1; X <= cantidad_niveles; X++) {
         int divisor = (int)pow(entradas_tabla, cantidad_niveles - X);
         vec[X - 1] = (nro_pagina / divisor) % entradas_tabla;
-        printf("%d, ", vec[X-1]);
+        //printf("%d, ", vec[X-1]);
     }
-        printf("]\n");
+        //printf("]\n"); 
 
 }
 

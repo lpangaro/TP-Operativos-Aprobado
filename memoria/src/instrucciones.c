@@ -75,7 +75,7 @@ void leer_instrucciones_desde_archivo(FILE* nuevo_archivo, int pid_asociado, int
             linea[len - 1] = '\0';
         }
 
-        //log_debug(memoria_logger, "Línea original: %s", linea);
+        log_debug(memoria_logger, "Línea original: %s", linea);
 
         char* contenido = strtok(linea, " ");
         if (contenido == NULL) {
