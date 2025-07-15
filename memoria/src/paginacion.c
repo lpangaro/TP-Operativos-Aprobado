@@ -55,7 +55,7 @@ TABLA_PAGINAS *crear_tabla_paginas(int nivel) {
         exit(EXIT_FAILURE);
     }
 
-    log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
+    //log_debug(memoria_logger, "Tabla de páginas nivel %d creada", nivel);
 
     bool es_hoja = (nivel == cantidad_niveles() - 1); //Quizas habria que restarle 1. (nivel == cantidad_niveles() -1)
 
@@ -101,7 +101,7 @@ void mapear_pagina(TABLA_PAGINAS *tabla, int nro_pag, int nro_frame, int nivel_a
         e->es_hoja  = true;
         e->link.nroFrame = nro_frame;
 
-        log_debug(memoria_logger, "Mapeando página %d → frame %d (nivel %d)", nro_pag, nro_frame, nivel_actual);
+        //log_debug(memoria_logger, "Mapeando página %d → frame %d (nivel %d)", nro_pag, nro_frame, nivel_actual);
         return;
     }
 
