@@ -28,7 +28,7 @@ void iniciar_planificadores() {
 
 
 void* hilo_planificador_largo_plazo(void* arg) {
-    log_debug(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
+    safe_log_debug(kernel_logger, "Planificador de largo plazo iniciado en hilo separado");
     
     pthread_mutex_lock(&mutex_planificador_largo_plazo);
     
@@ -56,20 +56,20 @@ void* hilo_planificador_largo_plazo(void* arg) {
             pthread_mutex_lock(&mutex_planificador_largo_plazo);
         } else {
             // No hay trabajo, esperar hasta ser señalizado
-            log_debug(kernel_logger, "Planificador largo plazo: No hay trabajo, esperando...");
+            safe_log_debug(kernel_logger, "Planificador largo plazo: No hay trabajo, esperando...");
             pthread_cond_wait(&cond_planificador_largo_plazo, &mutex_planificador_largo_plazo);
-            log_debug(kernel_logger, "Planificador largo plazo: Despertado, verificando trabajo...");
+            safe_log_debug(kernel_logger, "Planificador largo plazo: Despertado, verificando trabajo...");
         }
     }
     
     pthread_mutex_unlock(&mutex_planificador_largo_plazo);
-    log_debug(kernel_logger, "Planificador de largo plazo terminado");
+    safe_log_debug(kernel_logger, "Planificador de largo plazo terminado");
     return NULL;
 }
 
 
 void* hilo_planificador_corto_plazo(void* arg) {
-    log_debug(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
+    safe_log_debug(kernel_logger, "Planificador de corto plazo iniciado en hilo separado");
     
     pthread_mutex_lock(&mutex_planificador_corto_plazo);
     
@@ -86,7 +86,7 @@ void* hilo_planificador_corto_plazo(void* arg) {
     }
     
     pthread_mutex_unlock(&mutex_planificador_corto_plazo);
-    log_debug(kernel_logger, "Planificador de corto plazo terminado");
+    safe_log_debug(kernel_logger, "Planificador de corto plazo terminado");
     return NULL;
 }
 

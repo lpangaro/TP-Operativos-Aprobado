@@ -25,7 +25,7 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 t_buffer* b_handshake_respuesta = crear_buffer();
 
                 if (hand_recibido == HAND_CPU_KERNEL_DIS) {
-                    log_debug(kernel_logger, "\x1b[35mHANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
+                    safe_log_debug(kernel_logger, "\x1b[35mHANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
                     
                     pthread_mutex_lock(&mutex_cpus);
                     t_cpu* cpu = dictionary_get(cpus, cpu_id);
@@ -43,8 +43,8 @@ void* atender_cpu_kernel_dispatch(void* arg) {
                 }
                 
                 else {
-                    log_error(kernel_logger, "No se pudo completar el HANDSHAKE con la CPU: %s", cpu_id);
-                    log_error(kernel_logger, "Valor de HANDSHAKE recibido: %d, se esperaba: %d", hand_recibido, HAND_CPU_KERNEL_DIS);
+                    safe_log_error(kernel_logger, "No se pudo completar el HANDSHAKE con la CPU: %s", cpu_id);
+                    safe_log_error(kernel_logger, "Valor de HANDSHAKE recibido: %d, se esperaba: %d", hand_recibido, HAND_CPU_KERNEL_DIS);
                     
                     cargar_int_al_buffer(b_handshake_respuesta, RESULT_ERROR);
                 }
@@ -126,12 +126,12 @@ void* atender_cpu_kernel_dispatch(void* arg) {
             }
 
             case -1:
-                log_error(kernel_logger, "El CPU (socket %d) se desconectó.", socket_cpu_dispatch);
+                safe_log_error(kernel_logger, "El CPU (socket %d) se desconectó.", socket_cpu_dispatch);
                 control_key = false;
                 break;
 
             default:
-                log_error(kernel_logger, "Operacion desconocida de CPU Dispatch (socket %d).", socket_cpu_dispatch);
+                safe_log_error(kernel_logger, "Operacion desconocida de CPU Dispatch (socket %d).", socket_cpu_dispatch);
                 break;
         }
     }

@@ -75,6 +75,9 @@ pthread_mutex_t mutex_planificador_corto_plazo = PTHREAD_MUTEX_INITIALIZER;
 // Mutex para proteger la función cambiar_estado
 pthread_mutex_t mutex_cambiar_estado = PTHREAD_MUTEX_INITIALIZER;
 
+// Mutex para proteger operaciones de logging
+pthread_mutex_t mutex_logger = PTHREAD_MUTEX_INITIALIZER;
+
 // Planificador de largo plazo
 pthread_t hilo_plp;
 pthread_t hilo_pcp;

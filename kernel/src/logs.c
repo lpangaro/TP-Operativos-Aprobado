@@ -1,37 +1,83 @@
 #include "../include/logs.h"
+#include "../include/kernel.h"
+#include <stdarg.h>
+
+// Funciones thread-safe para logging
+void safe_log_info(t_log* logger, const char* message, ...) {
+    pthread_mutex_lock(&mutex_logger);
+    va_list args;
+    va_start(args, message);
+    char buffer[1024];
+    vsnprintf(buffer, sizeof(buffer), message, args);
+    log_info(logger, "%s", buffer);
+    va_end(args);
+    pthread_mutex_unlock(&mutex_logger);
+}
+
+void safe_log_debug(t_log* logger, const char* message, ...) {
+    pthread_mutex_lock(&mutex_logger);
+    va_list args;
+    va_start(args, message);
+    char buffer[1024];
+    vsnprintf(buffer, sizeof(buffer), message, args);
+    log_debug(logger, "%s", buffer);
+    va_end(args);
+    pthread_mutex_unlock(&mutex_logger);
+}
+
+void safe_log_error(t_log* logger, const char* message, ...) {
+    pthread_mutex_lock(&mutex_logger);
+    va_list args;
+    va_start(args, message);
+    char buffer[1024];
+    vsnprintf(buffer, sizeof(buffer), message, args);
+    log_error(logger, "%s", buffer);
+    va_end(args);
+    pthread_mutex_unlock(&mutex_logger);
+}
+
+void safe_log_warning(t_log* logger, const char* message, ...) {
+    pthread_mutex_lock(&mutex_logger);
+    va_list args;
+    va_start(args, message);
+    char buffer[1024];
+    vsnprintf(buffer, sizeof(buffer), message, args);
+    log_warning(logger, "%s", buffer);
+    va_end(args);
+    pthread_mutex_unlock(&mutex_logger);
+}
 
 void log_syscall_recibida(int pid, char* syscall){
-    log_info(kernel_logger, "## (%d) - Solicitó syscall: %s", pid, syscall);
+    safe_log_info(kernel_logger, "## (%d) - Solicitó syscall: %s", pid, syscall);
 }
 
 void log_creacion_proceso(int pid){
-    log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
+    safe_log_info(kernel_logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
 }
 
 void log_cambio_estado(int pid, char* anterior, char* actual){
-    log_info(kernel_logger, "## (%d) Pasa del estado \x1B[34m%s\033[0m al estado \x1B[34m%s\033[0m", pid, anterior, actual);
+    safe_log_info(kernel_logger, "## (%d) Pasa del estado \x1B[34m%s\033[0m al estado \x1B[34m%s\033[0m", pid, anterior, actual);
 }
 
 void log_motivo_bloqueo(int pid, char* dispositivo_io){
-    log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pid, dispositivo_io);
+    safe_log_info(kernel_logger, "## (%d) - Bloqueado por IO: %s", pid, dispositivo_io);
 }
 
 void log_fin_io(int pid){
-    log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pid);
+    safe_log_info(kernel_logger, "## (%d) finalizó IO y pasa a READY", pid);
 }
 
 void log_desalojo(int pid, char* algoritmo){
-    log_info(kernel_logger, "## (%d) - Desalojado por algoritmo %s", pid, algoritmo);
+    safe_log_info(kernel_logger, "## (%d) - Desalojado por algoritmo %s", pid, algoritmo);
 }
 
 void log_fin_proceso(int pid){
-    log_info(kernel_logger, "## (%d) - Finaliza el proceso", pid);
+    safe_log_info(kernel_logger, "## (%d) - Finaliza el proceso", pid);
 }
-
 
 void log_metricas_estado(t_pcb* pcb) {
     if (pcb == NULL) {
-        log_error(kernel_logger, "Error: PCB nulo en mostrar_metricas_proceso");
+        safe_log_error(kernel_logger, "Error: PCB nulo en mostrar_metricas_proceso");
         return;
     }
 
@@ -61,6 +107,6 @@ void log_metricas_estado(t_pcb* pcb) {
         }
     }
 
-    log_info(kernel_logger, "%s", buffer);
+    safe_log_info(kernel_logger, "%s", buffer);
     free(buffer);
 }
