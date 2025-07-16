@@ -98,8 +98,10 @@ void planificador_corto_plazo(){
                 // El nuevo proceso tiene menor tiempo -> DESALOJAR
                 log_debug(kernel_logger, "## SRT: Desalojando PID %d (tiempo restante: %ld) por PID %d (estimación: %ld)", 
                          cpu_candidata_desalojo->pcb->PID, rafaga_restante, pcb->PID, pcb->estimacion_actual);
-                desalojar_proceso(cpu_candidata_desalojo, pcb);
+                
+                // Liberar mutex antes de llamar a desalojar_proceso
                 pthread_mutex_unlock(&mutex_cpus);
+                desalojar_proceso(cpu_candidata_desalojo, pcb);
                 return;
             }
         }
@@ -153,8 +155,8 @@ void planificador_corto_plazo(){
                 if(pcb->estimacion_actual < rafaga_restante){
                 // 4.1. Es menor (nueva estimación es mejor):
                     // Envío petición de desalojo a CPU (a través de socket Interrupt)
-                    desalojar_proceso(cpu_candidata_desalojo, pcb);
                     pthread_mutex_unlock(&mutex_cpus);
+                    desalojar_proceso(cpu_candidata_desalojo, pcb);
 
                 } else {
                 // 4.2. Es mayor o igual:
@@ -270,10 +272,7 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     t_paquete* paquete = crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer);
     enviar_paquete(paquete, cpu_a_desalojar->socket_interrupt);
     
-    // IMPORTANTE: Liberar el mutex antes de operaciones bloqueantes
-    pthread_mutex_unlock(&mutex_cpus);
-    
-    // Esperar respuesta de la CPU con el PC actualizado
+    // Esperar respuesta de la CPU con el PC actualizado (operación bloqueante)
     int cod_op = recibir_operacion(cpu_a_desalojar->socket_interrupt);
     if (cod_op == CPU_K_INTERRUPT_PROCESO) {
         t_buffer* buffer_resp = recibir_buffer(cpu_a_desalojar->socket_interrupt);
@@ -289,9 +288,6 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
         eliminar_buffer(buffer_resp);
     }
     
-    // Volver a adquirir el mutex para operaciones críticas
-    pthread_mutex_lock(&mutex_cpus);
-    
     // Cambiar el estado del proceso desalojado a READY
     cambiar_estado(proceso_desalojado, READY);
     
@@ -302,6 +298,9 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     pthread_mutex_lock(&mutex_cola_ready);
     queue_push(cola_ready, proceso_desalojado);
     pthread_mutex_unlock(&mutex_cola_ready);
+    
+    // Adquirir mutex para operaciones críticas con CPUs
+    pthread_mutex_lock(&mutex_cpus);
     
     // Asignar el nuevo proceso a la CPU
     cpu_a_desalojar->pcb = nuevo_proceso;
