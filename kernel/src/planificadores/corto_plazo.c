@@ -207,22 +207,52 @@ t_pcb* siguiente_exec_sjf() {
         return queue_pop(cola_ready);
     }
     
-    // Convertir cola a lista para usar list_get_minimum
+    // Crear lista temporal para procesar
     t_list* lista_ready = list_create();
+    if (lista_ready == NULL) {
+        log_error(kernel_logger, "Error al crear lista temporal en siguiente_exec_sjf");
+        return NULL;
+    }
+    
+    // Convertir cola a lista para usar list_get_minimum
     while (!queue_is_empty(cola_ready)) {
         t_pcb* proceso = queue_pop(cola_ready);
-        list_add(lista_ready, proceso);
+        if (proceso != NULL) {
+            list_add(lista_ready, proceso);
+        }
+    }
+    
+    // Verificar que la lista no esté vacía
+    if (list_is_empty(lista_ready)) {
+        list_destroy(lista_ready);
+        return NULL;
     }
     
     // Encontrar el proceso con menor estimación usando la función de la biblioteca
     t_pcb* proceso_menor_estimacion = (t_pcb*)list_get_minimum(lista_ready, comparar_estimacion_procesos);
     
     // Remover el proceso seleccionado de la lista
-    list_remove_element(lista_ready, proceso_menor_estimacion);
+    bool removed = list_remove_element(lista_ready, proceso_menor_estimacion);
+    if (!removed) {
+        log_error(kernel_logger, "Error al remover proceso seleccionado de lista_ready");
+        // Restaurar todos los procesos y retornar NULL
+        while (!list_is_empty(lista_ready)) {
+            t_pcb* proceso = list_remove(lista_ready, 0);
+            if (proceso != NULL) {
+                queue_push(cola_ready, proceso);
+            }
+        }
+        list_destroy(lista_ready);
+        return NULL;
+    }
     
-    // Restaurar el resto de procesos a la cola READY
-    while (!list_is_empty(lista_ready)) {
-        queue_push(cola_ready, list_remove(lista_ready, 0));
+    // Restaurar el resto de procesos a la cola READY de forma más segura
+    int lista_size = list_size(lista_ready);
+    for (int i = 0; i < lista_size; i++) {
+        t_pcb* proceso = list_remove(lista_ready, 0);
+        if (proceso != NULL) {
+            queue_push(cola_ready, proceso);
+        }
     }
     
     list_destroy(lista_ready);

@@ -171,9 +171,13 @@ void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado) {
         return;
     }
 
+    // Proteger toda la función con mutex para evitar condiciones de carrera
+    pthread_mutex_lock(&mutex_cambiar_estado);
+
     // Validar que el nuevo estado esté en rango válido
     if (nuevo_estado < 0 || nuevo_estado >= NUM_ESTADOS) {
         log_error(kernel_logger, "Error: Estado inválido %d para PID %d", nuevo_estado, pcb->PID);
+        pthread_mutex_unlock(&mutex_cambiar_estado);
         return;
     }
 
@@ -182,6 +186,7 @@ void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado) {
     
     // Solo hacer el cambio si es necesario
     if (estado_anterior == nuevo_estado) {
+        pthread_mutex_unlock(&mutex_cambiar_estado);
         return;
     }
     
@@ -211,6 +216,8 @@ void cambiar_estado(t_pcb* pcb, t_estado nuevo_estado) {
     if (estado_anterior >= 0 && estado_anterior < NUM_ESTADOS) {
         log_cambio_estado(pcb->PID, estado_nombres[estado_anterior], estado_nombres[nuevo_estado]);
     }
+    
+    pthread_mutex_unlock(&mutex_cambiar_estado);
 }
 
 // ===============================================

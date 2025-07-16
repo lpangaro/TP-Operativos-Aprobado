@@ -94,6 +94,9 @@ extern pthread_mutex_t mutex_planificador_largo_plazo;
 extern pthread_cond_t cond_planificador_corto_plazo;
 extern pthread_mutex_t mutex_planificador_corto_plazo;
 
+// Mutex para proteger la función cambiar_estado
+extern pthread_mutex_t mutex_cambiar_estado;
+
 extern int proximo_pid; // PID del próximo proceso a crear
 
 // CPU
