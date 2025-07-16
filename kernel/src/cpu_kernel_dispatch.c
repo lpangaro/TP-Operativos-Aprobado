@@ -26,19 +26,19 @@ void* atender_cpu_kernel_dispatch(void* arg) {
 
                 if (hand_recibido == HAND_CPU_KERNEL_DIS) {
                     log_debug(kernel_logger, "\x1b[35mHANDSHAKE OK - ID de la CPU conectada: %s", cpu_id);
-
+                    
+                    pthread_mutex_lock(&mutex_cpus);
                     t_cpu* cpu = dictionary_get(cpus, cpu_id);
-
                     if (cpu == NULL) {
                         // No existe aún, la creamos
                         cpu = malloc(sizeof(t_cpu));
                         cpu->pcb = NULL;
                         dictionary_put(cpus, cpu_id, cpu); // Agregamos al diccionario
                     }
-
                     // Ya sea nueva o existente, actualizamos el socket de dispatch
                     cpu->socket_dispatch = socket_cpu_dispatch;
-
+                    pthread_mutex_unlock(&mutex_cpus);
+                    
                     cargar_int_al_buffer(b_handshake_respuesta, RESULT_OK);
                 }
                 

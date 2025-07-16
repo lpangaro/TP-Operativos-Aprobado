@@ -96,8 +96,13 @@ void detener_planificadores() {
         planificador_activo = false;
         
         // Despertar a los planificadores para que puedan terminar
+        pthread_mutex_lock(&mutex_planificador_largo_plazo);
         pthread_cond_signal(&cond_planificador_largo_plazo);
+        pthread_mutex_unlock(&mutex_planificador_largo_plazo);
+        
+        pthread_mutex_lock(&mutex_planificador_corto_plazo);
         pthread_cond_signal(&cond_planificador_corto_plazo);
+        pthread_mutex_unlock(&mutex_planificador_corto_plazo);
         
         pthread_join(hilo_plp, NULL);
         pthread_join(hilo_pcp, NULL);
@@ -235,9 +240,13 @@ void* comparar_estimacion_procesos(void* proceso1, void* proceso2) {
 // ===============================================
 
 void despertar_planificador_largo_plazo() {
+    pthread_mutex_lock(&mutex_planificador_largo_plazo);
     pthread_cond_signal(&cond_planificador_largo_plazo);
+    pthread_mutex_unlock(&mutex_planificador_largo_plazo);
 }
 
 void despertar_planificador_corto_plazo() {
+    pthread_mutex_lock(&mutex_planificador_corto_plazo);
     pthread_cond_signal(&cond_planificador_corto_plazo);
+    pthread_mutex_unlock(&mutex_planificador_corto_plazo);
 }

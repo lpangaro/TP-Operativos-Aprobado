@@ -69,19 +69,19 @@ void* escuchar_cpu_interrupt() {
 
             if (hand_recibido == HAND_CPU_KERNEL_INT) {
                 log_debug(kernel_logger, "ID de la CPU conectada: %s", cpu_id);
-
+                
+                pthread_mutex_lock(&mutex_cpus);
                 t_cpu* cpu = dictionary_get(cpus, cpu_id);
-
                 if (cpu == NULL) {
                     // No existe aún, la creamos
                     cpu = malloc(sizeof(t_cpu));
                     cpu->pcb = NULL;
                     dictionary_put(cpus, cpu_id, cpu); // Agregamos al diccionario
                 }
-
                 // Ya sea nueva o existente, actualizamos el socket de interrupt
                 cpu->socket_interrupt = socket_nuevo;
-
+                pthread_mutex_unlock(&mutex_cpus);
+                
                 cargar_int_al_buffer(b_handshake_respuesta, RESULT_OK);
             }
 
