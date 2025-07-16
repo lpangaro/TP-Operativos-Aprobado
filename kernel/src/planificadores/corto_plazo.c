@@ -255,7 +255,6 @@ int calcular_tiempo_restante(t_pcb* pcb) {
 
 
 void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
-
     t_pcb* proceso_desalojado = cpu_a_desalojar->pcb;
     
     // Log de desalojo usando la función correcta
@@ -270,12 +269,14 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     
     t_paquete* paquete = crear_paquete(K_CPU_INTERRUPT_PROCESO, buffer);
     enviar_paquete(paquete, cpu_a_desalojar->socket_interrupt);
-
+    
+    // IMPORTANTE: Liberar el mutex antes de operaciones bloqueantes
+    pthread_mutex_unlock(&mutex_cpus);
+    
     // Esperar respuesta de la CPU con el PC actualizado
     int cod_op = recibir_operacion(cpu_a_desalojar->socket_interrupt);
     if (cod_op == CPU_K_INTERRUPT_PROCESO) {
         t_buffer* buffer_resp = recibir_buffer(cpu_a_desalojar->socket_interrupt);
-
         int pc_actualizado = extraer_int_del_buffer(buffer_resp);
         
         // Actualizar el PC del proceso desalojado
@@ -287,6 +288,9 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
         // Liberar el buffer de respuesta
         eliminar_buffer(buffer_resp);
     }
+    
+    // Volver a adquirir el mutex para operaciones críticas
+    pthread_mutex_lock(&mutex_cpus);
     
     // Cambiar el estado del proceso desalojado a READY
     cambiar_estado(proceso_desalojado, READY);
@@ -308,7 +312,9 @@ void desalojar_proceso(t_cpu* cpu_a_desalojar, t_pcb* nuevo_proceso) {
     // Iniciar la rafaga del nuevo proceso
     temporal_destroy(nuevo_proceso->tiempo_ejecutado_cpu);
     nuevo_proceso->tiempo_ejecutado_cpu = temporal_create();
-
+    
+    pthread_mutex_unlock(&mutex_cpus);
+    
     t_buffer* buffer_despachar = crear_buffer();
     cargar_int_al_buffer(buffer_despachar, nuevo_proceso->PID);
     cargar_int_al_buffer(buffer_despachar, nuevo_proceso->PC);
