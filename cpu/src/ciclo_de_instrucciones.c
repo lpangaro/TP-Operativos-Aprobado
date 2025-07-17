@@ -123,6 +123,7 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                     char* contenido = extraer_string_del_buffer(buffer);
 
                     log_info(cpu_logger, "## PID: %d - Accion: Lectura - Direccion Fisica: %d - Valor: %s", pid, direccion_fisica, contenido);
+                    free(contenido);
                     eliminar_buffer(buffer);
 
                 } else {
@@ -159,12 +160,13 @@ void execute (t_instruccion* instruccion, t_log* cpu_logger){
                 if(recibir_operacion(socket_memoria) == M_CPU_CONFIRMACION_ESCRITURA){
 
                     t_buffer* buffer_rta = recibir_buffer(socket_memoria);
-                    char* respuesta = extraer_string_del_buffer(buffer_rta); 
+                    char* respuesta = extraer_string_del_buffer(buffer_rta);
 
                     if (strcmp(respuesta, "Escribí lo que pediste") == 0){ //Ojo que no cambie el mensaje que envia memoria
                         log_info(cpu_logger, "## PID: %d - Accion: ESCRIBIR - Direccion Fisica: %d - Valor: %s", pid, direccion_fisica, datos);
 
                     }
+                    free(respuesta);
                     eliminar_buffer(buffer_rta);
 
                 } else {

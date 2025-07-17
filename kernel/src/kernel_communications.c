@@ -98,10 +98,7 @@ void* escuchar_cpu_interrupt() {
 
             //libero memoria
             free(cpu_id);
-        } 
-
-        
+        }         
+    free(socket_ptr);
     }
 }
-
-// dictionary_get(ios, "IMPRESORA")

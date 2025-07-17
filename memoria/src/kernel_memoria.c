@@ -483,7 +483,8 @@ void handle_finalizar_proceso(int socket)
     // Eliminar proceso de diccionarios
     t_info_p* info = dictionary_remove(procesos, pid_str);       // Instrucciones    
     dictionary_remove(PROCESO_TABLAS, pid_str); // Tablas de procesos
-    dictionary_remove(METRICAS, pid_str);       // Métricas
+    t_metricas* metricas = dictionary_remove(METRICAS, pid_str);       // Métricas
+    free(metricas);
     
     if (info != NULL){
         destruir_info_proceso(info);

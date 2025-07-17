@@ -499,10 +499,20 @@ void atender_desconexion_io(int socket) {
     }
 
     // Limpiar dispositivo del diccionario
-    dictionary_remove(dispositivos, socket_str);
+    t_list* keys = dictionary_keys(dispositivos);
+    for(int i = 0; i < list_size(keys); i++) {
+        char* key = list_get(keys, i);
+        if (strcmp(key, socket_str) == 0) {
+            dictionary_remove(dispositivos, key);
+            free(key);
+            break;
+        }
+    }
+    list_destroy(keys);
+
     free(dispositivo->nombre_io);
     free(dispositivo);
-
+    
     pthread_mutex_unlock(&mutex_dispositivos);
 
     // Manejar la desconexión del último dispositivo
@@ -575,7 +585,6 @@ void recibir_io(char* nombre_io, int socket) {
     char* clave = string_itoa(socket);
     pthread_mutex_lock(&mutex_dispositivos);
     dictionary_put(dispositivos, strdup(clave), dispositivo);
-    // dictionary_put(dispositivos, string_itoa(socket), dispositivo);
     pthread_mutex_unlock(&mutex_dispositivos);
     free(clave);
 
