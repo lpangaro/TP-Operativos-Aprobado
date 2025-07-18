@@ -241,3 +241,83 @@ void despertar_planificador_largo_plazo() {
 void despertar_planificador_corto_plazo() {
     pthread_cond_signal(&cond_planificador_corto_plazo);
 }
+
+// ===============================================
+// FUNCIÓN COMPARTIDA PARA REANUDAR PROCESOS (CON MUTEX DE PROTECCIÓN)
+// ===============================================
+
+// Mutex para proteger las operaciones de reanudación y evitar concurrencia
+static pthread_mutex_t mutex_reanudar_proceso = PTHREAD_MUTEX_INITIALIZER;
+
+/**
+ * Función que intenta reanudar un proceso desde SWAP a memoria principal.
+ * Puede ser llamada tanto desde el planificador de largo plazo como desde el de mediano plazo.
+ * Usa un mutex estático para evitar concurrencia y deadlocks.
+ * 
+ * @param pcb El PCB del proceso a reanudar
+ * @return true si el proceso se pudo reanudar exitosamente, false en caso contrario
+ */
+bool intentar_reanudar_proceso(t_pcb* pcb) {
+    if (pcb == NULL) {
+        log_error(kernel_logger, "Error: PCB nulo en intentar_reanudar_proceso");
+        return false;
+    }
+    
+    // Usar mutex para evitar que múltiples hilos intenten reanudar procesos concurrentemente
+    if (pthread_mutex_trylock(&mutex_reanudar_proceso) != 0) {
+        // Si no puede obtener el mutex, significa que otro hilo está reanudando un proceso
+        log_debug(kernel_logger, "Otro hilo está reanudando un proceso, proceso %d quedará en SUSP_READY", pcb->PID);
+        return false;
+    }
+    
+    // Crear conexión efímera con memoria
+    int socket_reanudar_proceso = crear_conexion(IP_MEMORIA, PUERTO_MEMORIA);
+    if (socket_reanudar_proceso == -1) {
+        log_error(kernel_logger, "Fallo al conectar con Memoria para reanudar proceso %d", pcb->PID);
+        pthread_mutex_unlock(&mutex_reanudar_proceso);
+        return false;
+    }
+    
+    log_debug(kernel_logger, "Intentando reanudar proceso PID: %d desde SWAP", pcb->PID);
+    
+    // Enviar solicitud de reanudación a memoria
+    t_buffer* buffer = crear_buffer();
+    cargar_int_al_buffer(buffer, pcb->PID);
+    t_paquete* paquete = crear_paquete(K_M_REANUDAR_PROCESO, buffer);
+    enviar_paquete(paquete, socket_reanudar_proceso);
+    
+    // Recibir respuesta de memoria
+    int cod_op = recibir_operacion(socket_reanudar_proceso);
+    bool se_pudo_reanudar = false;
+    
+    if (cod_op == M_K_PROCESO_REANUDADO) {
+        t_buffer* buffer_rta = recibir_buffer(socket_reanudar_proceso);
+        se_pudo_reanudar = extraer_int_del_buffer(buffer_rta);
+        eliminar_buffer(buffer_rta);
+        
+        if (se_pudo_reanudar) {
+            log_debug(kernel_logger, "Proceso %d reanudado exitosamente desde SWAP", pcb->PID);
+            
+            // Cambiar estado a READY y agregarlo a la cola READY
+            cambiar_estado(pcb, READY);
+            pthread_mutex_lock(&mutex_cola_ready);
+            queue_push(cola_ready, pcb);
+            pthread_mutex_unlock(&mutex_cola_ready);
+            
+            // Despertar al planificador de corto plazo
+            despertar_planificador_corto_plazo();
+        } else {
+            log_debug(kernel_logger, "No hay espacio suficiente para reanudar el proceso %d desde SWAP", pcb->PID);
+        }
+    } else {
+        log_error(kernel_logger, "Operación no esperada al reanudar proceso %d: cod_op = %d", pcb->PID, cod_op);
+    }
+    
+    // Cerrar conexión efímera
+    close(socket_reanudar_proceso);
+    
+    // Liberar mutex
+    pthread_mutex_unlock(&mutex_reanudar_proceso);
+    
+    return se_pudo_reanudar;
+}

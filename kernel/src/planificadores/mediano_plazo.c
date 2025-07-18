@@ -109,15 +109,24 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     // Cambiar estado a SUSP_READY
     cambiar_estado(pcb, SUSP_READY);
     
-    // Agregar a la cola SUSP_READY para que el planificador de largo plazo lo procese
-    log_debug(kernel_logger, "Mediano plazo: Agregando proceso %d a SUSP_READY", pcb->PID);
+    log_debug(kernel_logger, "Mediano plazo: Proceso %d movido a SUSP_READY", pcb->PID);
     
-    pthread_mutex_lock(&mutex_cola_susp_ready);
-    queue_push(cola_susp_ready, pcb);
-    pthread_mutex_unlock(&mutex_cola_susp_ready);
+    // Intentar reanudar el proceso directamente desde el planificador de mediano plazo
+    bool se_pudo_reanudar = intentar_reanudar_proceso(pcb);
     
-    // Despertar al planificador de largo plazo para que procese el proceso
-    despertar_planificador_largo_plazo();
+    if (!se_pudo_reanudar) {
+        // Si no se pudo reanudar, agregarlo a la cola SUSP_READY para que el planificador de largo plazo lo procese más tarde
+        log_debug(kernel_logger, "Mediano plazo: No se pudo reanudar proceso %d directamente, agregando a SUSP_READY", pcb->PID);
+        
+        pthread_mutex_lock(&mutex_cola_susp_ready);
+        queue_push(cola_susp_ready, pcb);
+        pthread_mutex_unlock(&mutex_cola_susp_ready);
+        
+        // Despertar al planificador de largo plazo para que lo procese cuando sea posible
+        despertar_planificador_largo_plazo();
+    } else {
+        log_debug(kernel_logger, "Mediano plazo: Proceso %d reanudado directamente desde SUSP_BLOCKED a READY", pcb->PID);
+    }
 }
 
 

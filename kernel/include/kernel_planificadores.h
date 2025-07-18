@@ -65,6 +65,9 @@ void agregar_a_susp_ready(t_pcb* pcb);
 int posicionDeProcesoEnLista(t_list* lista, int id);
 void planificador_mediano_plazo(t_pcb* pcb);
 
+// Función compartida para reanudar procesos (con protección de concurrencia)
+bool intentar_reanudar_proceso(t_pcb* pcb);
+
 // Nuevas funciones para hilos de suspensión
 void* hilo_suspension_proceso(void* arg);
 t_pcb* buscar_proceso_en_blocked(int pid);
