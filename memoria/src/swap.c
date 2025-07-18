@@ -272,7 +272,7 @@ bool restaurar_proceso_desde_swap(int pid) {
         if (frame == -1) {
             log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos porque tiene el mutex de BITMAP");
             free(datos_pagina);
-            pthread_mutex_unlock(&mutex_memoria);
+            pthread_mutex_unlock(&mutex_reservar_memoria);
             pthread_mutex_unlock(&mutex_bitmap);
             fclose(archivo);
             pthread_mutex_unlock(&mutex_swap);
