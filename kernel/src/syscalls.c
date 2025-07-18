@@ -431,7 +431,7 @@ void atender_fin_io(int socket) {
             list_remove(lista_blocked, posicion_blocked);
         }
         pthread_mutex_unlock(&mutex_lista_blocked);
-
+        
         cambiar_estado(pcb_io->pcb, READY);
         pthread_mutex_lock(&mutex_cola_ready);
         queue_push(cola_ready, pcb_io->pcb);
@@ -491,6 +491,8 @@ void atender_desconexion_io(int socket) {
         }
         pthread_mutex_unlock(&mutex_lista_susp_blocked);
         
+        // Finalizar proceso bloqueado por I/O que se desconectó
+        log_info(kernel_logger, "## (%d) Pasa del estado BLOCKED al estado EXIT", pid_proceso);
         finalizar_proceso(pcb);
         free(pcb_io);
         dispositivo->pcb_io = NULL; // Clear reference before removing from dictionary
@@ -536,6 +538,8 @@ void atender_desconexion_io(int socket) {
                     }
                     pthread_mutex_unlock(&mutex_lista_susp_blocked);
                     
+                    // Finalizar proceso encolado por I/O que se desconectó
+                    log_info(kernel_logger, "## (%d) Pasa del estado BLOCKED al estado EXIT", pid_encolado);
                     finalizar_proceso(pcb_encolado);
                     free(pcb_io_encolado);
                 }
