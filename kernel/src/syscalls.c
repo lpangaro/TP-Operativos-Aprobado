@@ -495,22 +495,16 @@ void atender_desconexion_io(int socket) {
         log_info(kernel_logger, "## (%d) Pasa del estado BLOCKED al estado EXIT", pid_proceso);
         finalizar_proceso(pcb);
         free(pcb_io);
-        dispositivo->pcb_io = NULL;
+        dispositivo->pcb_io = NULL; // Clear reference before removing from dictionary
     }
 
-    // Limpiar dispositivo del diccionario
-    t_list* keys = dictionary_keys(dispositivos);
-    for(int i = 0; i < list_size(keys); i++) {
-        char* key = list_get(keys, i);
-        if (strcmp(key, socket_str) == 0) {
-            dictionary_remove(dispositivos, key);
-            free(key);
-            break;
-        }
+    // Remove device from dictionary first, then free memory
+    dictionary_remove(dispositivos, socket_str);
+    
+    // Liberar memoria del dispositivo DESPUÉS de remover del diccionario
+    if (dispositivo->nombre_io) {
+        free(dispositivo->nombre_io);
     }
-    list_destroy(keys);
-
-    free(dispositivo->nombre_io);
     free(dispositivo);
     
     pthread_mutex_unlock(&mutex_dispositivos);
@@ -584,9 +578,9 @@ void recibir_io(char* nombre_io, int socket) {
 
     char* clave = string_itoa(socket);
     pthread_mutex_lock(&mutex_dispositivos);
-    dictionary_put(dispositivos, strdup(clave), dispositivo);
+    dictionary_put(dispositivos, clave, dispositivo); // Don't duplicate the key here
     pthread_mutex_unlock(&mutex_dispositivos);
-    free(clave);
+    // Don't free clave here since it's now owned by the dictionary
 
     pthread_mutex_lock(&mutex_ios);
     io = dictionary_get(ios, nombre_io);
