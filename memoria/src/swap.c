@@ -154,15 +154,23 @@ void* obtener_contenido_de_frame(int frame) {
 
 bool restaurar_proceso_desde_swap(int pid) {
 
+    log_debug(memoria_logger, "SWAP: INICIO restaurar_proceso_desde_swap - PID %d", pid);
+   
     pthread_mutex_lock(&mutex_swap);
+
+
+    log_debug(memoria_logger, "SWAP: mutex_swap obtenido - PID %d", pid);
 
     // Validar que existe el archivo de SWAP
     const char* path = path_swapfile();
     FILE* archivo = fopen(path, "r+b");
     if (!archivo) {
         log_error(memoria_logger, "No se pudo abrir swapfile.bin");
+        pthread_mutex_unlock(&mutex_swap);
         return false;
     }
+
+    log_debug(memoria_logger, "SWAP: archivo abierto exitosamente - PID %d", pid);
 
     // Leer archivo completo
     fseek(archivo, 0, SEEK_END);
@@ -272,7 +280,7 @@ bool restaurar_proceso_desde_swap(int pid) {
         if (frame == -1) {
             log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos porque tiene el mutex de BITMAP");
             free(datos_pagina);
-            pthread_mutex_unlock(&mutex_memoria);
+            pthread_mutex_unlock(&mutex_reservar_memoria);
             pthread_mutex_unlock(&mutex_bitmap);
             fclose(archivo);
             pthread_mutex_unlock(&mutex_swap);

@@ -90,6 +90,7 @@ void planificador_largo_plazo(){
     pthread_mutex_unlock(&mutex_cola_new);
 
     if (pcb == NULL) {
+        close(socket_memoria_largo_plazo);
         return;
     }
 

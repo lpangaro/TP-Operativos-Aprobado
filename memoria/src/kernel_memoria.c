@@ -178,22 +178,28 @@ void handle_reanudar_proceso(int socket)
     int pid = extraer_int_del_buffer(buffer_in);
     eliminar_buffer(buffer_in);
 
+    log_debug(memoria_logger, "## handle_reanudar_proceso - INICIO - PID <%d>", pid);
+
     if (pid < 0) {
         log_error(memoria_logger, "## handle_reanudar_proceso - PID <%d> inválido", pid);
         t_buffer *buffer_rta = crear_buffer();
         cargar_int_al_buffer(buffer_rta, 0);
-        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta); // WIP CAMBIAR
+        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
         enviar_paquete(paquete, socket);
         return;
     }
 
+    log_debug(memoria_logger, "## handle_reanudar_proceso - ANTES de restaurar_proceso_desde_swap - PID <%d>", pid);
     int success = restaurar_proceso_desde_swap(pid);
+    log_debug(memoria_logger, "## handle_reanudar_proceso - DESPUÉS de restaurar_proceso_desde_swap - PID <%d> - success: %d", pid, success);
+    
     mostrar_memoria_proceso(pid);
 
     if(success){
         // Loguear métrica
         actualizar_metrica(pid, subidasMP, 1);
 
+        log_debug(memoria_logger, "## handle_reanudar_proceso - ENVIANDO respuesta SUCCESS - PID <%d>", pid);
         t_buffer *buffer_rta = crear_buffer();
         cargar_int_al_buffer(buffer_rta, success);
         t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
@@ -201,11 +207,14 @@ void handle_reanudar_proceso(int socket)
 
     } else {
         // No se reanudó el proceso
+        log_debug(memoria_logger, "## handle_reanudar_proceso - ENVIANDO respuesta FAILED - PID <%d>", pid);
         t_buffer *buffer_rta = crear_buffer();
         cargar_int_al_buffer(buffer_rta, success);
-        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta); // WIP CAMBIAR
+        t_paquete *paquete = crear_paquete(M_K_PROCESO_REANUDADO, buffer_rta);
         enviar_paquete(paquete, socket);
     }
+    
+    log_debug(memoria_logger, "## handle_reanudar_proceso - FIN - PID <%d>", pid);
 }
 
 

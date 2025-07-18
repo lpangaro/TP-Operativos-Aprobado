@@ -98,6 +98,7 @@ void agregar_a_susp_ready(t_pcb* pcb) {
         return;
     }
     
+    // Remover de lista_susp_blocked si está ahí
     pthread_mutex_lock(&mutex_lista_susp_blocked);
     int posicion = posicionDeProcesoEnLista(lista_susp_blocked, pcb->PID);
     if (posicion != -1) {
@@ -105,18 +106,18 @@ void agregar_a_susp_ready(t_pcb* pcb) {
     }
     pthread_mutex_unlock(&mutex_lista_susp_blocked);
     
-    // CRÍTICO: Agregar mutex para cola_susp_ready
+    // Cambiar estado a SUSP_READY
+    cambiar_estado(pcb, SUSP_READY);
+    
+    // Agregar a la cola SUSP_READY para que el planificador de largo plazo lo procese
+    log_debug(kernel_logger, "Mediano plazo: Agregando proceso %d a SUSP_READY", pcb->PID);
+    
     pthread_mutex_lock(&mutex_cola_susp_ready);
     queue_push(cola_susp_ready, pcb);
     pthread_mutex_unlock(&mutex_cola_susp_ready);
     
-    cambiar_estado(pcb, SUSP_READY);
-    
-    // Despertar al planificador de largo plazo para procesar SUSP_READY
+    // Despertar al planificador de largo plazo para que procese el proceso
     despertar_planificador_largo_plazo();
-        
-    // NO llamar directamente al planificador para evitar recursión
-    // El planificador de largo plazo se ejecuta en su propio hilo
 }
 
 
