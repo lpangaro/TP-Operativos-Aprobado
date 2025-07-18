@@ -154,23 +154,15 @@ void* obtener_contenido_de_frame(int frame) {
 
 bool restaurar_proceso_desde_swap(int pid) {
 
-    log_debug(memoria_logger, "SWAP: INICIO restaurar_proceso_desde_swap - PID %d", pid);
-   
     pthread_mutex_lock(&mutex_swap);
-
-
-    log_debug(memoria_logger, "SWAP: mutex_swap obtenido - PID %d", pid);
 
     // Validar que existe el archivo de SWAP
     const char* path = path_swapfile();
     FILE* archivo = fopen(path, "r+b");
     if (!archivo) {
         log_error(memoria_logger, "No se pudo abrir swapfile.bin");
-        pthread_mutex_unlock(&mutex_swap);
         return false;
     }
-
-    log_debug(memoria_logger, "SWAP: archivo abierto exitosamente - PID %d", pid);
 
     // Leer archivo completo
     fseek(archivo, 0, SEEK_END);
@@ -205,13 +197,21 @@ bool restaurar_proceso_desde_swap(int pid) {
     log_debug(memoria_logger, "PID %d se quiere reanudar - Tamaño en SWAP: %d - Cantidad de paginas que se quieren escribir: %d",
     pid, (int)tam_bloque, cantidad_paginas);
 
-    // Verificar marcos libres suficientes (sin mutex para evitar deadlock)
+
+    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX BITMAP 1");
+
+    pthread_mutex_lock(&mutex_bitmap);
+
+    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX BITMAP 2");
+    
+    // Verificar marcos libres suficientes
     int marcos_libres = contar_marcos_libres();
 
-    // Si no hay marcos libres suficientes, cierra el archivo de SWAP
+    // Si no hay marcos libres suficientes, cierra el archivo de SWAP y libera mutexs
     if (marcos_libres < cantidad_paginas) {
         log_debug(memoria_logger, "No hay marcos suficientes para restaurar PID %d. Marcos libres %d/%d, marcos necesitados %d",
             pid, marcos_libres, CANTIDAD_MARCOS, cantidad_paginas);
+        pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
         free(contenido_total);
@@ -227,10 +227,11 @@ bool restaurar_proceso_desde_swap(int pid) {
             log_debug(memoria_logger, "OBTIENE TABLA RAIZ");
 
 
-    // Si no encuentra la tabla raíz, cierra el archivo SWAP
+    // Si no encuentra la tabla raíz, cierra el archivo SWAP y libera mutexs
     if (!tabla_raiz) {
         log_error(memoria_logger, "No se encontró tabla de páginas para PID %d", pid);
         free(contenido_total);
+        pthread_mutex_unlock(&mutex_bitmap);
         fclose(archivo);
         pthread_mutex_unlock(&mutex_swap);
 
@@ -269,9 +270,10 @@ bool restaurar_proceso_desde_swap(int pid) {
 
         // Si devuelve -1
         if (frame == -1) {
-            log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos");
+            log_error(memoria_logger, "reservar_frame_libre() devolvió -1 cuando debería haber habido suficientes marcos porque tiene el mutex de BITMAP");
             free(datos_pagina);
-            pthread_mutex_unlock(&mutex_reservar_memoria);
+            pthread_mutex_unlock(&mutex_memoria);
+            pthread_mutex_unlock(&mutex_bitmap);
             fclose(archivo);
             pthread_mutex_unlock(&mutex_swap);
             break;
@@ -302,6 +304,8 @@ bool restaurar_proceso_desde_swap(int pid) {
         log_debug(memoria_logger, "SWAP: Restaurada página lógica %d en frame %d para PID %d", nro_pagina_logica, frame, pid);
         free(camino_tablas);
     }
+
+    pthread_mutex_unlock(&mutex_bitmap);
 
     // Eliminar bloque del swapfile
     char* inicio_bloque = inicio - strlen(inicio_tag); // Volver al inicio del tag
