@@ -128,6 +128,8 @@ void* obtener_contenido_de_frame(int frame) {
         return NULL;
     }
 
+    pthread_mutex_lock(&mutex_bitmap);
+
     // Validar que el frame esté ocupado
     if (!esta_ocupado(frame)) {
         log_warning(memoria_logger, "El frame %d está libre. No se puede leer contenido.", frame);
@@ -144,8 +146,11 @@ void* obtener_contenido_de_frame(int frame) {
     void* contenido = malloc(tam_pagina());
     if (!contenido) {
         log_error(memoria_logger, "Fallo al reservar memoria para el contenido del frame %d", frame);
+        pthread_mutex_unlock(&mutex_bitmap);
         return NULL;
     }
+    
+    pthread_mutex_unlock(&mutex_bitmap);
 
     memcpy(contenido, base_frame, tam_pagina());
     return contenido;

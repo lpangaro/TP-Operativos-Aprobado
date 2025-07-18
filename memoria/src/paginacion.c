@@ -232,9 +232,7 @@ int reservar_frame_libre(void){
 // Retorna true si el bit está en 1 (ocupado), false si está en 0 (libre)
 bool esta_ocupado(int frame) {
 
-    pthread_mutex_lock(&mutex_bitmap);
     bool esta_ocupado = (BITMAP_MARCOS[frame / 8] & (1u << (frame % 8))) != 0;
-    pthread_mutex_unlock(&mutex_bitmap);
 
     return esta_ocupado;
 }
