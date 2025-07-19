@@ -201,6 +201,7 @@ bool restaurar_proceso_desde_swap(int pid) {
 
     if (!inicio || !fin) {
         log_warning(memoria_logger, "No se encontraron datos en SWAP para el proceso PID %d", pid);
+        pthread_mutex_unlock(&mutex_swap);
         free(contenido_total);
         fclose(archivo);
         return false;
