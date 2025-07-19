@@ -67,8 +67,10 @@ void handle_init_proceso(int socket)
     string_append_with_format(&path, "%s%s", path_instrucciones(), nombre_archivo);
     FILE *nuevo_archivo = fopen(path, "r");
 
+    log_debug(memoria_logger, "\033[43m### LOCK MUTEX RESERVAR MEMORIA ANTES");
     pthread_mutex_lock(&mutex_reservar_memoria);
-    
+    log_debug(memoria_logger, "\033[43m### LOCK MUTEX RESERVAR MEMORIA DESPUES");
+
     // Caso 1: archivo no encontrado
     if (nuevo_archivo == NULL) {
         snprintf(rta_txt, sizeof(rta_txt),

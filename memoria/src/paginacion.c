@@ -2,9 +2,12 @@
 
 /** Bytes de la memoria de usuario en uso */
 int memoria_usada(void){
+            log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA ANTES");
+
     pthread_mutex_lock(&mutex_memoria);
     int memoria_usada = MEMORIA_USUARIO_EN_USO;
     pthread_mutex_unlock(&mutex_memoria);
+            log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA DESPUES");
 
     return memoria_usada;
 }
@@ -12,27 +15,41 @@ int memoria_usada(void){
 
 /** Bytes de la memoria de usuario disponibles */
 int memoria_disponible(void){
+
+        log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA ANTES");
+
     pthread_mutex_lock(&mutex_memoria);
     int memoria_disponible = (tam_memoria() - MEMORIA_USUARIO_EN_USO);
     pthread_mutex_unlock(&mutex_memoria);
+
+            log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA DESPUES");
+
 
     return memoria_disponible;
 }
 
 
 void registrar_uso_memoria(int memoria_usada){
+        log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA ANTES");
+
     pthread_mutex_lock(&mutex_memoria);
     MEMORIA_USUARIO_EN_USO += memoria_usada;
     pthread_mutex_unlock(&mutex_memoria);
+            log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA DESPUES");
+
 
     log_debug(memoria_logger, "Se reservaron %d bytes de memoria, quedan %d bytes disponibles", memoria_usada, memoria_disponible());
 }
 
 
 void registrar_disponibilidad_memoria(int memoria_liberada){
+            log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA ANTES");
+
     pthread_mutex_lock(&mutex_memoria);
     MEMORIA_USUARIO_EN_USO -= memoria_liberada;
     pthread_mutex_unlock(&mutex_memoria);
+                log_debug(memoria_logger, "\033[41m### LOCK MUTEX MEMORIA DESPUES");
+
 
     log_debug(memoria_logger, "Se liberaron %d bytes de memoria, quedan %d bytes disponibles", memoria_liberada, memoria_disponible());
 }
@@ -196,9 +213,12 @@ void destruir_tabla_paginas_recursiva(TABLA_PAGINAS* tabla, int nivel) {
 
             // Si es hoja, liberar el frame y actualizar contadores de memoria
             if (es_hoja && entrada->link.nroFrame != -1) {
+                            log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP ANTES");
+
                 pthread_mutex_lock(&mutex_bitmap);
                 liberar_frame(entrada->link.nroFrame);
                 pthread_mutex_unlock(&mutex_bitmap);
+                        log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP DESPUES");
                 
                 // Actualizar contador de memoria en uso
                 registrar_disponibilidad_memoria(tam_pagina());
@@ -239,7 +259,10 @@ bool esta_ocupado(int frame) {
 
 
 int contar_marcos_ocupados(void) {
+    log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP ANTES");
     pthread_mutex_lock(&mutex_bitmap);
+    log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP DESPUES");
+
 
     int total_ocupados = 0;
 

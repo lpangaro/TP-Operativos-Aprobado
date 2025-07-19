@@ -27,7 +27,12 @@ void escribir_proceso_en_swap(int pid) {
         return;
     }
 
+    log_debug(memoria_logger, "\033[46m### LOCK MUTEX SWAP ANTES");
+
     pthread_mutex_lock(&mutex_swap);
+
+    log_debug(memoria_logger, "\033[46m### LOCK MUTEX SWAP DESPUES");
+
     
     // Abrimos el archivo en modo append binario
     const char* path = path_swapfile();
@@ -128,7 +133,11 @@ void* obtener_contenido_de_frame(int frame) {
         return NULL;
     }
 
+                            log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP ANTES");
+
     pthread_mutex_lock(&mutex_bitmap);
+
+                            log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP DESPUES");
 
     // Validar que el frame esté ocupado
     if (!esta_ocupado(frame)) {
@@ -159,7 +168,12 @@ void* obtener_contenido_de_frame(int frame) {
 
 bool restaurar_proceso_desde_swap(int pid) {
 
+    log_debug(memoria_logger, "\033[46m### LOCK MUTEX SWAP ANTES");
+
     pthread_mutex_lock(&mutex_swap);
+
+    log_debug(memoria_logger, "\033[46m### LOCK MUTEX SWAP DESPUES");
+
 
     // Validar que existe el archivo de SWAP
     const char* path = path_swapfile();
@@ -203,11 +217,11 @@ bool restaurar_proceso_desde_swap(int pid) {
     pid, (int)tam_bloque, cantidad_paginas);
 
 
-    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX BITMAP 1");
+    log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP ANTES");
 
     pthread_mutex_lock(&mutex_bitmap);
 
-    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX BITMAP 2");
+    log_debug(memoria_logger, "\x1b[35m### LOCK MUTEX BITMAP DESPUES");
     
     // Verificar marcos libres suficientes
     int marcos_libres = contar_marcos_libres();
@@ -262,12 +276,9 @@ bool restaurar_proceso_desde_swap(int pid) {
         memcpy(datos_pagina, pos_actual, tam_pagina());
         pos_actual += tam_pagina();
 
-            log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX MEMORIA 1");
-
-
+        log_debug(memoria_logger, "\033[43m### LOCK MUTEX RESERVAR MEMORIA ANTES");
         pthread_mutex_lock(&mutex_reservar_memoria);
-
-                    log_debug(memoria_logger, "COMPROBANDO SI SE QUEDA TRABADO POR MUTEX MEMORIA 2");
+        log_debug(memoria_logger, "\033[43m### LOCK MUTEX RESERVAR MEMORIA DESPUES");
 
         int frame = reservar_frame_libre();
 

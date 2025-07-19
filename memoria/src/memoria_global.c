@@ -187,7 +187,11 @@ void actualizar_metrica(int pid, int metrica, int valor){
         return;
     }
     
+        log_debug(memoria_logger, "\033[44m### LOCK MUTEX METRICAS ANTES");
+
     pthread_mutex_lock(&mutex_metricas);
+
+        log_debug(memoria_logger, "\033[44m### LOCK MUTEX METRICAS DESPUES");
 
     switch(metrica){
         case accesoTP:
